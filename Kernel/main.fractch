@@ -182,6 +182,7 @@ def @glob(p_name, p_pat) {
 /* -------------------------------------------------------------------- tty */
 
 def @tty_clear() {
+  @term_add("--- screen cleared ---");
   clear(tty_log);
   tty_cur = "";
   tty_col = 0;
@@ -196,6 +197,7 @@ def @tty_clear() {
    tty_shown left alone, Draw's row diff repaints only the rows whose text
    changed instead of wiping the stage and redrawing all of them. */
 def @tty_clear_soft() {
+  @term_add("--- screen cleared (app) ---");
   clear(tty_log);
   tty_cur = "";
   tty_col = 0;
@@ -203,7 +205,13 @@ def @tty_clear_soft() {
   tty_dirty = 1;
 }
 
+def @term_add(p_s) {
+  append(term_hist, p_s);
+  if term_hist.length > 4000 { delete(term_hist, 1); }
+}
+
 def @tty_newline() {
+  @term_add(tty_cur);
   append(tty_log, tty_cur);
   if tty_log.length > 400 { delete(tty_log, 1); }
   tty_cur = "";
@@ -220,6 +228,12 @@ def @tty_newline() {
 
 /* Colour markers {0}..{7} take no column, so wrapping counts visible
    characters only. */
+def @is_mark(p_d) {
+  if length(p_d) == 1 && contains("0123456789", p_d) { return true; }
+  if p_d == "~" || p_d == "^" { return true; }
+  return false;
+}
+
 def @isdig_k(p_ch) {
   if contains("0123456789", p_ch) { return 1; }
   return 0;
@@ -231,7 +245,7 @@ def @vis_len(p_s) {
   local m = length(s);
   local n = 0;
   until i > m {
-    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
       i += 3;
     } else {
       i += 1;
@@ -248,7 +262,7 @@ def @take_vis(p_s, p_room) {
   local n = 0;
   local out = "";
   until i > m || n >= p_room {
-    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
       out = out ++ @substr(s, i, i + 2);
       i += 3;
     } else {
@@ -2240,12 +2254,17 @@ def @dbout_add(p_text) {
 
 def @dbout_proc(p_name) {
   local ino = @fs_child(@fs_child(1, "proc"), p_name);
+  local txt = "";
   local i = 1;
-  if ino == 0 {
-    @dbout_add("  <missing>");
+  if ino != 0 { txt = @fs_read(ino); }
+  /* procfs nodes are generated on read; if the node or its text is missing,
+     build it straight from the kernel counter so the report is never blank. */
+  if length(txt) == 0 { txt = @proc_text(p_name); }
+  if length(txt) == 0 {
+    @dbout_add("  <empty>");
     return;
   }
-  @split_lines(@fs_read(ino), tmp_list);
+  @split_lines(txt, tmp_list);
   until i > tmp_list.length {
     @dbout_add("  " ++ item(tmp_list, i));
     i += 1;
@@ -2436,6 +2455,13 @@ def @dbout_build() {
   if j < 1 { j = 1; }
   until j > dmesg_buf.length {
     @dbout_add("  " ++ item(dmesg_buf, j));
+    j += 1;
+  }
+  @dbout_add("");
+  @dbout_add("terminal transcript (" ++ term_hist.length ++ " lines, clears marked):");
+  j = 1;
+  until j > term_hist.length {
+    @dbout_add("  " ++ item(term_hist, j));
     j += 1;
   }
 }
@@ -4018,7 +4044,17 @@ def @cmd_browse() {
   local url = @sh_arg(1);
   local k = "";
   if length(url) == 0 {
-    @errln("usage: browse URL   (arrows pick a link, Enter follows, b back, q quits)");
+    @errln("usage: browse URL | browse --render URL");
+    @emitln("text mode: arrows pick a link, Enter follows, b back, q quits");
+    @emitln("--render runs the page (and its JavaScript) in a sandboxed frame");
+    return;
+  }
+  if url == "--render" || url == "-r" {
+    url = @sh_arg(2);
+    if length(url) == 0 { @errln("usage: browse --render URL"); return; }
+    if @starts(url, "http") == false { url = "https://" ++ url; }
+    @render_frame(url);
+    @emitln("browse: " ++ url ++ " rendered in a sandboxed frame (render off closes)");
     return;
   }
   if @starts(url, "http") == false {
@@ -4073,6 +4109,7 @@ def @cmd_browse() {
   bar_note = "";
   bar_dirty = 1;
   tty_scroll = 0;
+  @web_unpaint();
   @emitln("{1}(left the web)");
 }
 
@@ -4100,14 +4137,19 @@ def @web_page(p_url, p_hist) {
     return;
   }
   title = @substr(body, 1, cut - 1);
-  body = @substr(body, cut + 11, length(body));
+  body = @substr(body, cut + 10, length(body));
   cut = @idx(body, "[[ANTKNL]]");
   if cut == 0 {
     @errln("browse: short page payload");
     return;
   }
-  links = @substr(body, cut + 11, length(body));
+  links = @substr(body, cut + 10, length(body));
   body = @substr(body, 1, cut - 1);
+  cut = @idx(links, "[[ANTKNL]]");
+  if cut > 0 {
+    @web_paint(@substr(links, cut + 10, length(links)));
+    links = @substr(links, 1, cut - 1);
+  }
   clear(web_links);
   @split_lines(links, tmp_list);
   until i > tmp_list.length {
@@ -4130,7 +4172,7 @@ def @web_page(p_url, p_hist) {
       href = item(acct_f, 1);
       label = href;
       if acct_f.length >= 2 { label = item(acct_f, 2); }
-      @emitln("{5}[" ++ i ++ "]{1} " ++ label);
+      @emitln("{5}[" ++ i ++ "]{1} {~}" ++ label ++ "{^}");
       append(web_rows, tty_log.length);
       i += 1;
     }
@@ -4142,6 +4184,61 @@ def @web_page(p_url, p_hist) {
   tty_force = 1;
   tty_dirty = 1;
   @web_note();
+}
+
+/* A page can carry its own text and background colours (inline style, body
+   attributes or a body{} rule in a stylesheet). Apply them to the console and
+   put the theme back when browse exits. */
+def @web_paint(p_colors) {
+  local fg = "";
+  local bg = "";
+  local bar = 0;
+  bar = @idx(p_colors, "|");
+  if bar == 0 { return; }
+  fg = @substr(p_colors, 1, bar - 1);
+  bg = @substr(p_colors, bar + 1, length(p_colors));
+  if length(fg) == 0 && length(bg) == 0 { return; }
+  if web_painted == 0 { web_saved_theme = theme_cur; }
+  web_painted = 1;
+  if length(bg) > 0 {
+    t_bg = bg;
+    replace(t_pal, 8, bg);
+  }
+  if length(fg) > 0 {
+    t_ink = fg;
+    replace(t_pal, 2, fg);
+  }
+  t_pen = "";
+  tty_force = 1;
+  tty_dirty = 1;
+  status_dirty = 1;
+}
+
+def @web_unpaint() {
+  local ti = 0;
+  if web_painted == 0 { return; }
+  web_painted = 0;
+  ti = @theme_index(web_saved_theme);
+  if ti > 0 { @theme_apply(ti); }
+  tty_force = 1;
+  tty_dirty = 1;
+  status_dirty = 1;
+}
+
+/* Real page in a frame, so its JavaScript runs (placeholders like ##.## get
+   filled in by the page itself). The frame is sandboxed by the extension to
+   allow-scripts only: links navigate the frame, never a new tab, never the
+   page around it. */
+def @render_frame(p_url) {
+  if kbd_ext == 0 && kbd_dom_ok == 0 {
+    @errln("render: keylog extension is not loaded");
+    return;
+  }
+  keylog.frame(URL: p_url);
+}
+
+def @render_off() {
+  keylog.frameOff();
 }
 
 def @web_note() {
@@ -4220,23 +4317,17 @@ def @cmd_dbcopy() {
 def @cmd_render() {
   local url = @sh_arg(1);
   if url == "off" {
-    iframePlus.remove(ID: "antknl-web");
-    @emitln("render: iframe closed");
+    @render_off();
+    @emitln("render: frame closed");
     return;
   }
   if length(url) == 0 {
-    @errln("usage: render URL | render off");
+    @errln("usage: render URL | render off | browse --render URL");
     return;
   }
-  if iframePlus.doesExist(ID: "antknl-web") == false {
-    iframePlus.display(URL: url, ID: "antknl-web");
-  } else {
-    iframePlus.setIframeURL(ID: "antknl-web", URL: url);
-    iframePlus.show(ID: "antknl-web");
-  }
-  iframePlus.resize(ID: "antknl-web", WIDTH: tty_cols * t_adv, HEIGHT: tty_rows * 16 * t_px);
-  iframePlus.move(ID: "antknl-web", X: 0, Y: 0);
-  @emitln("render: " ++ url ++ " in iframe antknl-web (render off to close)");
+  if @starts(url, "http") == false { url = "https://" ++ url; }
+  @render_frame(url);
+  @emitln("render: " ++ url ++ " in a sandboxed frame (links stay inside it, render off closes)");
 }
 
 def @cmd_inputs() {
@@ -4359,7 +4450,7 @@ def @plain_row(p_s) {
   local i = 1;
   local n = length(s);
   until i > n {
-    if s.letter(i) == "{" && i + 2 <= n && s.letter(i + 2) == "}" && contains("0123456789", s.letter(i + 1)) {
+    if s.letter(i) == "{" && i + 2 <= n && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
       i += 3;
     } else {
       out = out ++ s.letter(i);

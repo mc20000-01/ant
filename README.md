@@ -572,8 +572,11 @@ so changing the font cannot leave the bar, status row and grid disagreeing.
 `dbcopy` builds the **whole** `dbout` report - build, boot flags, tty geometry,
 theme and palette, memory, ticks, shell/walk/keyboard state, mounts, env,
 `/proc/uptime`, `/proc/meminfo`, `/proc/loadavg`, `/proc/version`,
-`/proc/cpuinfo` and the last 14 dmesg lines - then puts it on the clipboard **as ANSI** and in
-`/tmp/dbout.txt` (plain), without opening the pager. `dbout` and `dbcopy` share the
+`/proc/cpuinfo`, the last 14 dmesg lines and the **full terminal transcript**
+(every finished row, with `--- screen cleared ---` markers where the screen was
+wiped) - then puts it on the clipboard **as ANSI** and in `/tmp/dbout.txt`
+(plain), without opening the pager. The transcript is `term_hist`, capped at
+4000 rows, and survives `clear`. `dbout` and `dbcopy` share the
 same `@dbout_build`, so the text is identical either way.
 
 Typing happens on the prompt row itself: the caret is a one-pixel vertical line
@@ -595,9 +598,23 @@ collide with the last console line at any font size.
 - **PgUp/PgDn** scroll the page and its scrollback,
 - **q** or Ctrl+K leaves the browser.
 
-All three parts of a page (title, text, links) come from **one** fetch, and the
-payload is split on a `[[ANTKNL]]` marker, so following links is a single
-request per page. Sites that block CORS still need `render URL`.
+All four parts of a page (title, text, links, colours) come from **one** fetch,
+and the payload is split on a `[[ANTKNL]]` marker, so following links is a
+single request per page. Sites that block CORS still need `render URL`.
+
+- **Links are underlined** in the list (`{~}` … `{^}` markers draw a one-pixel
+  underline under each cell), and the selected one is drawn inverted.
+- **Page colours:** the text and background colour declared by the page are
+  applied to the console for that page - inline `style` on `<body>`,
+  `bgcolor`/`text` attributes, or `body { color: …; background: … }` in a
+  `<style>` block or in up to two linked stylesheets (`#rgb`, `#rrggbb`,
+  `rgb(...)` and the common names). The theme comes back when you leave browse.
+- **Pages that need JavaScript** (`##.##` placeholders, template sites) cannot
+  work in text mode - there is no DOM to run against. Use
+  `browse --render URL` or `render URL`: the real page is loaded in an iframe,
+  sandboxed with `allow-scripts allow-forms` only, so its script runs but links
+  can only navigate the frame itself - no new tabs, no popups, no navigating
+  the editor away. `render off` closes it.
 
 ## Shell
 

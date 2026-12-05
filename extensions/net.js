@@ -106,21 +106,72 @@
       }
     }
 
-    /* Title, readable text and links in one fetch, separated by a marker the
-       kernel can split on: three requests per page was needless. */
+    /* Title, readable text, links and the page's own fg|bg colours, in one
+       fetch plus at most two stylesheet fetches. The kernel splits on the
+       marker, so one page costs one round trip for the HTML. */
     async page (args) {
       try {
         const url = String((args && args.URL) || '').trim();
         const { res, body } = await this.get(url);
         if (!res.ok) return 'net: HTTP ' + res.status;
-        const page = this.parse(url, body);
-        return page.title + '[[ANTKNL]]' + page.text + '[[ANTKNL]]' + page.links;
+        const page = await this.parse(url, body);
+        const SEP = '[[ANTKNL]]';
+        return page.title + SEP + page.text + SEP + page.links + SEP + page.colors;
       } catch (e) {
         return 'net: ' + e.message;
       }
     }
 
-    parse (url, body) {
+    cssColor (value) {
+      const v = String(value || '').trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(v)) return v;
+      if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+      const m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+      if (m) {
+        return '#' + [m[1], m[2], m[3]]
+          .map(n => ('0' + Math.min(255, Number(n)).toString(16)).slice(-2))
+          .join('');
+      }
+      const named = { white: '#ffffff', black: '#000000', yellow: '#ffff00', red: '#ff0000' };
+      return named[v] || '';
+    }
+
+    decls (css) {
+      const out = {};
+      String(css || '').replace(/([a-zA-Z-]+)\s*:\s*([^;}]+)/g, (all, key, val) => {
+        out[key.toLowerCase()] = val.trim();
+        return '';
+      });
+      return out;
+    }
+
+    bodyDecls (css) {
+      const text = String(css || '');
+      let out = {};
+      for (const tag of ['body', 'html']) {
+        const m = text.match(new RegExp(tag + '[^{]*\\{([^}]*)\\}', 'i'));
+        if (m) out = Object.assign(out, this.decls(m[1]));
+      }
+      return out;
+    }
+
+    async readCss (url, doc) {
+      let css = '';
+      for (const style of doc.querySelectorAll('style')) css += (style.textContent || '') + '\n';
+      const links = Array.from(doc.querySelectorAll('link[href]'))
+        .filter(l => /stylesheet/i.test(l.getAttribute('rel') || ''))
+        .slice(0, 2);
+      for (const link of links) {
+        try {
+          const href = new URL(link.getAttribute('href'), url).href;
+          const res = await fetch(href);
+          if (res.ok) css += await res.text();
+        } catch (e) { /* stylesheet blocked or gone */ }
+      }
+      return css;
+    }
+
+    async parse (url, body) {
       const doc = new DOMParser().parseFromString(body, 'text/html');
       const titleEl = doc.querySelector('title');
       const title = titleEl ? decode(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
@@ -136,8 +187,33 @@
         links.push(href + '|' + (text || href));
         if (links.length >= 60) break;
       }
+      /* Page colours: inline style on <body>, its bgcolor/text attributes, then
+         html/body rules from <style> and any linked stylesheet. */
+      let fg = '';
+      let bg = '';
+      const bodyEl = doc.querySelector('body');
+      if (bodyEl) {
+        const inline = this.decls(bodyEl.getAttribute('style') || '');
+        if (inline.color) fg = this.cssColor(inline.color);
+        if (inline['background-color']) bg = this.cssColor(inline['background-color']);
+        if (!bg && inline.background) bg = this.cssColor(inline.background);
+        const bgAttr = bodyEl.getAttribute('bgcolor');
+        if (!bg && bgAttr) bg = this.cssColor(bgAttr);
+        const fgAttr = bodyEl.getAttribute('text');
+        if (!fg && fgAttr) fg = this.cssColor(fgAttr);
+      }
+      const css = await this.readCss(url, doc);
+      const rule = this.bodyDecls(css);
+      if (!fg && rule.color) fg = this.cssColor(rule.color);
+      if (!bg && rule['background-color']) bg = this.cssColor(rule['background-color']);
+      if (!bg && rule.background) bg = this.cssColor(rule.background);
       const text = reduce(body);
-      return { title: title.split('[[ANTKNL]]').join(' '), text: text.split('[[ANTKNL]]').join(' '), links: links.join('\n') };
+      return {
+        title: title.split('[[ANTKNL]]').join(' '),
+        text: text.split('[[ANTKNL]]').join(' '),
+        links: links.join('\n'),
+        colors: fg + '|' + bg
+      };
     }
 
     /* One link per line: absolute href, a pipe, the visible text. Pipes in the

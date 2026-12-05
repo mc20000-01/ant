@@ -363,6 +363,19 @@
             }
           },
           {
+            opcode: 'frame',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'show page [URL] in a sandboxed frame',
+            arguments: {
+              URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/' }
+            }
+          },
+          {
+            opcode: 'frameOff',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'close the page frame'
+          },
+          {
             opcode: 'saveStore',
             blockType: Scratch.BlockType.COMMAND,
             text: 'save [VALUE] to browser key [KEY]',
@@ -459,6 +472,44 @@
     /* The Drives extension keeps everything in memory and only pretends to
        support storage modes, so the kernel parks its export here: that is what
        makes the same drive come back after a reload. */
+    /* A real page, with its JavaScript, in a frame that cannot leave itself:
+       the sandbox has no allow-popups and no allow-top-navigation, so links
+       open inside the frame and nothing can navigate the editor away. */
+    ensureFrame () {
+      let frame = document.getElementById('antknl-web');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'antknl-web';
+        frame.setAttribute('sandbox', 'allow-scripts allow-forms');
+        frame.setAttribute('referrerpolicy', 'no-referrer');
+        frame.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;' +
+          'border:0;z-index:2147483000;background:#000;color-scheme:normal';
+        document.body.appendChild(frame);
+      }
+      return frame;
+    }
+
+    frame (args) {
+      try {
+        const url = String((args && args.URL) || '').trim();
+        if (!url) return '';
+        const frame = this.ensureFrame();
+        frame.setAttribute('sandbox', 'allow-scripts allow-forms');
+        frame.src = url;
+        return '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    frameOff () {
+      try {
+        const frame = document.getElementById('antknl-web');
+        if (frame) frame.remove();
+      } catch (e) { /* nothing to close */ }
+      return '';
+    }
+
     storePrefix (key) {
       return 'antknl:' + String(key || 'antknl');
     }

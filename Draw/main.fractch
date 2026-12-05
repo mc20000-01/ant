@@ -415,6 +415,21 @@ def @osk_click() {
   append(kbd_osk, ch);
 }
 
+/* One-pixel underline under a character cell ({~} turns it on, {^} off). */
+def @ul_cell(p_col, p_y) {
+  local x = t_x0 + (p_col - 1) * t_adv + 1;
+  local y = p_y - 7 * t_px;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: 1);
+  gotoXY x, y;
+  penDown;
+  gotoXY x + t_adv - 2 * t_px, y;
+  penUp;
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
 def @draw_text_row(p_text, p_r) {
   local text = p_text;
   local y = t_top - (p_r - 1) * t_line;
@@ -427,6 +442,7 @@ def @draw_text_row(p_text, p_r) {
   local sc1 = 0;
   local sc2 = 0;
   local hi = 0;
+  local ul = 0;
   if hi_row == p_r {
     hi = 1;
     @fill_sel(p_r, 1, tty_cols);
@@ -440,8 +456,14 @@ def @draw_text_row(p_text, p_r) {
     ch = text.letter(i);
     if ch == "{" && i + 2 <= n && text.letter(i + 2) == "}" {
       d = text.letter(i + 1);
-      if contains("0123456789", d) {
+      if length(d) == 1 && contains("0123456789", d) {
         clr = item(t_pal, 1 * d + 1);
+        i += 3;
+      } else if d == "~" {
+        ul = 1;
+        i += 3;
+      } else if d == "^" {
+        ul = 0;
         i += 3;
       } else {
         if hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
@@ -449,6 +471,7 @@ def @draw_text_row(p_text, p_r) {
         } else {
           @draw_glyph(ch, col, y, clr);
         }
+        if ul == 1 { @ul_cell(col, y); }
         i += 1;
         col += 1;
       }
@@ -458,6 +481,7 @@ def @draw_text_row(p_text, p_r) {
       } else {
         @draw_glyph(ch, col, y, clr);
       }
+      if ul == 1 { @ul_cell(col, y); }
       i += 1;
       col += 1;
     }
