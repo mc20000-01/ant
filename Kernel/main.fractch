@@ -2368,7 +2368,9 @@ def @cmd_font() {
   @emitln("font: " ++ font_chars.length ++ " glyphs, " ++ db_lines.length ++ " lines, saved /tmp/font.txt");
 }
 
-def @cmd_dbout() {
+/* Build the whole dbout report into db_lines without drawing anything.
+   dbout pages it, dbcopy just copies it, so both see identical content. */
+def @dbout_build() {
   local i = 1;
   local j = 1;
   local k = "";
@@ -2433,16 +2435,20 @@ def @cmd_dbout() {
     @dbout_add("  " ++ item(dmesg_buf, j));
     j += 1;
   }
+}
 
+def @cmd_dbout() {
+  local report = "";
+  local ino = 0;
+  @dbout_build();
   report = @join_list(db_lines);
   ino = @fs_mkfile("/tmp/dbout.txt");
   if ino != 0 { @fs_write(ino, report, 0); }
-  db_foot = "saved /tmp/dbout.txt   c=copy  q=quit";
+  db_foot = "saved /tmp/dbout.txt   c=copy   q=quit";
   if kbd_ext == 1 {
     keylog.putText(TEXT: report);
     db_foot = "copied to clipboard + /tmp/dbout.txt   q=quit";
   }
-
   @pager_run();
   @emitln("dbout: " ++ db_lines.length ++ " lines - text kept in /tmp/dbout.txt");
 }
@@ -3202,7 +3208,7 @@ def @help_reset() {
   @help_add("kbdlog", "dump the keyboard debug log");
   @help_add("keys", "key history: last key, keys down, recent keys");
   @help_add("cfg", "show or change settings (theme font tight wrap syntax osk quiet morelog)");
-  @help_add("dbcopy", "copy the last dbout report to the clipboard");
+  @help_add("dbcopy", "build the whole dbout report and copy it to the clipboard + /tmp/dbout.txt");
   @help_add("sel", "selection state and mouse-to-cell mapping");
   @help_add("term", "run a shell command on the host through the terminal bridge");
   @help_add("python", "run a .py file in the embedded Python");
@@ -4165,15 +4171,19 @@ def @web_key() {
 
 def @cmd_dbcopy() {
   local t = "";
-  if db_lines.length == 0 {
-    @errln("dbcopy: nothing to copy yet - run dbout first");
+  local ino = 0;
+  if kbd_ext == 0 {
+    @errln("dbcopy: keylog extension is not loaded");
     return;
   }
+  @dbout_build();
   t = @join_list(db_lines);
+  ino = @fs_mkfile("/tmp/dbout.txt");
+  if ino != 0 { @fs_write(ino, t, 0); }
   keylog.putText(TEXT: t);
   bar_note = "dbout copied";
   bar_dirty = 1;
-  @emitln("dbcopy: " ++ db_lines.length ++ " lines to the clipboard");
+  @emitln("dbcopy: " ++ db_lines.length ++ " lines of the full dbout report to the clipboard");
 }
 
 def @cmd_render() {
