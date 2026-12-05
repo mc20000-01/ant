@@ -4390,7 +4390,7 @@ def @layout() {
   } else {
     tty_cols = floor(76 / t_px);
   }
-  tty_rows = floor((t_top - (t_status + os + 7)) / t_line) + 1;
+  tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;
 }
