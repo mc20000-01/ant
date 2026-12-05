@@ -244,15 +244,18 @@ def @d_char(p_s, p_v) {
 def @draw_caret(p_r, p_c, p_ch) {
   local x = t_x0 + (p_c - 1) * t_adv + 1;
   local top = t_top - (p_r - 1) * t_line;
-  local mid = top - 7 * t_px / 2 - 1;
+  local gy = 1;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: 7 * t_px);
-  gotoXY x, mid;
-  penDown;
-  gotoXY x + t_adv - t_px, mid;
-  penUp;
+  pen.setPenSizeTo(SIZE: t_px);
+  until gy > 7 {
+    gotoXY x, top - (gy - 1) * t_px - 1;
+    penDown;
+    gotoXY x + t_adv - 2 * t_px, top - (gy - 1) * t_px - 1;
+    penUp;
+    gy += 1;
+  }
   if p_ch != "" && p_ch != " " {
     @draw_glyph(p_ch, p_c, top, t_bg);
   }
