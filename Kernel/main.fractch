@@ -1211,7 +1211,7 @@ def @shell_loop() {
     kb_want = 1;
     bar_dirty = 1;
     until kbd_lines.length > 0 || shell_running == 0 {
-      wait 0.05;
+      wait 0.02;
     }
     kb_want = 0;
     if shell_running == 0 { return; }
@@ -1301,6 +1301,15 @@ def @sh_dispatch() {
     case "history" { @cmd_history(); }
     case "kbdlog" { @cmd_kbdlog(); }
     case "keys" { @cmd_keys(); }
+    case "term" { @cmd_term(); }
+    case "python" { @cmd_py(); }
+    case "py" { @cmd_py(); }
+    case "js" { @cmd_js(); }
+    case "git" { @cmd_git(); }
+    case "browse" { @cmd_browse(); }
+    case "render" { @cmd_render(); }
+    case "inputs" { @cmd_inputs(); }
+    case "time" { @cmd_time(); }
     case "exit" { @cmd_exit(); }
     case "logout" { @cmd_exit(); }
     case "ls" { @cmd_ls(); }
@@ -3120,6 +3129,14 @@ def @help_reset() {
   @help_add("history", "show command history");
   @help_add("kbdlog", "dump the keyboard debug log");
   @help_add("keys", "key history: last key, keys down, recent keys");
+  @help_add("term", "run a shell command on the host through the terminal bridge");
+  @help_add("python", "run a .py file in the embedded Python");
+  @help_add("js", "evaluate JavaScript");
+  @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
+  @help_add("browse", "text-mode web page: browse URL");
+  @help_add("render", "real page in an iframe: render URL, render off");
+  @help_add("inputs", "state of DOM inputs (Input Manager)");
+  @help_add("time", "time a command in milliseconds");
   @help_add("dbout", "full-screen debug report + clipboard copy");
   @help_add("font", "print the whole 5x7 font sheet");
   @help_add("theme", "show or change /etc/theme colours");
@@ -3317,6 +3334,7 @@ def @sched_loop() {
 }
 
 def @boot() {
+  advancedtimers.start(NAME: "boot");
   MistKeyHistoryExtension_setMaxHistorySize(LENGTH: 512);
   local motd = 0;
   local last = 0;
@@ -3440,6 +3458,8 @@ def @boot() {
   @tty_newline();
   @tty_write(@fs_read(motd));
   wait 0.2;
+  boot_ms = advancedtimers.elapsed(NAME: "boot", UNIT: "ms");
+  if morelog == 1 { @klog("boot: " ++ boot_ms ++ " ms to the prompt", 0); }
 }
 
 
@@ -3455,7 +3475,7 @@ def @read_line() {
   kb_want = 1;
   bar_dirty = 1;
   until kbd_lines.length > 0 || powered_off == 1 {
-    wait 0.05;
+    wait 0.02;
   }
   kb_want = 0;
   bar_dirty = 1;
@@ -3812,4 +3832,156 @@ def @cmd_su() {
   disk_home = @fs_export_home(name);
   home_auth = 1;
   @emitln("su: now " ++ name);
+}
+
+/* -------------------------------------------------- host, python, js, web */
+
+def @cmd_term() {
+  local c = @sh_args(1);
+  local out = "";
+  local code = 0;
+  if c == "" {
+    @errln("usage: term COMMAND");
+    return;
+  }
+  if terminal.isBridgeOnline() == false {
+    @errln("term: bridge offline on " ++ terminal.bridgeUrlBlock());
+    @emitln("term: start the bridge on this machine (the Terminal extension ships one),");
+    @emitln("term: then term ls, term git status, term python3 x.py ...");
+    return;
+  }
+  out = terminal.runCommand(CMD: c);
+  if out != "" { @emitln(out); }
+  code = terminal.lastExitCodeBlock();
+  if code != 0 { @errln("term: exit " ++ code ++ " " ++ terminal.lastErrorBlock()); }
+}
+
+def @cmd_py() {
+  local f = @sh_arg(1);
+  local ino = 0;
+  local code = "";
+  local res = "";
+  if f == "" {
+    @errln("usage: python FILE.py");
+    return;
+  }
+  ino = @fs_resolve(sh_cwd, f);
+  if ino == 0 {
+    @errln("python: " ++ f ++ ": No such file or directory");
+    return;
+  }
+  if @fs_kindof(ino) == "dir" {
+    @errln("python: " ++ f ++ ": Is a directory");
+    return;
+  }
+  code = @fs_read(ino);
+  MistiumPython.setvar(NAME: "_ant_src", VALUE: code);
+  MistiumPython.runPyAsync(CODE: "import sys, io as _io\n_ant_buf = _io.StringIO()\n_ant_old = sys.stdout\nsys.stdout = _ant_buf\ntry:\n    exec(compile(_ant_src, '<antknl>', 'exec'), globals())\nfinally:\n    sys.stdout = _ant_old\n__antknl_out = _ant_buf.getvalue()");
+  res = MistiumPython.getvar(NAME: "__antknl_out");
+  if res == "" {
+    @emitln("python: ok (no output)");
+  } else {
+    @emitln(res);
+  }
+}
+
+def @cmd_js() {
+  local c = @sh_args(1);
+  local r = "";
+  if c == "" {
+    @errln("usage: js EXPRESSION");
+    return;
+  }
+  r = MistiumEval.capturedReporter(CODE: c);
+  if r == "" { r = "(no console output)"; }
+  @emitln(r);
+}
+
+def @cmd_git() {
+  local sub = @sh_arg(1);
+  local user = @sh_arg(2);
+  local repo = @sh_arg(3);
+  local path = @sh_arg(4);
+  local branch = @sh_arg(5);
+  local r = "";
+  if sub != "get" || user == "" || repo == "" || path == "" {
+    @errln("usage: git get USER REPO PATH [BRANCH]");
+    @emitln("git: reads a file from GitHub, e.g. git get mc20000-01 ant README.md");
+    return;
+  }
+  if branch == "" { branch = "main"; }
+  r = githubAPI.getFileData(PATH: path, USER: user, REPO: repo, BRANCH: branch);
+  if r == "" {
+    @errln("git: " ++ user ++ "/" ++ repo ++ " " ++ path ++ " (branch " ++ branch ++ "): no data");
+    return;
+  }
+  @emitln(r);
+}
+
+def @cmd_browse() {
+  local url = @sh_arg(1);
+  local text = "";
+  local title = "";
+  if url == "" {
+    @errln("usage: browse URL");
+    return;
+  }
+  title = net.title(URL: url);
+  text = net.pageText(URL: url);
+  if @starts(text, "net:") {
+    @errln(text);
+    @emitln("browse: the page must allow CORS; render URL shows it in a real frame");
+    return;
+  }
+  if title != "" {
+    @emitln("== " ++ title ++ " ==");
+    @emitln(url);
+    @emitln("");
+  }
+  @tty_write(text);
+  @tty_newline();
+}
+
+def @cmd_render() {
+  local url = @sh_arg(1);
+  if url == "off" {
+    iframePlus.remove(ID: "antknl-web");
+    @emitln("render: iframe closed");
+    return;
+  }
+  if url == "" {
+    @errln("usage: render URL | render off");
+    return;
+  }
+  if iframePlus.doesExist(ID: "antknl-web") == false {
+    iframePlus.display(URL: url, ID: "antknl-web");
+  } else {
+    iframePlus.setIframeURL(ID: "antknl-web", URL: url);
+    iframePlus.show(ID: "antknl-web");
+  }
+  iframePlus.resize(ID: "antknl-web", WIDTH: tty_cols * t_adv, HEIGHT: tty_rows * 16 * t_px);
+  iframePlus.move(ID: "antknl-web", X: 0, Y: 0);
+  @emitln("render: " ++ url ++ " in iframe antknl-web (render off to close)");
+}
+
+def @cmd_inputs() {
+  @emitln("inputs: " ++ InputManager.allInputs());
+  @emitln("current: " ++ InputManager.CurrentInputID());
+  @emitln("cursor: " ++ InputManager.getCurrentCursorPosition());
+  @emitln("line: " ++ InputManager.getCurrentCursorLine());
+}
+
+def @cmd_time() {
+  local c = @sh_args(1);
+  if c == "" {
+    @errln("usage: time COMMAND");
+    return;
+  }
+  if @starts(c, "time ") {
+    @errln("time: nested time is refused");
+    return;
+  }
+  advancedtimers.start(NAME: "cmd");
+  @sh_run(c);
+  @emitln("real " ++ advancedtimers.elapsed(NAME: "cmd", UNIT: "ms") ++ " ms");
 }

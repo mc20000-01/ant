@@ -13,12 +13,21 @@ use "keylog" from "extensions/keylog.js";
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
 use "MistKeyHistoryExtension" from "https://extensions.mistium.com/featured/KeyHistory.js";
+use "terminal" from "https://marketplace.sdisk.us/api/v1/@sandisk/terminal/versions/0.2.0/download";
+use "advancedtimers" from "https://marketplace.sdisk.us/api/v1/@sandisk/advancedtimers/versions/0.1.1/download";
+use "iframePlus" from "https://extensions.mistium.com/featured/Iframe+.js";
+use "MistiumPython" from "https://extensions.mistium.com/featured/Python.js";
+use "githubAPI" from "https://extensions.mistium.com/featured/Github.js";
+use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
+use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
+use "net" from "extensions/net.js";
 
 var pwd_mask = 0;
 var disk_state = "";
 var disk_vfs = "";
 var disk_home = "";
 var home_auth = 0;
+var boot_ms = 0;
 var acct_lines = [];
 var acct_f = [];
 

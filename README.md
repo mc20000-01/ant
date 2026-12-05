@@ -50,9 +50,25 @@ https URL is written to `extensionURLs` so MistWarp fetches it:
 | Search Params | `https://extensions.turbowarp.org/ZXMushroom63/searchApi.js` |
 | Drives | `https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download` |
 | Key History | `https://extensions.mistium.com/featured/KeyHistory.js` |
+| Terminal (host shell) | `…/@sandisk/terminal/versions/0.2.0/download` |
+| Advanced Timers | `…/@sandisk/advancedtimers/versions/0.1.1/download` |
+| Iframe Plus | `https://extensions.mistium.com/featured/Iframe+.js` |
+| Python | `https://extensions.mistium.com/featured/Python.js` |
+| GitHub API | `https://extensions.mistium.com/featured/Github.js` |
+| EvalPlus | `https://extensions.mistium.com/featured/EvalPlus.js` |
+| Input Manager | `https://extensions.mistium.com/files/InputManager.js` |
+| net (this project) | embedded data URL, `extensions/net.js` |
 
-`pen` is built into the runtime. Drives and Key History both refuse to run
-sandboxed, so MistWarp asks once per load, exactly like `keylog`.
+`pen` is built into the runtime. Drives, Key History, Terminal, net and the
+other Mistium tools refuse to run sandboxed, so MistWarp asks once per load,
+exactly like `keylog`.
+
+Not loaded on purpose: **Optimised Blocks**. Its `add blocks to function` takes
+a block stack, and fractch text has no way to hand it one - I tested the
+documented `ext.add(...) { ... }` C-block form, plus `SUBSTACK` and `BLOCKS`
+labels, and every variant is rejected by the parser. Loading it would only add
+a fetch and an approval prompt for something the kernel cannot call. The timer
+half of the idea is used (see `time` and the boot measurement below).
 
 The one extension written here is `extensions/keylog.js` (the DOM keyboard
 bridge and `dbout` clipboard), and only that is embedded in the build as a data
@@ -464,6 +480,27 @@ Passwords are typed with `*` masking in the console bar.
 `keys` prints Key History's view of the keyboard - last key, keys currently
 down, history length and the recent-key JSON - which is the fastest way to see
 whether a physical key reached the page at all.
+
+## Host shell, Python, JS and the web
+
+Each tool is a command over the same filesystem:
+
+| Command | What runs |
+|---|---|
+| `term CMD...` | a real shell command on **your** machine, through the Terminal extension's local bridge (`http://127.0.0.1:3050` by default). Prints stdout, then the exit code and stderr on failure. When the bridge is down it says so and prints nothing else. |
+| `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
+| `js EXPRESSION` | EvalPlus `capturedReporter`: evaluates the code and prints whatever it logged. |
+| `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
+| `browse URL` | text-mode web page: `net` fetches it, drops scripts, styles, tags and entities, collapses whitespace, prints the title and the readable text. Needs the site to allow CORS. |
+| `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
+| `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
+| `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
+
+Timers are also used at boot: with `morelog=1` the log ends with
+`boot: N ms to the prompt`, measured across the whole kernel start.
+
+Keyboard polling was tightened from 50 ms to 20 ms in both input loops while
+waiting for a line, so typing feels immediate without a busy loop.
 
 ## Shell
 
