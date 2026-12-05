@@ -205,6 +205,13 @@ def @tty_newline() {
   tty_cur = "";
   tty_col = 0;
   tty_dirty = 1;
+  /* Output scrolls the screen, so a selection would stop pointing at the text
+     it was made on: drop it. */
+  if sel_on == 1 {
+    sel_on = 0;
+    sel_drag = 0;
+    tty_force = 1;
+  }
 }
 
 /* Colour markers {0}..{7} take no column, so wrapping counts visible
@@ -1166,6 +1173,7 @@ def @sh_run(p_line) {
   local pipepos = 0;
   local guard = 0;
   if line == "" { return; }
+  sig_int = 0;
   append(hist, line);
   if hist.length > 64 { delete(hist, 1); }
   sh_status = 0;
@@ -1192,6 +1200,10 @@ def @sh_run(p_line) {
       @copy_list(sh_pipe, sh_in);
       start = pipepos + 1;
     }
+  }
+  if sig_int == 1 {
+    sig_int = 0;
+    @emitln("Interrupted");
   }
 }
 
@@ -1837,8 +1849,11 @@ def @cmd_sleep() {
   @emitln("sleep " ++ n);
   replace(proc_state, slot, "sleeping");
   replace(proc_wake, slot, tick + n * 30);
-  wait n;
+  until tick >= item(proc_wake, slot) || sig_int == 1 {
+    wait 0.05;
+  }
   replace(proc_state, slot, "running");
+  if sig_int == 1 { @emitln("sleep: interrupted"); }
 }
 
 def @cmd_free() {
@@ -2630,6 +2645,11 @@ def @walk_name_of(p_i) {
 def @walk_key() {
   local i = 1;
   local k = "";
+  if sig_int == 1 {
+    sig_int = 0;
+    walk_quit = 1;
+    return "";
+  }
   if kbd_osk.length > 0 { k = item(kbd_osk, 1); delete(kbd_osk, 1); return k; }
   if kbd_dom.length > 0 { k = item(kbd_dom, 1); delete(kbd_dom, 1); return k; }
   /* With DOM events flowing the polling table adds nothing, so skip the scan:
@@ -3313,6 +3333,10 @@ def @sched_loop() {
       @load_sample();
     }
     @proc_sched();
+    if clip_want == 1 {
+      clip_want = 0;
+      @clip_copy();
+    }
     if tick - status_tick >= 10 {
       status_tick = tick;
       @status_update();
@@ -3984,4 +4008,100 @@ def @cmd_time() {
   advancedtimers.start(NAME: "cmd");
   @sh_run(c);
   @emitln("real " ++ advancedtimers.elapsed(NAME: "cmd", UNIT: "ms") ++ " ms");
+}
+
+
+/* ------------------------------------------------------------- clipboard */
+
+def @screen_row_text(p_r) {
+  local total = tty_log.length + 1;
+  local ln = total - tty_rows + 1 - tty_scroll + p_r - 1;
+  if ln >= 1 && ln <= tty_log.length { return item(tty_log, ln); }
+  if ln == total { return tty_cur; }
+  return "";
+}
+
+def @plain_row(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local n = length(s);
+  until i > n {
+    if s.letter(i) == "{" && i + 2 <= n && s.letter(i + 2) == "}" && contains("0123456789", s.letter(i + 1)) {
+      i += 3;
+    } else {
+      out = out ++ s.letter(i);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/* Ctrl+C: the drag selection when there is one, otherwise the whole visible
+   screen. The selection is cleared afterwards so the highlight does not keep
+   lying about what is on the clipboard. */
+def @clip_copy() {
+  local text = "";
+  local r = 1;
+  local line = "";
+  local rlo = 0;
+  local rhi = 0;
+  local a = 0;
+  local b = 0;
+  local n = 0;
+  if sel_on == 1 {
+    rlo = min(sel_r1, sel_r2);
+    rhi = max(sel_r1, sel_r2);
+    until r > tty_rows {
+      if r >= rlo && r <= rhi {
+        line = @plain_row(@screen_row_text(r));
+        a = @sel_cmin(r);
+        b = @sel_cmax(r);
+        if b > length(line) { b = length(line); }
+        if a < 1 { a = 1; }
+        if b >= a { text = text ++ @substr(line, a, b - a + 1); }
+        if r < rhi { text = text ++ "\n"; }
+      }
+      r += 1;
+    }
+    n = rhi - rlo + 1;
+    sel_on = 0;
+    tty_force = 1;
+    tty_dirty = 1;
+  } else {
+    until r > tty_rows {
+      text = text ++ @plain_row(@screen_row_text(r));
+      if r < tty_rows { text = text ++ "\n"; }
+      r += 1;
+    }
+    n = tty_rows;
+  }
+  keylog.putText(TEXT: text);
+  @emitln("^C copied " ++ n ++ " line(s)");
+}
+
+/* The selection geometry is also needed here to know which columns to cut;
+   the Draw sprite owns the drawing half and the same variables. */
+def @sel_cmin(p_r) {
+  local rlo = min(sel_r1, sel_r2);
+  local rhi = max(sel_r1, sel_r2);
+  local clo = sel_c2;
+  local chi = sel_c1;
+  if sel_r1 <= sel_r2 { clo = sel_c1; chi = sel_c2; }
+  if p_r < rlo || p_r > rhi { return 0; }
+  if rlo == rhi { return min(clo, chi); }
+  if p_r == rlo { return clo; }
+  return 1;
+}
+
+def @sel_cmax(p_r) {
+  local rlo = min(sel_r1, sel_r2);
+  local rhi = max(sel_r1, sel_r2);
+  local clo = sel_c2;
+  local chi = sel_c1;
+  if sel_r1 <= sel_r2 { clo = sel_c1; chi = sel_c2; }
+  if p_r < rlo || p_r > rhi { return 0; }
+  if rlo == rhi { return max(clo, chi); }
+  if p_r == rhi { return chi; }
+  return tty_cols;
 }

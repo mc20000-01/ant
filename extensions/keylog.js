@@ -136,6 +136,15 @@
       this.last = String(e.key);
       /* e.repeat is the OS auto-repeat; queueing it as well as the first
          keydown is another source of doubled characters. */
+      /* Ctrl+C copies, Ctrl+K interrupts. They are queued as two-character
+         markers because the terminal reads the same queue as typed text. */
+      const combo = e.ctrlKey && !e.altKey && !e.metaKey ? String(e.key).toLowerCase() : '';
+      if (!e.repeat && (combo === 'c' || combo === 'k')) {
+        this.pushKey('^' + combo.toUpperCase(), true);
+        this.events += 1;
+        this.lastCode = String(e.code || '');
+        return;
+      }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) this.pushKey(this.last);
       this.events += 1;
       this.lastCode = String(e.code || '');

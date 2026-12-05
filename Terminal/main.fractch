@@ -97,6 +97,15 @@ def @kbd_dom_scan() {
 
 def @kbd_dom_key(p_k) {
   local k = p_k;
+  /* Ctrl+C and Ctrl+K are queued by keylog as markers, and they work whatever
+     the shell is doing: copy, and interrupt. */
+  if k == "^C" { clip_want = 1; return; }
+  if k == "^K" {
+    sig_int = 1;
+    kbd_line = "";
+    bar_dirty = 1;
+    return;
+  }
   if k == "PageUp" { @kbd_scroll(4); return; }
   if k == "PageDown" { @kbd_scroll(-4); return; }
   if kb_want == 0 { return; }

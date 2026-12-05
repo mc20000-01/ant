@@ -56,6 +56,19 @@ when flag {
       bar_dirty = 0;
       @draw_bar();
     }
+    /* Drag to select console text; the selection is drawn inverted and
+       Ctrl+C copies it. */
+    if mouseDown() == 1 {
+      if sel_drag == 0 {
+        if @sel_hit() == 1 { @sel_start(); }
+      } else {
+        @sel_move();
+      }
+    } else if sel_drag == 1 {
+      sel_drag = 0;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
     if boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
@@ -300,6 +313,13 @@ def @draw_text_row(p_text, p_r) {
   local ch = "";
   local d = "";
   local clr = t_ink;
+  local sc1 = 0;
+  local sc2 = 0;
+  if sel_on == 1 {
+    sc1 = @sel_cmin(p_r);
+    sc2 = @sel_cmax(p_r);
+    if sc1 > 0 { @fill_sel(p_r, sc1, sc2); }
+  }
   until i > n || col > tty_cols {
     ch = text.letter(i);
     if ch == "{" && i + 2 <= n && text.letter(i + 2) == "}" {
@@ -308,12 +328,20 @@ def @draw_text_row(p_text, p_r) {
         clr = item(t_pal, 1 * d + 1);
         i += 3;
       } else {
-        @draw_glyph(ch, col, y, clr);
+        if sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2 {
+          @draw_glyph(ch, col, y, item(t_pal, 8));
+        } else {
+          @draw_glyph(ch, col, y, clr);
+        }
         i += 1;
         col += 1;
       }
     } else {
-      @draw_glyph(ch, col, y, clr);
+      if sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2 {
+        @draw_glyph(ch, col, y, item(t_pal, 8));
+      } else {
+        @draw_glyph(ch, col, y, clr);
+      }
       i += 1;
       col += 1;
     }
@@ -424,4 +452,90 @@ def @substr(p_s, p_a, p_b) {
     i += 1;
   }
   return out;
+}
+
+/* ------------------------------------------------------- text selection */
+
+def @sel_hit() {
+  local y = round(mouseY());
+  local x = round(mouseX());
+  if y > t_top + t_line / 2 { return 0; }
+  if y < t_top - (tty_rows - 1) * t_line - t_line / 2 { return 0; }
+  if x < t_x0 - t_adv / 2 || x > t_x0 + tty_cols * t_adv { return 0; }
+  return 1;
+}
+
+def @sel_row() {
+  local r = floor((t_top + t_line / 2 - round(mouseY())) / t_line) + 1;
+  return max(1, min(tty_rows, r));
+}
+
+def @sel_col() {
+  local c = floor((round(mouseX()) - t_x0 + t_adv / 2) / t_adv) + 1;
+  return max(1, min(tty_cols, c));
+}
+
+def @sel_start() {
+  sel_drag = 1;
+  sel_on = 1;
+  sel_r1 = @sel_row();
+  sel_c1 = @sel_col();
+  sel_r2 = sel_r1;
+  sel_c2 = sel_c1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+def @sel_move() {
+  local r = @sel_row();
+  local c = @sel_col();
+  if r != sel_r2 || c != sel_c2 {
+    sel_r2 = r;
+    sel_c2 = c;
+    tty_force = 1;
+    tty_dirty = 1;
+  }
+}
+
+/* Columns of the selection on one screen row; 1..tty_cols for the rows in
+   between, the exact cursor columns on the two end rows. */
+def @sel_cmin(p_r) {
+  local rlo = min(sel_r1, sel_r2);
+  local rhi = max(sel_r1, sel_r2);
+  local clo = sel_c2;
+  local chi = sel_c1;
+  if sel_r1 <= sel_r2 { clo = sel_c1; chi = sel_c2; }
+  if p_r < rlo || p_r > rhi { return 0; }
+  if rlo == rhi { return min(clo, chi); }
+  if p_r == rlo { return clo; }
+  return 1;
+}
+
+def @sel_cmax(p_r) {
+  local rlo = min(sel_r1, sel_r2);
+  local rhi = max(sel_r1, sel_r2);
+  local clo = sel_c2;
+  local chi = sel_c1;
+  if sel_r1 <= sel_r2 { clo = sel_c1; chi = sel_c2; }
+  if p_r < rlo || p_r > rhi { return 0; }
+  if rlo == rhi { return max(clo, chi); }
+  if p_r == rhi { return chi; }
+  return tty_cols;
+}
+
+def @fill_sel(p_r, p_c1, p_c2) {
+  local x1 = t_x0 + (p_c1 - 1) * t_adv - t_adv / 2 + 1;
+  local x2 = t_x0 + (p_c2 - 1) * t_adv + t_adv / 2 - 1;
+  local y = t_top - (p_r - 1) * t_line - 4 * t_px;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_line - 1);
+  gotoXY x1, y;
+  penDown;
+  gotoXY x2, y;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
 }

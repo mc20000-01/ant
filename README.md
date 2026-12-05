@@ -502,6 +502,20 @@ Timers are also used at boot: with `morelog=1` the log ends with
 Keyboard polling was tightened from 50 ms to 20 ms in both input loops while
 waiting for a line, so typing feels immediate without a busy loop.
 
+## Keys, copy and interrupt
+
+| Key | Action |
+|---|---|
+| **drag the mouse** over the console | selects text; the selection is drawn inverted (ink block, background-coloured letters) and follows the pointer across rows |
+| **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. Prints `^C copied N line(s)` |
+| **Ctrl+K** | interrupts: clears the pending line and sets the SIGINT flag. `sleep`, `walk` and the shell notice it; the shell prints `Interrupted` and drops the rest of the command |
+| PgUp / PgDn | scroll the console |
+| ↑ / ↓ | command history |
+
+Ctrl+C and Ctrl+K are real DOM key events, so they arrive through `keylog`
+rather than the "key pressed?" blocks. The selection is cleared by any new
+output, because the text it pointed at has scrolled.
+
 ## Shell
 
 `sh_run` tokenizes with quote support, splits pipelines on `|`, and handles
