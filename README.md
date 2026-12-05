@@ -128,7 +128,8 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   cell (76 x 37 grid), `2` is the default, `3` gives 15x21 characters on an 18x24
   cell (25 x 12 grid). Set it and click the green flag, or pass `font=N` on the
   boot command line: the kernel re-derives the pitch, `tty_cols`/`tty_rows` and
-  the pen size, and the border and input bar stay exactly where they are.
+  the pen size. Only the status row is pinned (to the floor of the stage); the
+  console and the on-screen keyboard grow upwards from it.
 - The kernel splits the font into `font_rows` once at boot (glyph *i*, row *r*
   is `item(font_rows, (i-1)*7 + r)`), so drawing a glyph is one list lookup per
   row instead of a chain of string slices.
@@ -136,15 +137,19 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   are continuous bars rather than separate pen dots.
 - The kernel keeps `tty_log` (up to 400 completed rows) plus the live row
   `tty_cur`; `tty_scroll` chooses which window of that log is on screen.
-- `tty_dirty` triggers a console repaint; `bar_dirty` repaints only the input
-  bar, so one keystroke costs a bar, not a screen; `status_dirty` repaints just
-  the status/keyboard band.
-- The bottom of the stage is the input bar, under a dim border line at
-  y = -140: the line
-  being edited, an underline cursor, and `^N` when the view is scrolled back.
+- `tty_dirty` triggers a console repaint and a keystroke only changes the one
+  live row, so typing costs a row, not a screen. `bar_dirty` no longer means a
+  bar: it means "the status row has a note to show" and folds into
+  `status_dirty`.
+- There is no input bar. The line being edited **is** the live console row:
+  the prompt is written into `tty_cur` and `@draw_all` appends `kbd_line` to it
+  while `kb_want`/`live_pend` is set, then draws a one-pixel caret in the next
+  cell. The status row sits at the floor of the stage and carries the
+  directory and task count on the left-centre plus the note (`[3/17] url`, `^N`
+  when scrolled back) on the right.
 - The backdrop (`Stage/assets/bg.svg`) is a plain `#000000` rectangle and the
-  bar/tail eraser paints the same `t_bg`, so clearing the input bar is
-  invisible. Every sprite carries a data-free `assets/blank.svg` costume - it
+  status band eraser paints the same `t_bg`, so clearing rows and the status
+  band is invisible. Every sprite carries a data-free `assets/blank.svg` costume - it
   is hidden and never drawn, it just gives the target a costume.
 - Repaint is incremental. `@draw_all` keeps a shadow copy of the rows on screen
   in `tty_shown` and only erases and redraws rows whose text actually changed,
@@ -159,8 +164,8 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   strokes on a 17-row editor frame and no band wipe at all. `Terminal` also
   skips its 74-block `key pressed?` sweep while `kb_want` is 0, so a running
   command costs no key polling per frame. `@draw_all` also leaves the status
-  row, border and command bar alone unless their own dirty flags are set, so a
-  line of output no longer repaints the chrome around it.
+  row alone unless its own dirty flag is set, so a line of output no longer
+  repaints the chrome around it.
 
 ### Colours
 
@@ -198,7 +203,7 @@ seed's hue and builds `primary` (h56 l82), `secondary` (h+18, l68), `deep`
   background (`hsl(h, 50%, 94%)`), and the accents darkened for contrast
 
 `t_pal` slot 7 **is** the background: `@theme_apply` copies it into `t_bg`, so
-`@wipe`, row erases and the bar all repaint in the theme colour and a light
+`@wipe`, row erases and the status band all repaint in the theme colour and a light
 theme covers the whole stage.
 
 Thirteen ship in `theme_names`/`theme_flat`:
@@ -295,7 +300,7 @@ arrows scroll, `c` copies to the clipboard, `q` exits — and is saved to
 the machine knows and shows it in a scrollable pager:
 
 - build, release, command line and boot flags
-- tty geometry, font size, stage size, bar/status rows
+- tty geometry, font size, stage size, status row
 - active theme, the eight palette slots, theme count
 - memory, ticks, shell state, walk state
 - keyboard: extension present, DOM path status, key/char/token counts, queue
@@ -482,7 +487,7 @@ and writes whichever of them changed, so `echo hi > /etc/motd` survives a
 reload. Vault writes only happen while that vault is unlocked, so the plaintext
 never leaves the encrypted file.
 
-Passwords are typed with `*` masking in the console bar.
+Passwords are typed on the prompt row, masked with `*`.
 
 `keys` prints Key History's view of the keyboard - last key, keys currently
 down, history length and the recent-key JSON - which is the fastest way to see
@@ -514,7 +519,7 @@ waiting for a line, so typing feels immediate without a busy loop.
 | Key | Action |
 |---|---|
 | **drag the mouse** over the console | selects text; the selection is drawn inverted (ink block, background-coloured letters) and follows the pointer across rows |
-| **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. The copy is real ANSI: every `{n}` becomes a 24-bit `38;2;r;g;b` colour from the current theme, so it looks in your editor/terminal the way it looks on screen. The result is shown as `^C NL` in the command bar, not as a new console line |
+| **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. The copy is real ANSI: every `{n}` becomes a 24-bit `38;2;r;g;b` colour from the current theme, so it looks in your editor/terminal the way it looks on screen. The result is shown as `^C NL` in the status row, not as a new console line |
 | **Ctrl+K** | interrupts: clears the pending line and sets the SIGINT flag. `sleep`, `walk` and the shell notice it; the shell prints `Interrupted` and drops the rest of the command |
 | PgUp / PgDn | scroll the console |
 | ↑ / ↓ | command history |
@@ -555,7 +560,9 @@ so changing the font cannot leave the bar, status row and grid disagreeing.
 
 `dbcopy` copies the last `dbout` report to the clipboard.
 
-The input line uses a thin vertical caret at the insertion point. The on-screen
+Typing happens on the prompt row itself: the caret is a one-pixel vertical line
+after the last character, and the prompt, the text and the caret all live in the
+console grid. The on-screen
 keyboard (`cfg osk 1`) reserves two rows in `@layout`, so its own two rows never
 collide with the last console line at any font size.
 
@@ -566,7 +573,7 @@ collide with the last console line at any font size.
 - the readable text is appended to the scrollback - nothing is cleared, so a
   page you left is still above you;
 - up to 60 links follow, numbered `[1]` … `[60]`;
-- **up/down** move the link cursor (the command bar shows `[3/17] https://…`),
+- **up/down** move the link cursor (the status row shows `[3/17] https://…`),
 - **Enter** follows the selected link, a **digit** jumps to that link,
 - **b** (or left) goes back through history, **r** reloads,
 - **PgUp/PgDn** scroll the page and its scrollback,

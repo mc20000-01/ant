@@ -125,7 +125,8 @@ def @kbd_type(p_ch) {
   local ch = p_ch;
   irq_kbd += 1;
   bar_note = "";
-  if length(kbd_line) >= tty_cols - 1 { return; }
+  live_pend = 0;
+  if length(kbd_line) >= kbd_cap { return; }
   kbd_line = kbd_line ++ ch;
   bar_dirty = 1;
 }
@@ -136,10 +137,12 @@ def @kbd_back() {
   bar_dirty = 1;
 }
 
+/* The line stays in kbd_line until the kernel echoes it, so the prompt row
+   never blinks back to a bare prompt between Enter and the echo. */
 def @kbd_enter() {
   bar_note = "";
   append(kbd_lines, kbd_line);
-  kbd_line = "";
+  live_pend = 1;
   kbd_hist_i = 0;
   kb_want = 0;
   tty_scroll = 0;

@@ -183,6 +183,7 @@ def @tty_clear() {
   tty_cur = "";
   tty_col = 0;
   tty_scroll = 0;
+  kbd_cap = tty_cols - 1;
   tty_force = 1;
   tty_dirty = 1;
 }
@@ -1207,6 +1208,13 @@ def @sh_run(p_line) {
   }
 }
 
+/* How many characters fit after whatever is already on the live row. */
+def @cap_now() {
+  local room = tty_cols - 1 - @vis_len(tty_cur);
+  if room < 8 { room = 8; }
+  kbd_cap = room;
+}
+
 def @sh_prompt() {
   local p = "";
   if tty_col > 0 { @tty_newline(); }
@@ -1219,6 +1227,7 @@ def @shell_loop() {
   local line = "";
   until shell_running == 0 {
     @tty_write(@sh_prompt());
+    @cap_now();
     tty_scroll = 0;
     kb_want = 1;
     bar_dirty = 1;
@@ -1231,6 +1240,8 @@ def @shell_loop() {
     delete(kbd_lines, 1);
     @tty_write(line);
     @tty_newline();
+    kbd_line = "";
+    live_pend = 0;
     @sh_run(line);
     @status_update();
     @disk_sync();
@@ -2362,7 +2373,7 @@ def @cmd_dbout() {
   @dbout_add("boot flags: quiet=" ++ boot_quiet ++ " osk=" ++ boot_osk ++ " font=" ++ font_px);
   @dbout_add("");
   @dbout_add("tty: " ++ tty_cols ++ "x" ++ tty_rows ++ "  font_px=" ++ t_px ++ "  stage=" ++ stage_w ++ "x" ++ stage_h);
-  @dbout_add("bar_y=" ++ t_bar ++ " status_y=" ++ t_status ++ " line=" ++ t_line ++ " adv=" ++ t_adv);
+  @dbout_add("status_y=" ++ t_status ++ " line=" ++ t_line ++ " adv=" ++ t_adv);
   @dbout_add("theme: " ++ theme_cur ++ "   themes=" ++ theme_names.length);
   j = 1;
   until j > 8 {
@@ -3518,6 +3529,7 @@ def @has(p_hay, p_needle) {
 
 def @read_line() {
   local line = "";
+  @cap_now();
   kbd_line = "";
   kb_want = 1;
   bar_dirty = 1;
@@ -3530,12 +3542,14 @@ def @read_line() {
   line = item(kbd_lines, 1);
   delete(kbd_lines, 1);
   kbd_line = "";
+  live_pend = 0;
   return line;
 }
 
 def @ask(p_label, p_secret) {
   local v = "";
   @tty_write(p_label);
+  @cap_now();
   pwd_mask = p_secret;
   bar_dirty = 1;
   v = @read_line();
@@ -4382,8 +4396,7 @@ def @layout() {
     t_adv = 6 * t_px;
     t_line = 8 * t_px;
   }
-  t_bar = -152;
-  t_status = 6 * t_px - 137;
+  t_status = 7 * t_px - 178;
   if boot_osk == 1 { os = 2 * t_line; }
   if cfg_tight == 1 {
     tty_cols = floor(92 / t_px);

@@ -17,7 +17,7 @@ costume "blank" file "assets/blank.svg";
 
 use "pen";
 
-/* t_x0, t_top, t_adv, t_line, t_bar and t_status are stage variables set by
+/* t_x0, t_top, t_adv, t_line and t_status are stage variables set by
    the kernel at boot from font_px; only the colours live here. */
 var t_ink = "#3fdd78";
 var t_pen = "";
@@ -47,14 +47,13 @@ when flag {
       tty_dirty = 0;
       @draw_all();
     }
+    if bar_dirty == 1 {
+      bar_dirty = 0;
+      status_dirty = 1;
+    }
     if status_dirty == 1 {
       status_dirty = 0;
       @draw_status();
-      @draw_border();
-    }
-    if bar_dirty == 1 {
-      bar_dirty = 0;
-      @draw_bar();
     }
     if boot_osk == 1 {
       if mouseDown() == 1 {
@@ -105,6 +104,11 @@ def @draw_all() {
   local start = total - tty_rows + 1 - tty_scroll;
   local ln = 0;
   local text = "";
+  local live = "";
+  local lr = 0;
+  local cc = 0;
+  local live_drawn = 0;
+  local m = 1;
   if tty_force == 1 {
     tty_force = 0;
     /* A forced repaint wipes the whole stage with the pen, chrome included,
@@ -118,6 +122,19 @@ def @draw_all() {
     }
     @wipe();
   }
+  /* The live row is the prompt plus whatever has been typed on it, drawn
+     straight into the console grid instead of a separate input bar. */
+  live = tty_cur;
+  if kb_want == 1 || live_pend == 1 {
+    if pwd_mask == 1 {
+      until m > length(kbd_line) {
+        live = live ++ "*";
+        m += 1;
+      }
+    } else {
+      live = live ++ kbd_line;
+    }
+  }
   r = 1;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
@@ -127,25 +144,78 @@ def @draw_all() {
     ln = start + r - 1;
     text = "";
     if ln >= 1 && ln <= tty_log.length { text = item(tty_log, ln); }
-    if ln == total { text = tty_cur; }
+    if ln == total { text = live; }
     if text != item(tty_shown, r) {
       @erase_row(r);
       @draw_text_row(text, r);
       replace(tty_shown, r, text);
+      if ln == total { live_drawn = 1; }
     }
     r += 1;
   }
-  /* Only touch the chrome when its own flags say so: one line of shell output
-     used to repaint the status row, the border and the command bar too. */
+  /* A one-pixel caret after the last typed character, redrawn only when its
+     cell or the row itself changed. */
+  if kb_want == 1 || live_pend == 1 {
+    lr = total - start + 1;
+    if lr >= 1 && lr <= tty_rows {
+      cc = @d_vis(live) + 1;
+      if cc > tty_cols { cc = tty_cols; }
+      if cc != cur_c || lr != cur_r || live_drawn == 1 {
+        @draw_caret(lr, cc);
+        cur_c = cc;
+        cur_r = lr;
+      }
+    } else {
+      cur_c = 0;
+      cur_r = 0;
+    }
+  } else {
+    cur_c = 0;
+    cur_r = 0;
+  }
+  /* bar_dirty now means "the status row has a note to show", since the note
+     moved out of the old input bar and onto the status line. */
+  if bar_dirty == 1 {
+    bar_dirty = 0;
+    status_dirty = 1;
+  }
   if status_dirty == 1 {
     status_dirty = 0;
     @draw_status();
-    @draw_border();
   }
-  if bar_dirty == 1 {
-    bar_dirty = 0;
-    @draw_bar_text();
+}
+
+/* Visible columns in a line: {0}..{7} markers take no space. */
+def @d_vis(p_s) {
+  local s = "" ++ p_s;
+  local i = 1;
+  local n = 0;
+  local c = "";
+  until i > length(s) {
+    c = s.letter(i);
+    if c == "{" && i + 2 <= length(s) && s.letter(i + 2) == "}" {
+      i += 3;
+    } else {
+      i += 1;
+      n += 1;
+    }
   }
+  return n;
+}
+
+/* One-pixel vertical caret in column p_c of row p_r. */
+def @draw_caret(p_r, p_c) {
+  local x = t_x0 + (p_c - 1) * t_adv + 1;
+  local y = t_top - (p_r - 1) * t_line;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: 1);
+  gotoXY x, y;
+  penDown;
+  gotoXY x, y - 7 * t_px + 1;
+  penUp;
+  pen.setPenSizeTo(SIZE: t_px);
 }
 
 /* Wipe one console row in the backdrop colour, stopping short of the rows
@@ -209,20 +279,37 @@ def @draw_osk() {
 
 def @draw_status() {
   local text = status_line;
+  local note = bar_note;
   local n = length(text);
+  local keep = tty_cols;
   local col = 0;
   local c = 1;
+  local j2 = 1;
+  local bn = 0;
   if boot_osk == 1 {
     @draw_osk();
     return;
   }
-  if n > tty_cols { n = tty_cols; }
+  if note == "" && tty_scroll > 0 { note = "^" ++ tty_scroll; }
+  if note != "" {
+    if length(note) > tty_cols { note = @substr(note, 1, tty_cols); }
+    keep = tty_cols - length(note) - 1;
+    if keep < 0 { keep = 0; }
+  }
+  if n > keep { n = keep; }
   @erase_at(t_status);
   if n > 0 {
-    col = floor((tty_cols - n) / 2) + 1;
+    col = floor((keep - n) / 2) + 1;
     until c > n {
       @draw_glyph(text.letter(c), col + c - 1, t_status, t_ink);
       c += 1;
+    }
+  }
+  if note != "" {
+    bn = tty_cols - length(note) + 1;
+    until j2 > length(note) {
+      @draw_glyph(note.letter(j2), bn + j2 - 1, t_status, item(t_pal, 5));
+      j2 += 1;
     }
   }
   pen.setPenColorToColor(COLOR: t_ink);
@@ -230,10 +317,6 @@ def @draw_status() {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
-/* Turn a click on the keyboard into a key for the terminal. */
-/* Onto the keys that are actually drawn: both rows are centred, so the column
-   has to subtract the row's own offset, and anything outside the band or the
-   row is ignored instead of wrapping into a wrong key. */
 def @osk_click() {
   local keys1 = "qwertyuiopasdfghjklzxcvbnm";
   local keys2 = "1234567890/ <>";
@@ -259,42 +342,6 @@ def @osk_click() {
   append(kbd_osk, ch);
 }
 
-/* Bar-only repaint: wipe the bar area in the backdrop colour, then redraw. */
-def @draw_bar() {
-  local y = t_bar + 4 * t_px;
-  local bottom = 0 - stage_h / 2;
-  penUp;
-  pen.setPenColorToColor(COLOR: t_bg);
-  t_pen = "";
-  pen.setPenSizeTo(SIZE: 4 * t_px);
-  until y < bottom {
-    gotoXY 0 - stage_w / 2, y;
-    penDown;
-    gotoXY stage_w / 2, y;
-    penUp;
-    y -= 4 * t_px;
-  }
-  @draw_border();
-  @draw_bar_text();
-}
-
-def @draw_border() {
-  penUp;
-  pen.setPenColorToColor(COLOR: t_dim);
-  t_pen = "";
-  pen.setPenSizeTo(SIZE: t_px);
-  gotoXY -238, -140;
-  penDown;
-  gotoXY 238, -140;
-  penUp;
-  pen.setPenColorToColor(COLOR: t_ink);
-  t_pen = "";
-  pen.setPenSizeTo(SIZE: t_px);
-}
-
-/* {0}..{7} inside a line picks a palette colour for what follows. Markers are
-   zero-width, so they never shift text or break wrapping (the kernel counts
-   visible characters with @vis_len for the same reason). */
 def @draw_text_row(p_text, p_r) {
   local text = p_text;
   local y = t_top - (p_r - 1) * t_line;
@@ -339,62 +386,6 @@ def @draw_text_row(p_text, p_r) {
   }
 }
 
-/* The input bar shows the line being edited, a normal text caret, and the
-   scrollback depth when the view is above the live line. */
-def @draw_bar_text() {
-  local line = kbd_line;
-  local n = 0;
-  local m = 1;
-  local j = 1;
-  local bn = 0;
-  if pwd_mask == 1 {
-    line = "";
-    until m > length(kbd_line) {
-      line = line ++ "*";
-      m += 1;
-    }
-  }
-  n = min(length(line), tty_cols - 1);
-  local c = 1;
-  local mark = "";
-  until c > n {
-    @draw_glyph(line.letter(c), c, t_bar, t_ink);
-    c += 1;
-  }
-  if bar_note != "" {
-    bn = max(1, tty_cols - length(bar_note) + 1);
-    until j > length(bar_note) || bn + j - 1 > tty_cols {
-      @draw_glyph(bar_note.letter(j), bn + j - 1, t_bar, item(t_pal, 5));
-      j += 1;
-    }
-  }
-  /* A thin vertical caret at the insertion point, the way a text field draws
-     one, instead of the old filled bar under the line. Always a single pixel
-     wide so it stays crisp at half-step font sizes. */
-  if kb_want == 1 {
-    pen.setPenColorToColor(COLOR: t_ink);
-    pen.setPenSizeTo(SIZE: 1);
-    t_pen = t_ink;
-    penUp;
-    gotoXY t_x0 + n * t_adv + 1, t_bar + 1;
-    penDown;
-    gotoXY t_x0 + n * t_adv + 1, t_bar - 7 * t_px + 1;
-    penUp;
-    pen.setPenSizeTo(SIZE: t_px);
-    t_pen = t_ink;
-  }
-  if tty_scroll > 0 {
-    mark = "^" ++ tty_scroll;
-    c = 1;
-    until c > length(mark) {
-      @draw_glyph(mark.letter(c), tty_cols - length(mark) + c, t_bar, t_ink);
-      c += 1;
-    }
-  }
-}
-
-/* Each lit pixel row of a glyph becomes one horizontal stroke, so adjacent
-   dots join into a solid bar instead of separate pen dots. */
 def @draw_glyph(p_ch, p_col, p_y, p_clr) {
   local i = indexOf(font_chars, p_ch);
   local gy = 1;
