@@ -128,22 +128,70 @@ def @sort_tmp() {
   }
 }
 
+/* Lists are globals reached by name: Scratch has no list parameter, so a
+   custom block that does append(p_dst, ...) only ever touches a phantom list
+   called p_dst. These four helpers map a list *name* onto the real list, and
+   split/join/copy take names and go through them, so the caller's list is the
+   one that actually changes. Add a branch here when a helper gets a new list. */
+def @list_len(p_which) {
+  if p_which == "tmp_list" { return tmp_list.length; }
+  if p_which == "sh_in" { return sh_in.length; }
+  if p_which == "sh_out" { return sh_out.length; }
+  if p_which == "sh_pipe" { return sh_pipe.length; }
+  if p_which == "sh_lines" { return sh_lines.length; }
+  if p_which == "db_lines" { return db_lines.length; }
+  if p_which == "walk_lines" { return walk_lines.length; }
+  if p_which == "acct_lines" { return acct_lines.length; }
+  return 0;
+}
+
+def @list_get(p_which, p_i) {
+  if p_which == "tmp_list" { return item(tmp_list, p_i); }
+  if p_which == "sh_in" { return item(sh_in, p_i); }
+  if p_which == "sh_out" { return item(sh_out, p_i); }
+  if p_which == "sh_pipe" { return item(sh_pipe, p_i); }
+  if p_which == "sh_lines" { return item(sh_lines, p_i); }
+  if p_which == "db_lines" { return item(db_lines, p_i); }
+  if p_which == "walk_lines" { return item(walk_lines, p_i); }
+  if p_which == "acct_lines" { return item(acct_lines, p_i); }
+  return "";
+}
+
+def @list_clear(p_which) {
+  if p_which == "tmp_list" { clear(tmp_list); }
+  if p_which == "sh_in" { clear(sh_in); }
+  if p_which == "sh_pipe" { clear(sh_pipe); }
+  if p_which == "sh_lines" { clear(sh_lines); }
+  if p_which == "walk_lines" { clear(walk_lines); }
+  if p_which == "acct_lines" { clear(acct_lines); }
+}
+
+def @list_push(p_which, p_v) {
+  if p_which == "tmp_list" { append(tmp_list, p_v); }
+  if p_which == "sh_in" { append(sh_in, p_v); }
+  if p_which == "sh_pipe" { append(sh_pipe, p_v); }
+  if p_which == "sh_lines" { append(sh_lines, p_v); }
+  if p_which == "walk_lines" { append(walk_lines, p_v); }
+  if p_which == "acct_lines" { append(acct_lines, p_v); }
+}
+
 def @copy_list(p_src, p_dst) {
   local i = 1;
-  local n = p_src.length;
-  clear(p_dst);
+  local n = @list_len(p_src);
+  @list_clear(p_dst);
   until i > n {
-    append(p_dst, item(p_src, i));
+    @list_push(p_dst, @list_get(p_src, i));
     i += 1;
   }
 }
 
 def @join_list(p_src) {
   local i = 1;
+  local n = @list_len(p_src);
   local out = "";
-  until i > p_src.length {
+  until i > n {
     if i > 1 { out = out ++ "\n"; }
-    out = out ++ item(p_src, i);
+    out = out ++ @list_get(p_src, i);
     i += 1;
   }
   return out;
@@ -152,14 +200,14 @@ def @join_list(p_src) {
 def @split_lines(p_text, p_dst) {
   local rest = p_text;
   local nl = 0;
-  clear(p_dst);
+  @list_clear(p_dst);
   until length(rest) == 0 {
     nl = @idx(rest, "\n");
     if nl == 0 {
-      append(p_dst, rest);
+      @list_push(p_dst, rest);
       rest = "";
     } else {
-      append(p_dst, @substr(rest, 1, nl - 1));
+      @list_push(p_dst, @substr(rest, 1, nl - 1));
       rest = @substr(rest, nl + 1, length(rest));
     }
   }
@@ -1174,7 +1222,7 @@ def @sh_scan() {
         if ino == 0 {
           @errln(path ++ ": No such file or directory");
         } else {
-          @split_lines(@fs_read(ino), sh_in);
+          @split_lines(@fs_read(ino), "sh_in");
         }
         return;
       }
@@ -1205,14 +1253,14 @@ def @sh_stage(p_from, p_to, p_capture) {
   clear(sh_out);
   @sh_dispatch();
   if sh_redir > 0 {
-    text = @join_list(sh_out);
+    text = @join_list("sh_out");
     if sh_redir == 1 {
       @fs_write(sh_redir_ino, text, 0);
     } else {
       @fs_write(sh_redir_ino, text ++ "\n", 1);
     }
   }
-  if p_capture == 1 { @copy_list(sh_out, sh_pipe); }
+  if p_capture == 1 { @copy_list("sh_out", "sh_pipe"); }
 }
 
 def @sh_run(p_line) {
@@ -1247,7 +1295,7 @@ def @sh_run(p_line) {
       start = n + 1;
     } else {
       @sh_stage(start, pipepos - 1, 1);
-      @copy_list(sh_pipe, sh_in);
+      @copy_list("sh_pipe", "sh_in");
       start = pipepos + 1;
     }
   }
@@ -1325,7 +1373,7 @@ def @sh_load_lines(p_first) {
   local a = "";
   clear(sh_lines);
   if sh_in.length > 0 {
-    @copy_list(sh_in, sh_lines);
+    @copy_list("sh_in", "sh_lines");
     return;
   }
   until i > @sh_nargs() {
@@ -1337,7 +1385,7 @@ def @sh_load_lines(p_first) {
       } else if @fs_kindof(ino) == "dir" {
         @errln(a ++ ": Is a directory");
       } else {
-        @split_lines(@fs_read(ino), sh_lines);
+        @split_lines(@fs_read(ino), "sh_lines");
         any = 1;
       }
     }
@@ -2111,7 +2159,7 @@ def @theme_load() {
   @theme_user();
   ino = @fs_child(@fs_child(1, "etc"), "theme");
   if ino == 0 { return 0; }
-  @split_lines(@fs_read(ino), tmp_list);
+  @split_lines(@fs_read(ino), "tmp_list");
   until i > tmp_list.length {
     ln = item(tmp_list, i);
     if @starts(ln, "name=") {
@@ -2146,7 +2194,7 @@ def @theme_read_file(p_text) {
     append(theme_tmp, "");
     i += 1;
   }
-  @split_lines(p_text, tmp_list);
+  @split_lines(p_text, "tmp_list");
   i = 1;
   until i > tmp_list.length {
     ln = item(tmp_list, i);
@@ -2313,7 +2361,7 @@ def @dbout_proc(p_name) {
     @dbout_add("  <empty>");
     return;
   }
-  @split_lines(txt, tmp_list);
+  @split_lines(txt, "tmp_list");
   until i > tmp_list.length {
     @dbout_add("  " ++ item(tmp_list, i));
     i += 1;
@@ -2367,7 +2415,7 @@ def @pager_run() {
       db_top -= rows - 1;
     } else if k == "c" {
       if kbd_ext == 1 {
-        keylog.putText(TEXT: @join_list(db_lines));
+        keylog.putText(TEXT: @join_list("db_lines"));
         db_foot = "copied to clipboard   q=quit";
       } else {
         db_foot = "no clipboard extension - the text file has it";
@@ -2437,10 +2485,10 @@ def @cmd_font() {
     i += per;
   }
   ino = @fs_mkfile("/tmp/font.txt");
-  if ino != 0 { @fs_write(ino, @join_list(db_lines), 0); }
+  if ino != 0 { @fs_write(ino, @join_list("db_lines"), 0); }
   db_foot = "saved /tmp/font.txt   c=copy  q=quit";
   if kbd_ext == 1 {
-    keylog.putText(TEXT: @join_list(db_lines));
+    keylog.putText(TEXT: @join_list("db_lines"));
     db_foot = "copied to clipboard + /tmp/font.txt   q=quit";
   }
   @pager_run();
@@ -2527,7 +2575,7 @@ def @cmd_dbout() {
   local report = "";
   local ino = 0;
   @dbout_build();
-  report = @join_list(db_lines);
+  report = @join_list("db_lines");
   ino = @fs_mkfile("/tmp/dbout.txt");
   if ino != 0 { @fs_write(ino, report, 0); }
   db_foot = "saved /tmp/dbout.txt   c=copy   q=quit";
@@ -2817,7 +2865,7 @@ def @walk_save() {
   local ino = @fs_resolve(sh_cwd, walk_path);
   if ino == 0 { ino = @fs_mkfile(walk_path); }
   if ino == 0 { walk_msg = "save failed"; return; }
-  @fs_write(ino, @join_list(walk_lines), 0);
+  @fs_write(ino, @join_list("walk_lines"), 0);
   walk_dirty = 0;
   walk_msg = "saved";
 }
@@ -3107,7 +3155,7 @@ def @cmd_walk() {
     if length(path) > 3 && @substr(path, length(path) - 2, 3) == ".sh" { walk_hi_on = 1; }
   }
   walk_wrap = boot_wrap;
-  @split_lines(@fs_read(ino), walk_lines);
+  @split_lines(@fs_read(ino), "walk_lines");
   if walk_lines.length == 0 { append(walk_lines, ""); }
   walk_r = 1;
   walk_c = 1;
@@ -3796,7 +3844,7 @@ def @fs_import(p_text) {
   local path = "";
   local kind = "";
   local data = "";
-  @split_lines(p_text, acct_lines);
+  @split_lines(p_text, "acct_lines");
   until i > acct_lines.length {
     if length(item(acct_lines, i)) > 0 {
       @split_ch(item(acct_lines, i), "|");
@@ -3914,7 +3962,7 @@ def @user_exists(p_name) {
   local i = 1;
   if p_name == "root" { return true; }
   if ino == 0 { return false; }
-  @split_lines(@fs_read(ino), acct_lines);
+  @split_lines(@fs_read(ino), "acct_lines");
   until i > acct_lines.length {
     if @starts(item(acct_lines, i), p_name ++ ":") { return true; }
     i += 1;
@@ -3983,7 +4031,7 @@ def @cmd_rmuser() {
   }
   if @disk_exists("!/home/" ++ name ++ "/home.txt") { drives.remove(PATH: "!/home/" ++ name); }
   ino = @passwd_ino();
-  @split_lines(@fs_read(ino), acct_lines);
+  @split_lines(@fs_read(ino), "acct_lines");
   until i > acct_lines.length {
     l = item(acct_lines, i);
     if !@starts(l, name ++ ":") && length(l) > 0 { out = out ++ l ++ "\n"; }
@@ -4321,6 +4369,7 @@ def @web_page(p_url, p_hist) {
   local i = 1;
   local href = "";
   local label = "";
+  local css_info = "";
   web_url = p_url;
   top_app = "browse";
   top_sub = p_url;
@@ -4353,7 +4402,7 @@ def @web_page(p_url, p_hist) {
     links = @substr(links, 1, cut - 1);
   }
   clear(web_links);
-  @split_lines(links, tmp_list);
+  @split_lines(links, "tmp_list");
   until i > tmp_list.length {
     if length(item(tmp_list, i)) > 0 { append(web_links, item(tmp_list, i)); }
     i += 1;
@@ -4365,7 +4414,10 @@ def @web_page(p_url, p_hist) {
   @emitln("{0}{I}== " ++ title ++ " =={i}{1}");
   @emitln("{1}" ++ p_url);
   if web_css == 1 {
-    @emitln("{6}css on   text " ++ web_fg ++ "   bg " ++ web_bg ++ "{1}");
+    css_info = "css on";
+    if length(web_fg) > 0 { css_info = css_info ++ "   text " ++ web_fg; }
+    if length(web_bg) > 0 { css_info = css_info ++ "   bg " ++ web_bg; }
+    @emitln("{6}" ++ css_info ++ "{1}");
   } else {
     @emitln("{6}css off (--mono){1}");
   }
@@ -4528,7 +4580,7 @@ def @cmd_dbcopy() {
     return;
   }
   @dbout_build();
-  t = @join_list(db_lines);
+  t = @join_list("db_lines");
   ino = @fs_mkfile("/tmp/dbout.txt");
   if ino != 0 { @fs_write(ino, t, 0); }
   keylog.copyAnsi(TEXT: @db_ansi(), PALETTE: @pal_json());
@@ -4842,7 +4894,7 @@ def @cfg_load() {
   local val = "";
   local ti = 0;
   if ino == 0 { return; }
-  @split_lines(@fs_read(ino), tmp_list);
+  @split_lines(@fs_read(ino), "tmp_list");
   until i > tmp_list.length {
     ln = item(tmp_list, i);
     if length(ln) > 0 {
