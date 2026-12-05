@@ -363,6 +363,23 @@
             }
           },
           {
+            opcode: 'saveStore',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'save [VALUE] to browser key [KEY]',
+            arguments: {
+              VALUE: { type: Scratch.ArgumentType.STRING, defaultValue: '' },
+              KEY: { type: Scratch.ArgumentType.STRING, defaultValue: 'antknl' }
+            }
+          },
+          {
+            opcode: 'loadStore',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'browser key [KEY]',
+            arguments: {
+              KEY: { type: Scratch.ArgumentType.STRING, defaultValue: 'antknl' }
+            }
+          },
+          {
             opcode: 'copyAnsi',
             blockType: Scratch.BlockType.COMMAND,
             text: 'copy [TEXT] as ANSI, palette [PALETTE]',
@@ -436,6 +453,40 @@
       }
       out += ESC + '[0m';
       this.writeClipboardRaw(out);
+      return '';
+    }
+
+    /* The Drives extension keeps everything in memory and only pretends to
+       support storage modes, so the kernel parks its export here: that is what
+       makes the same drive come back after a reload. */
+    storePrefix (key) {
+      return 'antknl:' + String(key || 'antknl');
+    }
+
+    saveStore (args) {
+      const key = this.storePrefix(args && args.KEY);
+      const value = String((args && args.VALUE) || '');
+      try {
+        window.localStorage.setItem(key, value);
+        return '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    loadStore (args) {
+      try {
+        const value = window.localStorage.getItem(this.storePrefix(args && args.KEY));
+        return value === null ? '' : String(value);
+      } catch (e) {
+        return '';
+      }
+    }
+
+    dropStore (args) {
+      try {
+        window.localStorage.removeItem(this.storePrefix(args && args.KEY));
+      } catch (e) { /* private mode */ }
       return '';
     }
 

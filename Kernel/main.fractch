@@ -3277,16 +3277,16 @@ def @boot_parse() {
   if @idx(boot_cmdline, "osk=1") > 0 { boot_osk = 1; }
   at = @idx(boot_cmdline, "font=");
   if at > 0 {
-    ch = @substr(boot_cmdline, at + 5, at + 5);
-    if ch == "1" { font_px = 1; }
-    if ch == "2" { font_px = 2; }
-    if ch == "3" { font_px = 3; }
+    ch = @substr(boot_cmdline, at + 5, at + 7);
+    font_px = @num_from(ch);
+    if font_px < 1 { font_px = 1; }
   }
   /* The play URL overrides the command line, so one link can flip any flag. */
   q = @url_flag("font");
-  if q == "1" { font_px = 1; }
-  if q == "2" { font_px = 2; }
-  if q == "3" { font_px = 3; }
+  if q != "" {
+    font_px = @num_from(q);
+    if font_px < 1 { font_px = 1; }
+  }
   q = @url_flag("onscrkey");
   if q == "" { q = @url_flag("osk"); }
   if q != "" { boot_osk = @flag_on(q); }
@@ -3661,6 +3661,7 @@ def @fs_import(p_text) {
 def @disk_sync() {
   local s = "";
   local h = "";
+  local img = "";
   if @disk_exists("!/antknl/vfs") {
     s = @fs_export();
     if s != disk_vfs {
@@ -3674,6 +3675,11 @@ def @disk_sync() {
       drives.edit(PATH: "!/home/" ++ sh_user ++ "/home.txt", DATA: h);
       disk_home = h;
     }
+  }
+  img = drives.exportDrives();
+  if img != disk_saved {
+    keylog.saveStore(KEY: "antknl.drives", VALUE: img);
+    disk_saved = img;
   }
 }
 
@@ -3719,6 +3725,12 @@ def @vault_login(p_user) {
 
 def @disk_boot() {
   drives.setStorageMode(MODE: "localstorage");
+  /* The extension has no real browser storage, so the kernel restores its own
+     export from localStorage before anything reads the drive. */
+  disk_saved = keylog.loadStore(KEY: "antknl.drives");
+  if disk_saved != "" {
+    drives.importDrives(DATA: disk_saved);
+  }
   disk_state = drives.exportDrives();
   if !@disk_exists("!/antknl/vfs") { drives.make(TYPE: "file", PATH: "!/antknl/vfs", NAME: ""); }
   if !@disk_exists("!/home") { drives.make(TYPE: "folder", PATH: "!/home", NAME: ""); }
@@ -3736,6 +3748,7 @@ def @disk_boot() {
     @vault_login("root");
   }
   disk_state = drives.exportDrives();
+  @disk_sync();
 }
 
 def @user_exists(p_name) {
@@ -4380,6 +4393,20 @@ def @layout() {
   tty_rows = floor((t_top - (t_status + os + 7)) / t_line) + 1;
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;
+}
+
+def @num_from(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local d = "";
+  until i > length(s) || length(out) >= 4 {
+    d = s.letter(i);
+    if contains("0123456789.", d) { out = out ++ d; } else { i = length(s) + 1; }
+    i += 1;
+  }
+  if out == "" { return 0; }
+  return 1 * out;
 }
 
 def @cfg_ino() {

@@ -37,6 +37,7 @@ var web_url = "";
 var web_links = [];
 var web_hist = [];
 var kbd_raw = 0;
+var disk_saved = "";
 var cfg_tight = 0;
 var sel_on = 0;
 var sel_drag = 0;

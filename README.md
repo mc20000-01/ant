@@ -468,8 +468,15 @@ switched to `localstorage`, so files, users and vaults survive a reload.
 - `passwd` re-locks the current user's vault with a new password (needs the
   current one; the extension re-derives the key first).
 
-Two things are persisted: `!/antknl/vfs`, the shared tree (`/proc`, `/dev` and
-`/tmp` are excluded because they are rebuilt at every boot), and one
+Persistence has two layers. The Drives extension only *pretends* to support
+storage modes - `setStorageMode` just records a string, there is no
+localStorage/IndexedDB code in it - so the kernel parks `drives.exportDrives()`
+in **browser localStorage** under `antknl:antknl.drives` after every change, and
+`importDrives` restores it at boot. That is what makes the same drive, users and
+vaults come back on the next visit, in the same browser profile.
+
+On top of that the drive itself holds `!/antknl/vfs`, the shared tree (`/proc`,
+`/dev` and `/tmp` are excluded because they are rebuilt at every boot), and one
 `!/home/<user>/home.txt` per user. After every command the kernel serialises
 and writes whichever of them changed, so `echo hi > /etc/motd` survives a
 reload. Vault writes only happen while that vault is unlocked, so the plaintext
@@ -532,7 +539,7 @@ applies it immediately and writes the file back to the drive.
 | Key | Values | Effect |
 |---|---|---|
 | `theme` | any theme name | recolours the console live and repaints |
-| `font` | 1, 2, 3 | glyph scale; 1 is the smallest, 3 the largest |
+| `font` | 1 to 3 in **0.5 steps** | glyph scale: 1, 1.5, 2, 2.5, 3. `?font=1.5` works too; smaller steps so the jump between sizes is not a cliff |
 | `tight` | 0/1 | removes the inter-character gap (`adv 5px`, `line 7px`) and widens the grid: font 1 + tight 1 is **92x48** instead of 76x40 |
 | `wrap` | 0/1 | default wrap state for `walk` |
 | `syntax` | 0/1 | default syntax colouring for `walk` |
