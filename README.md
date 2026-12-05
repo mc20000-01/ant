@@ -12,7 +12,7 @@ The `.sb3` is a build artifact. The text is the source of truth.
 ```sh
 fractch run .            # pack, open MistWarp, repack on save
 fractch check .          # parse + lint every file
-fractch mknl.sb3 from .     # one-off build (embeds extensions/)
+fractch antknl.sb3 from .     # one-off build (embeds extensions/)
 ```
 
 ## Sprites
@@ -86,7 +86,12 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   scheduler paces itself instead of ticking once per frame - `wait 0.01` while
   processes are runnable, `wait 0.05` when the table is idle - and the draw
   sprite measures the stage at start, so the wipe covers the whole page at any
-  stage size.
+  stage size. Full-screen apps (`walk`, `dbout`, `font`) clear the log with
+  `@tty_clear_soft` instead of `@tty_clear`: no wipe is requested, so a
+  keystroke repaints only the rows whose text changed - about 74% fewer glyph
+  strokes on a 17-row editor frame and no band wipe at all. `Terminal` also
+  skips its 74-block `key pressed?` sweep while `kb_want` is 0, so a running
+  command costs no key polling per frame.
 
 ### Colours
 

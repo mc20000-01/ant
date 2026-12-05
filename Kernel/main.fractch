@@ -187,6 +187,18 @@ def @tty_clear() {
   tty_dirty = 1;
 }
 
+/* Reset the console log without asking for a full wipe. Full-screen apps
+   (walk, dbout, font) clear and redraw every frame; with the log reset and
+   tty_shown left alone, Draw's row diff repaints only the rows whose text
+   changed instead of wiping the stage and redrawing all of them. */
+def @tty_clear_soft() {
+  clear(tty_log);
+  tty_cur = "";
+  tty_col = 0;
+  tty_scroll = 0;
+  tty_dirty = 1;
+}
+
 def @tty_newline() {
   append(tty_log, tty_cur);
   if tty_log.length > 400 { delete(tty_log, 1); }
@@ -2081,7 +2093,7 @@ def @dbout_proc(p_name) {
 def @dbout_draw() {
   local i = db_top;
   local last = db_top + tty_rows - 3;
-  @tty_clear();
+  @tty_clear_soft();
   @emitln(@substr("dbout - " ++ db_lines.length ++ " lines - " ++ db_foot, 1, tty_cols));
   until i > db_lines.length || i > last {
     @emitln(@substr(item(db_lines, i), 1, tty_cols));
@@ -2131,7 +2143,7 @@ def @pager_run() {
   walk_on = 0;
   kbd_line = "";
   bar_dirty = 1;
-  @tty_clear();
+  @tty_clear_soft();
 }
 
 /* 1 -> "#", 0 -> "." for the font sheet. */
@@ -2708,7 +2720,7 @@ def @walk_draw() {
   if walk_cv > walk_top + rows - 1 { walk_top = walk_cv - rows + 1; }
   if walk_top < 1 { walk_top = 1; }
   foot = "{1}Ln " ++ walk_r ++ "," ++ walk_c ++ "  w:" ++ mode ++ "  F2 save  Esc quit  {3}" ++ walk_msg;
-  @tty_clear();
+  @tty_clear_soft();
   @emitln(@substr(head, 1, tty_cols));
   i = walk_top;
   last = walk_top + rows - 1;
@@ -2864,7 +2876,7 @@ def @cmd_walk() {
   walk_on = 0;
   kbd_line = "";
   bar_dirty = 1;
-  @tty_clear();
+  @tty_clear_soft();
   if walk_dirty == 1 {
     @emitln("walk: changes not saved");
   } else {

@@ -37,6 +37,9 @@ def @kbd_scan() {
     @kbd_dom_scan();
     return;
   }
+  /* Nothing is waiting for a line while a command runs, so skip the 74-block
+     "key pressed?" sweep until the prompt comes back. */
+  if kb_want == 0 { return; }
   local down = 0;
   local tok = "";
   local ch = "";
