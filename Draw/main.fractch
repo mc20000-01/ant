@@ -45,7 +45,8 @@ when flag {
   forever {
     if tty_dirty == 1 {
       tty_dirty = 0;
-      @draw_all();
+      /* tui mode has no pen console: everything goes to console.log. */
+      if boot_tui == 0 { @draw_all(); }
     }
     if bar_dirty == 1 {
       bar_dirty = 0;
@@ -54,8 +55,16 @@ when flag {
     }
     if status_dirty == 1 {
       status_dirty = 0;
-      @draw_status();
+      if boot_tui == 0 { @draw_status(); }
     }
+    if top_dirty == 1 {
+      top_dirty = 0;
+      if boot_tui == 0 { @draw_top(); }
+    }
+    /* A page under the pointer: moving the mouse over a link row selects it, a
+       click on one follows it. The kernel loop reads web_hover / web_click. */
+    if web_on == 1 { @web_hover(); }
+    @top_click();
     if boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
@@ -116,6 +125,7 @@ def @draw_all() {
     /* A forced repaint wipes the whole stage with the pen, chrome included,
        so both bars have to come back or the screen looks broken. */
     status_dirty = 1;
+    top_dirty = 1;
     bar_dirty = 1;
     clear(tty_shown);
     until r >= tty_rows {
@@ -416,13 +426,15 @@ def @osk_click() {
 }
 
 /* One-pixel underline under a character cell ({~} turns it on, {^} off). */
-def @ul_cell(p_col, p_y) {
+def @ul_cell(p_col, p_y, p_clr) {
   local x = t_x0 + (p_col - 1) * t_adv + 1;
   local y = p_y - 7 * t_px;
+  local th = t_px;
+  if th < 1 { th = 1; }
   penUp;
-  pen.setPenColorToColor(COLOR: t_ink);
+  pen.setPenColorToColor(COLOR: p_clr);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: 1);
+  pen.setPenSizeTo(SIZE: th);
   gotoXY x, y;
   penDown;
   gotoXY x + t_adv - 2 * t_px, y;
@@ -430,6 +442,9 @@ def @ul_cell(p_col, p_y) {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
+/* Draw one console row. Besides the {0}..{7} colour markers the text can carry
+   {~} underline on / {^} off, {I} italic on / {i} off and {U} uppercase /
+   {L} lowercase / {u} back to as typed. All of them are zero-width. */
 def @draw_text_row(p_text, p_r) {
   local text = p_text;
   local y = t_top - (p_r - 1) * t_line;
@@ -443,6 +458,9 @@ def @draw_text_row(p_text, p_r) {
   local sc2 = 0;
   local hi = 0;
   local ul = 0;
+  local sl = 0;
+  local cs = 0;
+  local inv = 0;
   if hi_row == p_r {
     hi = 1;
     @fill_sel(p_r, 1, tty_cols);
@@ -465,45 +483,76 @@ def @draw_text_row(p_text, p_r) {
       } else if d == "^" {
         ul = 0;
         i += 3;
+      } else if d == "I" {
+        sl = 1;
+        i += 3;
+      } else if d == "i" {
+        sl = 0;
+        i += 3;
+      } else if d == "U" {
+        cs = 1;
+        i += 3;
+      } else if d == "L" {
+        cs = 2;
+        i += 3;
+      } else if d == "u" {
+        cs = 0;
+        i += 3;
       } else {
-        if hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
-          @draw_glyph(ch, col, y, item(t_pal, 8));
-        } else {
-          @draw_glyph(ch, col, y, clr);
-        }
-        if ul == 1 { @ul_cell(col, y); }
+        @top_cell(ch, col, y, clr, sl, cs, hi, sc1, sc2, ul);
         i += 1;
         col += 1;
       }
     } else {
-      if hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
-        @draw_glyph(ch, col, y, item(t_pal, 8));
-      } else {
-        @draw_glyph(ch, col, y, clr);
-      }
-      if ul == 1 { @ul_cell(col, y); }
+      @top_cell(ch, col, y, clr, sl, cs, hi, sc1, sc2, ul);
       i += 1;
       col += 1;
     }
   }
 }
 
-def @draw_glyph(p_ch, p_col, p_y, p_clr) {
+/* One cell of a console row, honouring the highlight and selection colours so
+   the inverted glyph and the underline agree. */
+def @top_cell(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_hi, p_sc1, p_sc2, p_ul) {
+  local clr = p_clr;
+  local inv = 0;
+  if p_hi == 1 || (sel_on == 1 && p_sc1 > 0 && p_col >= p_sc1 && p_col <= p_sc2) { inv = 1; }
+  if inv == 1 { clr = item(t_pal, 8); }
+  @draw_glyph2(p_ch, p_col, p_y, clr, p_sl, p_cs);
+  if p_ul == 1 { @ul_cell(p_col, p_y, clr); }
+}
+
+/* Glyph with style: p_sl slants the upper four rows by one pixel (italic) and
+   p_cs maps the letter to upper (1) or lower (2) case. */
+def @draw_glyph2(p_ch, p_col, p_y, p_clr, p_sl, p_cs) {
   local i = indexOf(font_chars, p_ch);
+  if length(p_ch) == 0 || contains(" ", p_ch) { return; }
+  if i == 0 { return; }
+  if p_cs == 1 && i >= 66 && i <= 91 { i -= 32; }
+  if p_cs == 2 && i >= 34 && i <= 59 { i += 32; }
+  @draw_idx(i, p_col, p_y, p_clr, p_sl);
+}
+
+def @draw_idx(p_i, p_col, p_y, p_clr, p_sl) {
+  local i = p_i;
   local gy = 1;
   local gx = 1;
   local bits = "";
   local y = 0;
   local run = 0;
-  if length(p_ch) == 0 || contains(" ", p_ch) { return; }
-  if i == 0 { return; }
+  local sl = 0;
+  local x0 = 0;
+  if i < 1 { return; }
   if p_clr != t_pen {
     t_pen = p_clr;
     pen.setPenColorToColor(COLOR: t_pen);
   }
+  x0 = t_x0 + (p_col - 1) * t_adv;
   until gy > 7 {
     bits = item(font_rows, (i - 1) * 7 + gy);
     y = p_y - (gy - 1) * t_px - 1;
+    sl = 0;
+    if p_sl == 1 && gy <= 4 { sl = t_px; }
     gx = 1;
     run = 0;
     until gx > 5 {
@@ -512,15 +561,166 @@ def @draw_glyph(p_ch, p_col, p_y, p_clr) {
       }
       if run > 0 && (gx == 5 || bits.letter(gx + 1) != "1") {
         penUp;
-        gotoXY t_x0 + (p_col - 1) * t_adv + (run - 1) * t_px + 1, y;
+        gotoXY x0 + (run - 1) * t_px + 1 + sl, y;
         penDown;
-        gotoXY t_x0 + (p_col - 1) * t_adv + (gx - 1) * t_px + 1, y;
+        gotoXY x0 + (gx - 1) * t_px + 1 + sl, y;
         penUp;
         run = 0;
       }
       gx += 1;
     }
     gy += 1;
+  }
+}
+
+def @draw_glyph(p_ch, p_col, p_y, p_clr) {
+  @draw_glyph2(p_ch, p_col, p_y, p_clr, 0, 0);
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+/* The bar sits in the band above the console (t_top up to the stage edge) and
+   always owns the same row: [app] subject ... clock extra [x]. Apps switch it
+   by setting top_app / top_sub / top_extra; the x box raises top_close. */
+def @draw_top() {
+  local label = "[" ++ top_app ++ "]";
+  local right = "";
+  local lc = 0;
+  local rend = 0;
+  local rstart = 0;
+  local room = 0;
+  local sub = "";
+  if top_on == 0 { return; }
+  @top_band();
+  @top_str(label, 1, item(t_pal, 1));
+  lc = length(label) + 3;
+  right = clock_s;
+  if length(top_extra) > 0 { right = right ++ "  " ++ top_extra; }
+  rend = tty_cols - 4;
+  rstart = rend - length(right) + 1;
+  if length(right) > 0 && rstart > lc {
+    @top_str(right, rstart, item(t_pal, 6));
+  } else {
+    rstart = tty_cols - 3;
+  }
+  room = rstart - lc - 1;
+  sub = top_sub;
+  if room > 2 && length(sub) > room { sub = @substr(sub, 1, room); }
+  if room > 2 { @top_str(sub, lc, item(t_pal, 2)); }
+  @top_box();
+}
+
+def @top_band() {
+  local y = 180 - t_bar_h / 2;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_bg);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_bar_h);
+  gotoXY 0 - stage_w / 2, y;
+  penDown;
+  gotoXY stage_w / 2, y;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_dim);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: 1);
+  gotoXY 0 - stage_w / 2, t_top + 3;
+  penDown;
+  gotoXY stage_w / 2, t_top + 3;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+def @top_str(p_s, p_col, p_clr) {
+  local s = "" ++ p_s;
+  local i = 1;
+  local col = p_col;
+  until i > length(s) || col > tty_cols {
+    @draw_glyph(s.letter(i), col, t_bar_y, p_clr);
+    i += 1;
+    col += 1;
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* The close box: a filled three-cell block with an inverted x. */
+def @top_box() {
+  local c = tty_cols - 1;
+  local x1 = t_x0 + (c - 1) * t_adv;
+  local x2 = x1 + t_adv - 1;
+  local y = t_bar_y - 4 * t_px + 1;
+  local h = 6 * t_px + 1;
+  if h > t_bar_h - 2 { h = t_bar_h - 2; }
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: h);
+  gotoXY x1, y;
+  penDown;
+  gotoXY x2, y;
+  penUp;
+  @draw_glyph("x", c, t_bar_y, t_bg);
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+def @top_click() {
+  local x = 0;
+  local y = 0;
+  if top_on == 0 { top_down = 0; return; }
+  if mouseDown() == 0 { top_down = 0; return; }
+  if top_down == 1 { return; }
+  top_down = 1;
+  x = round(mouseX());
+  y = round(mouseY());
+  if y < t_top || y > 180 { return; }
+  /* one cell of slack either side of the [x] so it is easy to hit */
+  if x > t_x0 + (tty_cols - 2) * t_adv && x < t_x0 + (tty_cols + 1) * t_adv {
+    top_close = 1;
+  }
+}
+
+/* Free pointer over a page: the link row under the mouse becomes the selected
+   one (web_hover) and a click on it asks the browse loop to follow it
+   (web_click). Keyboard arrows just move web_sel. */
+def @web_hover() {
+  local x = round(mouseX());
+  local y = round(mouseY());
+  local r = 0;
+  local sr = 0;
+  local i = 1;
+  local hit = 0;
+  if x == web_mx && y == web_my && mouseDown() == 0 && web_down == 0 { return; }
+  web_mx = x;
+  web_my = y;
+  if y <= t_top && y >= t_top - (tty_rows - 1) * t_line - t_line / 2 {
+    if x >= t_x0 - t_adv / 2 && x <= t_x0 + tty_cols * t_adv {
+      r = floor((t_top + t_line / 2 - y) / t_line) + 1;
+      if r >= 1 && r <= tty_rows {
+        sr = tty_log.length + 2 - tty_rows - tty_scroll + r - 1;
+        until i > web_rows.length || hit == 1 {
+          if item(web_rows, i) == sr {
+            hit = 1;
+            if web_sel != i {
+              web_sel = i;
+              web_hover = 1;
+              web_dirty = 1;
+            }
+          }
+          i += 1;
+        }
+      }
+    }
+  }
+  if mouseDown() == 1 {
+    if web_down == 0 && hit == 1 { web_click = 1; }
+    web_down = 1;
+  } else {
+    web_down = 0;
   }
 }
 

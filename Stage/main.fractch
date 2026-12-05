@@ -41,6 +41,30 @@ var web_row = 0;
 var web_dirty = 0;
 var web_painted = 0;
 var web_saved_theme = "";
+/* Page colours are on by default; browse --mono (or cfg css 0) turns them off. */
+var web_css = 1;
+var web_fg = "";
+var web_bg = "";
+var render_on = 0;
+/* Pointer over a link row: last mouse cell, so hover only fires on movement. */
+var web_mx = -999;
+var web_my = -999;
+var web_click = 0;
+var web_hover = 0;
+var web_down = 0;
+/* One top bar for every app: name, subject, extra data and a close box. */
+var top_on = 1;
+var top_app = "antknl";
+var top_sub = "";
+var top_extra = "";
+var top_dirty = 1;
+var top_close = 0;
+var top_down = 0;
+var t_bar_h = 16;
+var t_bar_y = 178;
+var clock_s = "";
+var clock_sec = -1;
+var batt_s = "";
 var term_hist = [];
 var hi_row = 0;
 var kbd_raw = 0;
@@ -186,6 +210,8 @@ var kbd_dom_prev = 0;
 /* Boot flags, settable from the boot command line or the play URL. */
 var boot_morelog = 0;
 var boot_theme = "";
+/* tui boot flag: output through console.log, input through ask. */
+var boot_tui = 0;
 var boot_user = "";
 var boot_wrap = 1;
 var boot_syntax = 1;

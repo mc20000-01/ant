@@ -46,6 +46,11 @@
       this.onKeyUp = this.onKeyUp.bind(this);
       window.addEventListener('keydown', this.onKeyDown, true);
       window.addEventListener('keyup', this.onKeyUp, true);
+      /* The top bar shows a clock and the battery; the battery API is async and
+         only needs asking once, so cache the last answer and refresh it on the
+         usual level events. */
+      this.battery = '';
+      this.watchBattery();
       this.setStageVar('kbd_ext', 1);
       this.add('keylog: listening on ' + location.host + ' (' + this.stamp() + ')');
     }
@@ -420,6 +425,24 @@
             opcode: 'keyCount',
             blockType: Scratch.BlockType.REPORTER,
             text: 'key count'
+          },
+          {
+            opcode: 'consoleLog',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'console.log [TEXT]',
+            arguments: {
+              TEXT: { type: Scratch.ArgumentType.STRING, defaultValue: '' }
+            }
+          },
+          {
+            opcode: 'clockText',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'clock HH:MM:SS'
+          },
+          {
+            opcode: 'batteryText',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'battery'
           }
         ]
       };
@@ -454,9 +477,21 @@
       let out = ESC + '[0m';
       for (let i = 0; i < text.length; i += 1) {
         const ch = text[i];
-        if (ch === '{' && text[i + 2] === '}' && /[0-9]/.test(text[i + 1])) {
-          const c = rgb[Number(text[i + 1])];
-          out += c ? ESC + '[38;2;' + c[0] + ';' + c[1] + ';' + c[2] + 'm' : ESC + '[0m';
+        if (ch === '{' && text[i + 2] === '}') {
+          const m = text[i + 1];
+          if (/[0-9]/.test(m)) {
+            const c = rgb[Number(m)];
+            out += c ? ESC + '[38;2;' + c[0] + ';' + c[1] + ';' + c[2] + 'm' : ESC + '[0m';
+          } else if (m === '~') {
+            out += ESC + '[4m';
+          } else if (m === '^') {
+            out += ESC + '[24m';
+          } else if (m === 'I') {
+            out += ESC + '[3m';
+          } else if (m === 'i') {
+            out += ESC + '[23m';
+          }
+          /* {U} {L} {u} and anything unknown carry no ANSI state. */
           i += 2;
         } else if (ch === '\n') {
           out += ESC + '[0m\n';
@@ -472,9 +507,63 @@
     /* The Drives extension keeps everything in memory and only pretends to
        support storage modes, so the kernel parks its export here: that is what
        makes the same drive come back after a reload. */
+    watchBattery () {
+      try {
+        if (!navigator.getBattery) return;
+        navigator.getBattery().then(b => {
+          const show = () => {
+            const pct = Math.round((Number(b.level) || 0) * 100);
+            this.battery = pct + '%' + (b.charging ? '+' : '');
+          };
+          show();
+          b.addEventListener('levelchange', show);
+          b.addEventListener('chargingchange', show);
+        }).catch(() => { /* no battery on this machine */ });
+      } catch (e) { /* blocked */ }
+    }
+
+    clockText () {
+      const d = new Date();
+      const p = n => ('0' + n).slice(-2);
+      return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+
+    batteryText () { return this.battery || ''; }
+
+    /* tui mode's only output channel: a real console.log, so the whole kernel
+       can be read in devtools while the shell reads lines with ask. */
+    consoleLog (args) {
+      try {
+        console.log(String((args && args.TEXT) || ''));
+      } catch (e) { /* no console */ }
+      return '';
+    }
+
     /* A real page, with its JavaScript, in a frame that cannot leave itself:
        the sandbox has no allow-popups and no allow-top-navigation, so links
-       open inside the frame and nothing can navigate the editor away. */
+       open inside the frame and nothing can navigate the editor away. The
+       frame is sized to the stage (same shape, 8% in on each side) and starts
+       below the top bar so the bar stays visible and clickable. */
+    stageBox () {
+      const canvas = document.querySelector('canvas');
+      if (canvas && canvas.getBoundingClientRect) {
+        const r = canvas.getBoundingClientRect();
+        if (r.width > 40 && r.height > 40) return r;
+      }
+      return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    }
+
+    placeFrame (frame) {
+      const r = this.stageBox();
+      const insetX = Math.round(r.width * 0.08);
+      const insetY = Math.round(r.height * 0.08);
+      const bar = Math.round(r.height * 0.05) + 2;
+      frame.style.left = Math.round(r.left + insetX) + 'px';
+      frame.style.top = Math.round(r.top + insetY + bar) + 'px';
+      frame.style.width = Math.max(80, Math.round(r.width - insetX * 2)) + 'px';
+      frame.style.height = Math.max(60, Math.round(r.height - insetY * 2 - bar)) + 'px';
+    }
+
     ensureFrame () {
       let frame = document.getElementById('antknl-web');
       if (!frame) {
@@ -482,10 +571,18 @@
         frame.id = 'antknl-web';
         frame.setAttribute('sandbox', 'allow-scripts allow-forms');
         frame.setAttribute('referrerpolicy', 'no-referrer');
-        frame.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;' +
-          'border:0;z-index:2147483000;background:#000;color-scheme:normal';
+        frame.style.cssText = 'position:fixed;border:1px solid #2a2a2a;border-radius:4px;' +
+          'z-index:2147483000;background:#000;color-scheme:normal;box-shadow:0 0 0 1px #000';
         document.body.appendChild(frame);
+        if (!this.frameResize) {
+          this.frameResize = () => {
+            const f = document.getElementById('antknl-web');
+            if (f) this.placeFrame(f);
+          };
+          window.addEventListener('resize', this.frameResize);
+        }
       }
+      this.placeFrame(frame);
       return frame;
     }
 

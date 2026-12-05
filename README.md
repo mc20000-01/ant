@@ -9,13 +9,13 @@ carry the antknl identity.
 
 ## Play it
 
-[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0)
+[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
 
-[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1)
+[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0)
 
 ```
-all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0
-all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1
+all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0
+all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0
 ```
 
 Opens the committed build straight from `main` with 1200 fps, turbo and no
@@ -38,6 +38,9 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `theme` | `mint`, `indigo`, ..., `butter` | palette to boot with (writes `/etc/theme`) |
 | `wrap` | `0`/`1` | `walk` starts with word wrap |
 | `syntax` | `0`/`1` | `walk` starts with syntax colouring |
+| `css` | `0`/`1` | page colours in `browse` (default on; `0` = theme only) |
+| `topbar` (also `bar`) | `0`/`1` | show the top bar (default on) |
+| `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
 
 The boot command line still works when there is no URL: `console=tty0
 root=/dev/vda1 rw osk=1 font=2 quiet`. URL parameters win over it.
@@ -199,6 +202,26 @@ use it already; anything printed with `@emitln("{2}text")` is red.
 (`{5}`, any `x` in the mode) and grey plain files (`{6}`) — and stays bare
 inside a capture or pipe so scripts still parse its output.
 
+### Text styles
+
+The 5x7 face also has per-run styles, all zero-width like the colours:
+
+| Marker | Effect |
+|---|---|
+| `{~}` … `{^}` | underline on / off (a one-pixel rule under the cell, pen thickness scaled with the font) |
+| `{I}` … `{i}` | italic on / off (the upper four glyph rows shear right by one font pixel) |
+| `{U}` / `{L}` / `{u}` | uppercase / lowercase / as typed |
+
+`browse` uses them for its page titles (`{I}`), link list (`{~}`) and link
+selection; any builtin can use them in its output, e.g.
+`echo "{I}Hello{i}"`. Inside a highlight or a text selection the glyph and
+its underline are both drawn in the inverted colour, so the rule does not
+disappear on a selected row.
+
+`Ctrl+C` and `dbcopy` rebuild the text with **real ANSI**: `{0}`…`{7}` become
+24-bit `38;2;r;g;b`, `{~}`/`{^}` become `4m`/`24m` and `{I}`/`{i}` become
+`3m`/`23m`, so a paste looks like the screen (`@cut_vis` keeps every marker).
+
 ### Themes
 
 Palettes are generated from the **SandUI** tokens: `makeTheme(seed)` keeps the
@@ -337,6 +360,32 @@ Identical sources now give an identical `antknl.sb3`, so a commit only shows a
 new build when the project really changed. The pre-commit hook uses the same
 script, and a failed build aborts the commit.
 
+### Top bar
+
+A single bar sits in a band above the console (`t_top` down to the stage edge,
+one text line plus padding, reserved by `@layout`). It belongs to whoever is in
+front and is always the same shape:
+
+```
+[browse] example.com                         21:03:22  12 links   [x]
+```
+
+- **left**: the owning app in brackets — `antknl` at the prompt, the command
+  name while a builtin runs, `browse`, `render`;
+- **middle**: its subject — the prompt's `cwd`, the current URL, the first
+  argument of the command;
+- **right**: the clock (`HH:MM:SS` from the DOM, refreshed once a second) and
+  live data: at the prompt the **battery** (`98%`, `98%+` while charging) plus
+  runnable tasks and free memory; in browse the link count;
+- **`[x]`**: a close box. In browse it leaves the browser, in `render` it
+  closes the frame (the scheduler does it, because the frame has the keyboard),
+  at the prompt it is ignored.
+
+`topbar off` (or `?topbar=0`, or the close box at the prompt) hides it and gives
+the console the row back; `topbar on` brings it back. The state is saved in
+`cfg topbar`. Apps can move it with `@top_set(app, subject)` / `@top_shell()`;
+`@top_extra_text()` decides the right-hand data for the current app.
+
 ### Status line and on-screen keyboard
 
 The band between the console and the border is shared: normally it shows
@@ -359,6 +408,26 @@ keyboard - letters on top, `1234567890/ <>` below, where `<` is Backspace and
 
 Anything else is ignored, so kernel-style options like `root=` can stay in the
 line for flavour. The parsed line is echoed as `Command line:` in dmesg.
+
+### `tui`: running it without the console
+
+`?tui=1` (or `tui` on the boot line) turns the pen console off and moves the
+whole OS onto the two scratch primitives instead:
+
+- **output**: every finished line is a real `console.log` (`keylog.consoleLog`),
+  markers stripped. `Draw` still owns the pen but skips the grid, the status
+  line and the top bar, so devtools is the only place output goes;
+- **input**: the prompt is read with Scratch's `ask` and `answer()` — the ask
+  bubble is the terminal — and `@ask` (passwords, vault login, `su`) does the
+  same, so the logged-in session works without the keyboard queue;
+- `browse` prints the page and returns, `dbout`/`font` print their whole report
+  instead of paging, and `walk`/`pong` say they need the graphical console.
+
+That makes the kernel testable in a player with no mouse, no pen and no
+keyboard handling: open the browser console, boot with `?tui=1`, answer the
+login prompt, and type commands into the ask box.
+
+[tui mode in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&tui=1&font=2&loginattemptuser=root)
 
 ### Keyboard
 
@@ -562,9 +631,19 @@ applies it immediately and writes the file back to the drive.
 | `osk` | 0/1 | on-screen keyboard |
 | `quiet` | 0/1 | suppress the boot log |
 | `morelog` | 0/1 | extra boot lines, including the boot timing |
+| `css` | 0/1 | page colours in `browse` (default **1**; `browse --mono` overrides for one session) |
+| `topbar` | 0/1 | top bar on/off (same as `topbar on` / `topbar off`) |
 
 URL flags still win over the file (they are checked before each value is
 applied), so a link carrying `?theme=mint` is not undone by a saved charcoal.
+
+Saved settings are applied **after** `@disk_boot` (`@boot_conf`), because both
+`/etc/antknl.conf` and `/etc/theme` live on the drive: `cfg_load` first, then
+`theme_load`, so `theme <name>` and `theme set <n> <colour>` survive a reboot
+even if they were never written to the conf. `cfg theme` now writes both files
+so they agree. Nothing is rewritten at boot: a file that holds data this build
+cannot parse (a still-locked vault, for example) is left untouched, and the
+built-in defaults are only used when nothing was saved at all.
 
 The layout itself now has one definition (`@layout`), used by boot and by `cfg`,
 so changing the font cannot leave the bar, status row and grid disagreeing.
@@ -592,11 +671,17 @@ collide with the last console line at any font size.
 - the readable text is appended to the scrollback - nothing is cleared, so a
   page you left is still above you;
 - up to 60 links follow, numbered `[1]` … `[60]`;
-- **up/down** move the link cursor (the status row shows `[3/17] https://…`),
-- **Enter** follows the selected link, a **digit** jumps to that link,
+- **up/down** move the link cursor (the status row shows `link 3/17 https://…`),
+- **moving the mouse** over a link row selects it — the pointer is free, it is
+  not captured or hidden — and a **click** follows it,
+- **Enter** or **Space** follows the selected link, a **digit** jumps to that
+  link and opens it,
 - **b** (or left) goes back through history, **r** reloads,
 - **PgUp/PgDn** scroll the page and its scrollback,
-- **q** or Ctrl+K leaves the browser.
+- **q**, Ctrl+K or the top bar's **`[x]`** leaves the browser.
+
+Text selection is switched off while browsing so the pointer is purely a link
+cursor; it comes back the moment you leave.
 
 All four parts of a page (title, text, links, colours) come from **one** fetch,
 and the payload is split on a `[[ANTKNL]]` marker, so following links is a
@@ -604,17 +689,23 @@ single request per page. Sites that block CORS still need `render URL`.
 
 - **Links are underlined** in the list (`{~}` … `{^}` markers draw a one-pixel
   underline under each cell), and the selected one is drawn inverted.
-- **Page colours:** the text and background colour declared by the page are
-  applied to the console for that page - inline `style` on `<body>`,
-  `bgcolor`/`text` attributes, or `body { color: …; background: … }` in a
-  `<style>` block or in up to two linked stylesheets (`#rgb`, `#rrggbb`,
-  `rgb(...)` and the common names). The theme comes back when you leave browse.
+- **Page colours (on by default):** the text and background colour declared by
+  the page are applied to the console for that page - inline `style` on
+  `<body>`, `bgcolor`/`text` attributes, or
+  `body { color: …; background: … }` in a `<style>` block or in up to two
+  linked stylesheets (`#rgb`, `#rrggbb`, `rgb(...)` and the common names). The
+  page header prints what was found (`css on  text #ffffff  bg #000000`).
+  `browse --mono URL` (or `cfg css 0`, `?css=0`) keeps the theme; the theme is
+  restored when you leave browse either way.
 - **Pages that need JavaScript** (`##.##` placeholders, template sites) cannot
   work in text mode - there is no DOM to run against. Use
   `browse --render URL` or `render URL`: the real page is loaded in an iframe,
   sandboxed with `allow-scripts allow-forms` only, so its script runs but links
   can only navigate the frame itself - no new tabs, no popups, no navigating
-  the editor away. `render off` closes it.
+  the editor away. The frame is sized from the **stage's own box**, 8% in on
+  each side and starting just below the top bar, so it keeps the stage's shape
+  and never covers the bar; it follows a resize. `render off`, or the bar's
+  `[x]`, closes it.
 
 ## Shell
 
