@@ -523,6 +523,48 @@ the row/column those map to, the selection ends, and the grid geometry
 (`t_x0`, `t_top`, `t_adv`, `t_line`) - which is enough to see whether the
 mapping or the painting is at fault.
 
+## Settings: `cfg`
+
+Everything persistent lives in `/etc/antknl.conf`, and `cfg` is the one command
+that edits it. `cfg` alone prints the current values; `cfg KEY VALUE` sets one,
+applies it immediately and writes the file back to the drive.
+
+| Key | Values | Effect |
+|---|---|---|
+| `theme` | any theme name | recolours the console live and repaints |
+| `font` | 1, 2, 3 | glyph scale; 1 is the smallest, 3 the largest |
+| `tight` | 0/1 | removes the inter-character gap (`adv 5px`, `line 7px`) and widens the grid: font 1 + tight 1 is **92x48** instead of 76x40 |
+| `wrap` | 0/1 | default wrap state for `walk` |
+| `syntax` | 0/1 | default syntax colouring for `walk` |
+| `osk` | 0/1 | on-screen keyboard |
+| `quiet` | 0/1 | suppress the boot log |
+| `morelog` | 0/1 | extra boot lines, including the boot timing |
+
+URL flags still win over the file (they are checked before each value is
+applied), so a link carrying `?theme=mint` is not undone by a saved charcoal.
+
+The layout itself now has one definition (`@layout`), used by boot and by `cfg`,
+so changing the font cannot leave the bar, status row and grid disagreeing.
+
+`dbcopy` copies the last `dbout` report to the clipboard.
+
+## Text browser
+
+`browse URL` opens a page **in the console**, not in a frame:
+
+- the readable text is appended to the scrollback - nothing is cleared, so a
+  page you left is still above you;
+- up to 60 links follow, numbered `[1]` … `[60]`;
+- **up/down** move the link cursor (the command bar shows `[3/17] https://…`),
+- **Enter** follows the selected link, a **digit** jumps to that link,
+- **b** (or left) goes back through history, **r** reloads,
+- **PgUp/PgDn** scroll the page and its scrollback,
+- **q** or Ctrl+K leaves the browser.
+
+All three parts of a page (title, text, links) come from **one** fetch, and the
+payload is split on a `[[ANTKNL]]` marker, so following links is a single
+request per page. Sites that block CORS still need `render URL`.
+
 ## Shell
 
 `sh_run` tokenizes with quote support, splits pipelines on `|`, and handles

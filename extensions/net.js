@@ -52,6 +52,22 @@
             }
           },
           {
+            opcode: 'page',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'read page [URL] as title|text|links',
+            arguments: {
+              URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/' }
+            }
+          },
+          {
+            opcode: 'pageLinks',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'links of page [URL]',
+            arguments: {
+              URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/' }
+            }
+          },
+          {
             opcode: 'status',
             blockType: Scratch.BlockType.REPORTER,
             text: 'status of [URL]',
@@ -87,6 +103,65 @@
         return reduce(body);
       } catch (e) {
         return 'net: ' + e.message;
+      }
+    }
+
+    /* Title, readable text and links in one fetch, separated by a marker the
+       kernel can split on: three requests per page was needless. */
+    async page (args) {
+      try {
+        const url = String((args && args.URL) || '').trim();
+        const { res, body } = await this.get(url);
+        if (!res.ok) return 'net: HTTP ' + res.status;
+        const page = this.parse(url, body);
+        return page.title + '[[ANTKNL]]' + page.text + '[[ANTKNL]]' + page.links;
+      } catch (e) {
+        return 'net: ' + e.message;
+      }
+    }
+
+    parse (url, body) {
+      const doc = new DOMParser().parseFromString(body, 'text/html');
+      const titleEl = doc.querySelector('title');
+      const title = titleEl ? decode(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      const links = [];
+      const seen = new Set();
+      for (const a of doc.querySelectorAll('a[href]')) {
+        let href = a.getAttribute('href') || '';
+        if (!href || href.startsWith('javascript:') || href.startsWith('#')) continue;
+        try { href = new URL(href, url).href; } catch (e) { continue; }
+        if (seen.has(href)) continue;
+        seen.add(href);
+        const text = (a.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '%7C');
+        links.push(href + '|' + (text || href));
+        if (links.length >= 60) break;
+      }
+      const text = reduce(body);
+      return { title: title.split('[[ANTKNL]]').join(' '), text: text.split('[[ANTKNL]]').join(' '), links: links.join('\n') };
+    }
+
+    /* One link per line: absolute href, a pipe, the visible text. Pipes in the
+       text are escaped so the kernel can split on the first one only. */
+    async pageLinks (args) {
+      try {
+        const url = String((args && args.URL) || '').trim();
+        const { body } = await this.get(url);
+        const doc = new DOMParser().parseFromString(body, 'text/html');
+        const seen = new Set();
+        const lines = [];
+        for (const a of doc.querySelectorAll('a[href]')) {
+          let href = a.getAttribute('href') || '';
+          if (!href || href.startsWith('javascript:') || href.startsWith('#')) continue;
+          try { href = new URL(href, url).href; } catch (e) { continue; }
+          if (seen.has(href)) continue;
+          seen.add(href);
+          const text = (a.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '%7C');
+          lines.push(href + '|' + (text || href));
+          if (lines.length >= 60) break;
+        }
+        return lines.join('\n');
+      } catch (e) {
+        return '';
       }
     }
 

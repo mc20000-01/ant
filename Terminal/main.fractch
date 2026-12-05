@@ -76,6 +76,7 @@ def @kbd_scan() {
 /* Keys pressed on the on-screen keyboard (Draw queues them). */
 def @kbd_osk_scan() {
   local n = 0;
+  if kbd_raw == 1 { return; }
   until kbd_osk.length == 0 || n > 8 {
     @kbd_dom_key(item(kbd_osk, 1));
     delete(kbd_osk, 1);
@@ -88,6 +89,8 @@ def @kbd_osk_scan() {
    "key pressed?" cannot match (Backspace, Enter, arrows). */
 def @kbd_dom_scan() {
   local n = 0;
+  /* The text browser owns the queue while it is open. */
+  if kbd_raw == 1 { return; }
   until kbd_dom.length == 0 || n > 12 {
     @kbd_dom_key(item(kbd_dom, 1));
     delete(kbd_dom, 1);
