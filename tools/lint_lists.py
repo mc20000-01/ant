@@ -11,13 +11,21 @@ List operations must name a real list (a Stage global) or go through a helper
 that maps a list *name* onto the real list (see @list_push and friends in
 Kernel/main.fractch).
 
+The packed project.json is checked too: every LIST field must name a list the
+project actually declares, which is what catches a phantom list that only
+exists because a custom block parameter was used as one. Pass --sb3 PATH (or a
+project.json) to scan a build instead of the source tree.
+
 Usage: python3 tools/lint_lists.py [root]
+       python3 tools/lint_lists.py --sb3 antknl.sb3
 Exit status 1 when a violation is found, 0 otherwise.
 """
 
+import json
 import os
 import re
 import sys
+import zipfile
 
 LIST_FUNCS = (
     "append", "delete", "insert", "replace", "clear",
@@ -111,6 +119,51 @@ def lint_file(path):
     return problems
 
 
+def load_project(path):
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            with archive.open("project.json") as fh:
+                return json.load(fh)
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def declared_lists(project):
+    names = set()
+    for target in project.get("targets", []):
+        for value in target.get("lists", {}).values():
+            if isinstance(value, list) and value:
+                names.add(value[0])
+    return names
+
+
+def lint_packed(path):
+    """Every LIST field in the build must point at a list the project declares.
+
+    Scratch compiles append(p_dst, x) inside a custom block to
+    data_addtolist with LIST ["p_dst", "p_dst"], and nothing is named p_dst:
+    the block writes to a list created on the fly. The source linter catches
+    the text; this catches the packed block, including anything the compiler
+    synthesises or a different target ships.
+    """
+    project = load_project(path)
+    names = declared_lists(project)
+    problems = []
+    for target in project.get("targets", []):
+        for block_id, block in target.get("blocks", {}).items():
+            if not isinstance(block, dict):
+                continue
+            field = block.get("fields", {}).get("LIST")
+            if not isinstance(field, list) or not field:
+                continue
+            if field[0] not in names:
+                problems.append(
+                    (target.get("name", "?"), block_id,
+                     block.get("opcode", "?"), str(field[0]))
+                )
+    return problems
+
+
 def source_files(root):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
@@ -120,7 +173,21 @@ def source_files(root):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else "."
+    argv = sys.argv[1:]
+    if argv[:1] == ["--sb3"]:
+        if len(argv) != 2:
+            print("usage: lint_lists.py --sb3 PROJECT")
+            return 2
+        bad = lint_packed(argv[1])
+        for target, block_id, opcode, name in bad:
+            print("%s: target %s block %s (%s) uses undeclared list '%s'"
+                  % (argv[1], target, block_id, opcode, name))
+        if bad:
+            print("lint_lists: %d packed list field(s) name no real list" % len(bad))
+            return 1
+        print("lint_lists: packed LIST fields all name declared lists")
+        return 0
+    root = argv[0] if argv else "."
     total = 0
     for path in source_files(root):
         rel = os.path.relpath(path, root)

@@ -82,7 +82,7 @@ The `.sb3` is a build artifact. The text is the source of truth.
 ```sh
 fractch run .            # pack, open MistWarp, repack on save
 fractch check .          # parse + lint every file
-bash tools/check.sh      # fractch check + the list-parameter regression
+bash tools/check.sh      # fractch check + the list-parameter and packed-list regressions
 bash tools/pack.sh            # build antknl.sb3 (embeds extensions/, then normalises)
 ```
 
@@ -335,6 +335,9 @@ arrows scroll, `c` copies to the clipboard, `q` exits — and is saved to
 the machine knows and shows it in a scrollable pager:
 
 - build, release, command line and boot flags
+- the settings `@cfg_load` actually applied: effective theme, font, css and
+  topbar, each tagged `(file)`, `(url)` or `(default)`; the same line is logged
+  to `dmesg`
 - tty geometry, font size, stage size, status row
 - active theme, the eight palette slots, theme count
 - memory, ticks, shell state, walk state
@@ -362,7 +365,10 @@ new build when the project really changed. The pre-commit hook runs
 `tools/check.sh` first (parse/lint plus `tools/lint_lists.py`, which fails on a
 list operation aimed at a custom-block parameter or a local - Scratch would
 only ever fill a phantom list named after the parameter), then the same pack
-script; either failure aborts the commit.
+script; either failure aborts the commit. `check.sh` also packs a throwaway
+`antknl.sb3` and scans its `project.json`: any `LIST` field that names a list no
+target declares fails the check, so the phantom-list class of bug cannot come
+back through the compiler either.
 
 ### Top bar
 
@@ -680,7 +686,8 @@ collide with the last console line at any font size.
   not captured or hidden — and a **click** follows it,
 - **Enter** or **Space** follows the selected link, a **digit** jumps to that
   link and opens it,
-- **b** (or left) goes back through history, **r** reloads,
+- **b** (or left) goes back through history, **r** reloads, **b** also returns
+  to the text when a page fell back to the frame,
 - **PgUp/PgDn** scroll the page and its scrollback,
 - **q**, Ctrl+K or the top bar's **`[x]`** leaves the browser.
 
@@ -691,7 +698,10 @@ All four parts of a page (title, text, links, colours) come from **one** fetch,
 and the payload is split on a `[[ANTKNL]]` marker, so following links is a
 single request per page. A site that blocks CORS (or is simply unreachable)
 falls back on its own: browse says so and loads the URL in the render frame,
-so the page still appears without you reaching for `render`.
+so the page still appears without you reaching for `render`. Only pages that
+really rendered as text go into the history, so after a fallback the page you
+were reading is still the top entry: **b** (or the bar's `[x]`) closes the
+frame and puts that text back in front, and **b** again walks further back.
 
 - **Links are underlined** in the list (`{~}` … `{^}` markers draw a one-pixel
   underline under each cell), and the selected one is drawn inverted.

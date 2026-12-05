@@ -35,6 +35,11 @@ var web_on = 0;
 var web_sel = 1;
 var web_url = "";
 var web_ok = 1;
+/* 1 while browse is showing a page in the frame after the text fetch failed;
+   b closes the frame and returns to the text page still in web_hist. */
+var web_frame = 0;
+/* Values @cfg_load applied at boot, with where each one came from. */
+var cfg_applied = "";
 var web_links = [];
 var web_hist = [];
 var web_rows = [];

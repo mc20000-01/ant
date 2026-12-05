@@ -48,15 +48,30 @@ def @substr(p_s, p_a, p_b) {
   return out;
 }
 
+/* Substring search without building a substring at every position: the first
+   letter has to be in the needle before the full window is compared. The
+   comparison goes through length/contains, because Scratch's = turns two
+   numeric-looking strings into numbers. */
 def @idx(p_h, p_n) {
   local h = p_h;
   local n = p_n;
   local i = 1;
   local hn = length(h);
   local nn = length(n);
+  local c = "";
   if nn == 0 { return 0; }
+  if nn == 1 {
+    until i > hn {
+      c = h.letter(i);
+      if length(c) == 1 && contains(c, n) { return i; }
+      i += 1;
+    }
+    return 0;
+  }
   until i > hn - nn + 1 {
-    if @substr(h, i, i + nn - 1) == n { return i; }
+    if contains(n, h.letter(i)) {
+      if contains(n, @substr(h, i, i + nn - 1)) { return i; }
+    }
     i += 1;
   }
   return 0;
@@ -197,20 +212,26 @@ def @join_list(p_src) {
   return out;
 }
 
+/* One pass over the text. The old version searched the whole remainder with
+   @idx and then copied it for every line, so a long page or file cost
+   quadratic work in the kernel's slowest string path. */
 def @split_lines(p_text, p_dst) {
-  local rest = p_text;
-  local nl = 0;
+  local s = p_text;
+  local m = length(s);
+  local i = 1;
+  local start = 1;
+  local c = "";
   @list_clear(p_dst);
-  until length(rest) == 0 {
-    nl = @idx(rest, "\n");
-    if nl == 0 {
-      @list_push(p_dst, rest);
-      rest = "";
-    } else {
-      @list_push(p_dst, @substr(rest, 1, nl - 1));
-      rest = @substr(rest, nl + 1, length(rest));
+  if m == 0 { return; }
+  until i > m {
+    c = s.letter(i);
+    if length(c) == 1 && contains(c, "\n") {
+      @list_push(p_dst, @substr(s, start, i - 1));
+      start = i + 1;
     }
+    i += 1;
   }
+  if start <= m { @list_push(p_dst, @substr(s, start, m)); }
 }
 
 def @glob(p_name, p_pat) {
@@ -302,98 +323,70 @@ def @isdig_k(p_ch) {
   return 0;
 }
 
-def @vis_len(p_s) {
-  local s = p_s;
-  local i = 1;
-  local m = length(s);
-  local n = 0;
-  until i > m {
-    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
-      i += 3;
-    } else {
-      i += 1;
-      n += 1;
-    }
-  }
-  return n;
-}
-
-def @take_vis(p_s, p_room) {
-  local s = p_s;
-  local i = 1;
-  local m = length(s);
-  local n = 0;
-  local out = "";
-  until i > m || n >= p_room {
-    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
-      out = out ++ @substr(s, i, i + 2);
-      i += 3;
-    } else {
-      out = out ++ s.letter(i);
-      i += 1;
-      n += 1;
-    }
-  }
-  return out;
-}
-
+/* Wrap onto the console grid a chunk at a time, with one index walking the
+   text. It used to measure the whole remainder and then copy it for every
+   38-column chunk, so one long paragraph was quadratic - the page renderer
+   felt it most. Markers are carried into tty_cur but take no column. */
 def @tty_put(p_s) {
   local s = p_s;
-  local room = 0;
-  local take = "";
-  local vl = 0;
-  until length(s) == 0 {
-    room = tty_cols - tty_col;
-    if room <= 0 {
-      @tty_newline();
-      room = tty_cols;
+  local m = length(s);
+  local i = 1;
+  local start = 1;
+  local n = 0;
+  local c = "";
+  until i > m {
+    if tty_col >= tty_cols { @tty_newline(); }
+    start = i;
+    n = 0;
+    until i > m || tty_col + n >= tty_cols {
+      c = s.letter(i);
+      if c == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
+        i += 3;
+      } else {
+        i += 1;
+        n += 1;
+      }
     }
-    vl = @vis_len(s);
-    if vl <= room {
-      tty_cur = tty_cur ++ s;
-      tty_col += vl;
-      s = "";
-    } else {
-      take = @take_vis(s, room);
-      tty_cur = tty_cur ++ take;
-      tty_col += room;
-      s = @substr(s, length(take) + 1, length(s));
-    }
+    tty_cur = tty_cur ++ @substr(s, start, i - 1);
+    tty_col += n;
     tty_dirty = 1;
   }
 }
 
+/* Split on newlines in one pass and hand each line to the wrapping code; no
+   copy of the rest of the text per line. */
 def @tty_write(p_text) {
-  local rest = "" ++ p_text;
-  local nl = 0;
+  local s = "" ++ p_text;
+  local m = length(s);
+  local i = 1;
+  local start = 1;
+  local c = "";
   /* tui mode: no grid, no wrapping. Text collects on the live line and every
      newline becomes one console.log call, so the whole os can be driven from
      the browser console (the shell reads with ask). */
   if boot_tui == 1 {
-    until length(rest) == 0 {
-      nl = @idx(rest, "\n");
-      if nl == 0 {
-        tty_cur = tty_cur ++ rest;
-        rest = "";
-      } else {
-        tty_cur = tty_cur ++ @substr(rest, 1, nl - 1);
+    until i > m {
+      c = s.letter(i);
+      if length(c) == 1 && contains(c, "\n") {
+        tty_cur = tty_cur ++ @substr(s, start, i - 1);
         @tty_newline();
-        rest = @substr(rest, nl + 1, length(rest));
+        start = i + 1;
       }
+      i += 1;
     }
+    if start <= m { tty_cur = tty_cur ++ @substr(s, start, m); }
     return;
   }
-  until length(rest) == 0 {
-    nl = @idx(rest, "\n");
-    if nl == 0 {
-      @tty_put(rest);
-      rest = "";
-    } else {
-      if nl > 1 { @tty_put(@substr(rest, 1, nl - 1)); }
+  until i > m {
+    c = s.letter(i);
+    if length(c) == 1 && contains(c, "\n") {
+      if i > start { @tty_put(@substr(s, start, i - 1)); }
       @tty_newline();
-      rest = @substr(rest, nl + 1, length(rest));
+      start = i + 1;
     }
+    i += 1;
   }
+  if start <= m { @tty_put(@substr(s, start, m)); }
 }
 
 def @println(p_s) {
@@ -2511,6 +2504,7 @@ def @dbout_build() {
   @dbout_add("release: " ++ kernel_release ++ "   host: " ++ hostname);
   @dbout_add("cmdline: " ++ boot_cmdline);
   @dbout_add("boot flags: quiet=" ++ boot_quiet ++ " osk=" ++ boot_osk ++ " font=" ++ font_px);
+  @dbout_add("cfg: " ++ cfg_applied);
   @dbout_add("");
   @dbout_add("tty: " ++ tty_cols ++ "x" ++ tty_rows ++ "  font_px=" ++ t_px ++ "  stage=" ++ stage_w ++ "x" ++ stage_h);
   @dbout_add("status_y=" ++ t_status ++ " line=" ++ t_line ++ " adv=" ++ t_adv);
@@ -3539,7 +3533,15 @@ def @sched_loop() {
       @load_sample();
     }
     @sel_poll();
-    @proc_sched();
+    /* An empty table has nothing to wake or reap; skip the pass but keep the
+       counts honest for the tick after the last task was reaped. */
+    if proc_pid.length > 0 {
+      @proc_sched();
+    } else if proc_running != 0 {
+      proc_running = 0;
+      proc_urun = 0;
+      proc_srun = 0;
+    }
     if clip_want == 1 {
       clip_want = 0;
       @clip_copy();
@@ -3562,7 +3564,15 @@ def @sched_loop() {
     if top_close == 1 && render_on == 1 {
       top_close = 0;
       @render_off();
-      @emitln("render: frame closed");
+      if web_on == 1 && web_frame == 1 {
+        /* Browse owns this frame: close it, keep browsing the text. */
+        web_frame = 0;
+        @top_set("browse", web_url);
+        @web_note();
+        @emitln("browse: back to the text - " ++ web_url);
+      } else {
+        @emitln("render: frame closed");
+      }
     } else if top_close == 1 && web_on == 0 {
       /* Nobody owns the bar: a click on x at the prompt is just dropped. */
       top_close = 0;
@@ -4306,7 +4316,9 @@ def @cmd_browse() {
     }
     if top_close == 1 {
       top_close = 0;
-      web_on = 0;
+      /* With a page in the frame, x puts the text back in front; the page
+         itself stays in web_hist and b walks further back from it. */
+      if web_frame == 1 { @web_frame_off(); } else { web_on = 0; }
     }
     if k == "q" || k == "Q" || k == "Escape" || k == "^K" {
       web_on = 0;
@@ -4328,7 +4340,9 @@ def @cmd_browse() {
     } else if k == "Enter" || (length(k) == 1 && contains(" ", k)) {
       @web_follow();
     } else if k == "b" || k == "B" || k == "ArrowLeft" {
-      if web_hist.length >= 2 {
+      if web_frame == 1 {
+        @web_frame_off();
+      } else if web_hist.length >= 2 {
         delete(web_hist, web_hist.length);
         @web_page(item(web_hist, web_hist.length), 1);
       }
@@ -4349,8 +4363,14 @@ def @cmd_browse() {
   bar_dirty = 1;
   tty_scroll = 0;
   @web_unpaint();
-  /* A failed follow hands the page to the frame; leave that bar alone. */
-  if render_on == 0 {
+  /* A page that fell back to the frame is still ours: close it on the way
+     out. A frame opened some other way (browse --render) keeps its bar. */
+  if web_frame == 1 {
+    web_frame = 0;
+    @render_off();
+    @top_shell();
+    @emitln("{1}(left the web)");
+  } else if render_on == 0 {
     @top_shell();
     @emitln("{1}(left the web)");
   }
@@ -4386,7 +4406,6 @@ def @web_page(p_url, p_hist) {
   top_sub = p_url;
   top_extra = @top_extra_text();
   top_dirty = 1;
-  if p_hist == 0 { append(web_hist, p_url); }
   body = net.page(URL: p_url);
   if @starts(body, "net:") {
     @errln(body);
@@ -4450,6 +4469,10 @@ def @web_page(p_url, p_hist) {
       i += 1;
     }
   }
+  /* Only a page that actually rendered as text joins the history, so a failed
+     follow leaves the page you were reading on top and b has something to
+     return to. */
+  if p_hist == 0 { append(web_hist, p_url); }
   web_sel = 1;
   web_row = 0;
   if web_rows.length > 0 { web_row = item(web_rows, 1); }
@@ -4467,6 +4490,30 @@ def @web_page(p_url, p_hist) {
    fetch is, so browse hands the URL to it instead of leaving an empty browse
    session. Without the extension (or in tui) there is nothing to hand it to. */
 def @web_fail(p_url) {
+  local back = "";
+  if boot_tui == 1 || (kbd_ext == 0 && kbd_dom_ok == 0) {
+    web_on = 0;
+    kbd_raw = 0;
+    bar_note = "";
+    bar_dirty = 1;
+    sel_on = 0;
+    sel_drag = 0;
+    @web_unpaint();
+    @top_shell();
+    @emitln("(browse: page could not be read; render URL shows it in a frame)");
+    return;
+  }
+  /* Reached from a text page: stay in browse, keep that page in the history,
+     and show the blocked one in the frame. b or the x in the bar brings the
+     text back, so nothing was lost. */
+  if web_hist.length > 0 {
+    web_frame = 1;
+    back = item(web_hist, web_hist.length);
+    web_url = back;
+    @emitln("(browse: text blocked, showing it in the frame - b returns to the text)");
+    @render_frame(p_url);
+    return;
+  }
   web_on = 0;
   kbd_raw = 0;
   bar_note = "";
@@ -4474,14 +4521,20 @@ def @web_fail(p_url) {
   sel_on = 0;
   sel_drag = 0;
   @web_unpaint();
-  if boot_tui == 1 || (kbd_ext == 0 && kbd_dom_ok == 0) {
-    @top_shell();
-    @emitln("(browse: page could not be read; render URL shows it in a frame)");
-    return;
-  }
   @emitln("(browse: text blocked, showing it in the frame)");
   @render_frame(p_url);
   @emitln("browse: " ++ p_url ++ " in a sandboxed frame (x closes)");
+}
+
+/* Leave the frame, keep the browse session: the text page that was in front
+   before the follow is still the scrollback and web_links still points at its
+   links, so arrow/Enter/click keep working. */
+def @web_frame_off() {
+  web_frame = 0;
+  @render_off();
+  @top_set("browse", web_url);
+  @emitln("browse: back to the text - " ++ web_url);
+  @web_note();
 }
 
 /* A page can carry its own text and background colours (inline style, body
@@ -4926,7 +4979,17 @@ def @cfg_load() {
   local ln = "";
   local val = "";
   local ti = 0;
-  if ino == 0 { return; }
+  /* Which keys the file actually set, so dbout and dmesg can report the
+     effective theme/font/css/topbar with their source instead of guessing. */
+  local ap_t = 0;
+  local ap_f = 0;
+  local ap_c = 0;
+  local ap_b = 0;
+  if ino == 0 {
+    cfg_applied = "theme=" ++ theme_cur ++ " (default) font=" ++ font_px ++ " (default) css=" ++ web_css ++ " (default) topbar=" ++ top_on ++ " (default)";
+    @klog("cfg: no /etc/antknl.conf - " ++ cfg_applied, 0);
+    return;
+  }
   @split_lines(@fs_read(ino), "tmp_list");
   until i > tmp_list.length {
     ln = item(tmp_list, i);
@@ -4936,9 +4999,10 @@ def @cfg_load() {
         val = item(acct_f, 2);
         if item(acct_f, 1) == "theme" && @url_flag("theme") == "" {
           ti = @theme_index(val);
-          if ti > 0 { @theme_apply(ti); }
+          if ti > 0 { @theme_apply(ti); ap_t = 1; }
         } else if item(acct_f, 1) == "font" && @url_flag("font") == "" {
           font_px = 1 * val;
+          ap_f = 1;
         } else if item(acct_f, 1) == "tight" {
           cfg_tight = @flag_on(val);
         } else if item(acct_f, 1) == "wrap" && @url_flag("wrap") == "" {
@@ -4953,13 +5017,29 @@ def @cfg_load() {
           boot_morelog = @flag_on(val);
         } else if item(acct_f, 1) == "css" && @url_flag("css") == "" {
           web_css = @flag_on(val);
+          ap_c = 1;
         } else if item(acct_f, 1) == "topbar" && @url_flag("topbar") == "" && @url_flag("bar") == "" {
           top_on = @flag_on(val);
+          ap_b = 1;
         }
       }
     }
     i += 1;
   }
+  cfg_applied = "theme=" ++ theme_cur ++ @cfg_src(ap_t, "theme") ++ " font=" ++ font_px ++ @cfg_src(ap_f, "font") ++ " css=" ++ web_css ++ @cfg_src(ap_c, "css") ++ " topbar=" ++ top_on ++ @cfg_src(ap_b, "topbar");
+  @klog("cfg: " ++ cfg_applied ++ " from /etc/antknl.conf", 0);
+}
+
+/* Where a loaded setting came from: a URL flag overrides the file, so say so
+   instead of claiming the file's value is what the kernel is running. */
+def @cfg_src(p_hit, p_key) {
+  local u = @url_flag(p_key);
+  if p_key == "topbar" {
+    if length(u) == 0 { u = @url_flag("bar"); }
+  }
+  if length(u) > 0 { return " (url)"; }
+  if p_hit == 1 { return " (file)"; }
+  return " (default)";
 }
 
 /* Settings saved on the drive, applied only now that disk_boot has mounted it.
