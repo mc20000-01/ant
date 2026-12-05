@@ -1221,6 +1221,7 @@ def @shell_loop() {
     @tty_newline();
     @sh_run(line);
     @status_update();
+    @disk_sync();
   }
 }
 
@@ -1314,6 +1315,12 @@ def @sh_dispatch() {
     case "cp" { @cmd_cp(); }
     case "mv" { @cmd_mv(); }
     case "chmod" { @cmd_chmod(); }
+    case "su" { @cmd_su(); }
+    case "passwd" { @cmd_passwd(); }
+    case "adduser" { @cmd_adduser(); }
+    case "useradd" { @cmd_adduser(); }
+    case "rmuser" { @cmd_rmuser(); }
+    case "userdel" { @cmd_rmuser(); }
     case "stat" { @cmd_stat(); }
     case "find" { @cmd_find(); }
     case "df" { @cmd_df(); }
@@ -3124,6 +3131,10 @@ def @help_reset() {
   @help_add("cp", "copy files (-r for dirs)");
   @help_add("mv", "move or rename");
   @help_add("chmod", "change file mode bits");
+  @help_add("su", "switch user (unlocks that user's vault)");
+  @help_add("passwd", "change your vault password");
+  @help_add("adduser", "create a user with an encrypted home");
+  @help_add("rmuser", "delete a user and wipe their vault");
   @help_add("stat", "show inode details");
   @help_add("find", "walk a tree, match names");
   @help_add("df", "filesystem usage");
@@ -3408,9 +3419,8 @@ def @boot() {
     @tty_write(hostname ++ " login: " ++ sh_user);
     @tty_newline();
     wait 0.15;
-    @tty_write("Password: ********");
-    @tty_newline();
   }
+  @disk_boot();
   @tty_newline();
   motd = @fs_child(@fs_child(1, "etc"), "motd");
   @tty_write("Last login: today on tty0\n\n");
@@ -3420,4 +3430,376 @@ def @boot() {
   @tty_newline();
   @tty_write(@fs_read(motd));
   wait 0.2;
+}
+
+
+/* -------------------------------------------------- accounts, vaults, disk */
+
+def @has(p_hay, p_needle) {
+  return contains("" ++ p_hay, p_needle);
+}
+
+def @read_line() {
+  local line = "";
+  kbd_line = "";
+  kb_want = 1;
+  bar_dirty = 1;
+  until kbd_lines.length > 0 || powered_off == 1 {
+    wait 0.05;
+  }
+  kb_want = 0;
+  bar_dirty = 1;
+  if kbd_lines.length == 0 { return ""; }
+  line = item(kbd_lines, 1);
+  delete(kbd_lines, 1);
+  kbd_line = "";
+  return line;
+}
+
+def @ask(p_label, p_secret) {
+  local v = "";
+  @tty_write(p_label);
+  pwd_mask = p_secret;
+  bar_dirty = 1;
+  v = @read_line();
+  pwd_mask = 0;
+  bar_dirty = 1;
+  @tty_newline();
+  return v;
+}
+
+/* Serialiser escapes: ~t is a tilde, ~p a pipe, ~n a newline. */
+def @escp(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local ch = "";
+  until i > length(s) {
+    ch = s.letter(i);
+    if ch == "~" { out = out ++ "~t"; }
+    else if ch == "|" { out = out ++ "~p"; }
+    else if ch == "\n" { out = out ++ "~n"; }
+    else { out = out ++ ch; }
+    i += 1;
+  }
+  return out;
+}
+
+def @unesc(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local ch = "";
+  until i > length(s) {
+    ch = s.letter(i);
+    if ch == "~" && i < length(s) {
+      ch = s.letter(i + 1);
+      if ch == "t" { out = out ++ "~"; }
+      else if ch == "p" { out = out ++ "|"; }
+      else if ch == "n" { out = out ++ "\n"; }
+      else { out = out ++ ch; }
+      i += 2;
+    } else {
+      out = out ++ ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+def @split_ch(p_s, p_ch) {
+  local s = "" ++ p_s;
+  local cur = "";
+  local i = 1;
+  local ch = "";
+  clear(acct_f);
+  until i > length(s) {
+    ch = s.letter(i);
+    if ch == p_ch { append(acct_f, cur); cur = ""; } else { cur = cur ++ ch; }
+    i += 1;
+  }
+  append(acct_f, cur);
+}
+
+def @disk_exists(p_path) {
+  return @has(disk_state, p_path);
+}
+
+def @fs_export() {
+  local i = 1;
+  local p = "";
+  local out = "";
+  until i > fs_name.length {
+    p = @fs_path(i);
+    if i > 1 && item(fs_kind, i) != "gone" && item(fs_kind, i) != "proc" && !@starts(p, "/proc") && !@starts(p, "/dev") && !@starts(p, "/tmp") && !@starts(p, "/home/") && p != "/home" && !@starts(p, "/root") {
+      out = out ++ @escp(p) ++ "|" ++ item(fs_kind, i) ++ "|" ++ item(fs_mode, i) ++ "|" ++ @escp(item(fs_data, i)) ++ "\n";
+    }
+    i += 1;
+  }
+  return out;
+}
+
+def @fs_export_home(p_user) {
+  local pre = "/root";
+  local i = 1;
+  local p = "";
+  local out = "";
+  if p_user != "root" { pre = "/home/" ++ p_user; }
+  until i > fs_name.length {
+    p = @fs_path(i);
+    if i > 1 && item(fs_kind, i) != "gone" && length(p) > length(pre) && @starts(p, pre ++ "/") {
+      out = out ++ @escp(p) ++ "|" ++ item(fs_kind, i) ++ "|" ++ item(fs_mode, i) ++ "|" ++ @escp(item(fs_data, i)) ++ "\n";
+    }
+    i += 1;
+  }
+  return out;
+}
+
+def @fs_import(p_text) {
+  local i = 1;
+  local ino = 0;
+  local path = "";
+  local kind = "";
+  local data = "";
+  @split_lines(p_text, acct_lines);
+  until i > acct_lines.length {
+    if item(acct_lines, i) != "" {
+      @split_ch(item(acct_lines, i), "|");
+      if acct_f.length >= 4 {
+        path = @unesc(item(acct_f, 1));
+        kind = item(acct_f, 2);
+        data = @unesc(item(acct_f, 4));
+        if kind == "dir" {
+          if @fs_resolve(1, path) == 0 { @fs_mkdir(path); }
+        } else {
+          ino = @fs_mkfile(path);
+          if ino != 0 { @fs_write(ino, data, 0); }
+        }
+      }
+    }
+    i += 1;
+  }
+}
+
+def @disk_sync() {
+  local s = "";
+  local h = "";
+  if @disk_exists("!/antknl/vfs") {
+    s = @fs_export();
+    if s != disk_vfs {
+      drives.edit(PATH: "!/antknl/vfs", DATA: s);
+      disk_vfs = s;
+    }
+  }
+  if home_auth == 1 && sh_user != "" {
+    h = @fs_export_home(sh_user);
+    if h != disk_home && @disk_exists("!/home/" ++ sh_user ++ "/home.txt") {
+      drives.edit(PATH: "!/home/" ++ sh_user ++ "/home.txt", DATA: h);
+      disk_home = h;
+    }
+  }
+}
+
+def @vault_create(p_user) {
+  local p1 = "";
+  local p2 = "";
+  local vdir = "!/home/" ++ p_user;
+  until p1 != "" && p1 == p2 {
+    p1 = @ask("New password for " ++ p_user ++ ": ", 1);
+    if p1 == "" {
+      @errln("password must not be empty");
+    } else {
+      p2 = @ask("Repeat password: ", 1);
+      if p1 != p2 { @errln("passwords do not match"); }
+    }
+  }
+  drives.make(TYPE: "folder", PATH: vdir, NAME: "");
+  drives.make(TYPE: "file", PATH: vdir ++ "/home.txt", NAME: "");
+  drives.edit(PATH: vdir ++ "/home.txt", DATA: @fs_export_home(p_user));
+  drives.lock(PATH: vdir, MODE: "full", PASSWORD: p1);
+  if p_user == sh_user { drives.authenticate(PASSWORD: p1); home_auth = 1; }
+  disk_home = @fs_export_home(p_user);
+  disk_state = drives.exportDrives();
+  @emitln("vault " ++ p_user ++ " created: AES-GCM, PBKDF2-SHA256, locked");
+}
+
+def @vault_login(p_user) {
+  local pwd = "";
+  local t = "";
+  until false {
+    pwd = @ask("Password for " ++ p_user ++ ": ", 1);
+    if drives.authenticate(PASSWORD: pwd) != "" {
+      t = drives.read(FIELD: "content", PATH: "!/home/" ++ p_user ++ "/home.txt");
+      if t != "" { @fs_import(t); }
+      disk_home = @fs_export_home(p_user);
+      home_auth = 1;
+      @emitln("login: " ++ p_user ++ " (vault unlocked)");
+      return;
+    }
+    @errln("Login incorrect");
+  }
+}
+
+def @disk_boot() {
+  drives.setStorageMode(MODE: "localstorage");
+  disk_state = drives.exportDrives();
+  if !@disk_exists("!/antknl/vfs") { drives.make(TYPE: "file", PATH: "!/antknl/vfs", NAME: ""); }
+  if !@disk_exists("!/home") { drives.make(TYPE: "folder", PATH: "!/home", NAME: ""); }
+  disk_state = drives.exportDrives();
+  if @fs_resolve(1, "/root") == 0 { @fs_mkdir("/root"); }
+  if @fs_resolve(1, "/home") == 0 { @fs_mkdir("/home"); }
+  if @disk_exists("!/antknl/vfs") {
+    @fs_import(drives.read(FIELD: "content", PATH: "!/antknl/vfs"));
+  }
+  disk_vfs = @fs_export();
+  if !@disk_exists("!/home/root/home.txt") {
+    @emitln("first boot: /root will be encrypted with your password");
+    @vault_create("root");
+  } else {
+    @vault_login("root");
+  }
+  disk_state = drives.exportDrives();
+}
+
+def @user_exists(p_name) {
+  local ino = @fs_resolve(1, "/etc/passwd");
+  local i = 1;
+  if p_name == "root" { return true; }
+  if ino == 0 { return false; }
+  @split_lines(@fs_read(ino), acct_lines);
+  until i > acct_lines.length {
+    if @starts(item(acct_lines, i), p_name ++ ":") { return true; }
+    i += 1;
+  }
+  return false;
+}
+
+def @passwd_ino() {
+  local ino = @fs_resolve(1, "/etc/passwd");
+  if ino == 0 {
+    @fs_mkdir("/etc");
+    ino = @fs_mkfile("/etc/passwd");
+  }
+  return ino;
+}
+
+def @cmd_adduser() {
+  local name = @sh_arg(1);
+  local ino = 0;
+  local s = "";
+  if name == "" {
+    @errln("usage: adduser NAME");
+    return;
+  }
+  if @user_exists(name) {
+    @errln("adduser: " ++ name ++ ": user already exists");
+    return;
+  }
+  if @disk_exists("!/home/" ++ name ++ "/home.txt") {
+    @errln("adduser: " ++ name ++ ": vault already exists on the drive");
+    return;
+  }
+  local prev = sh_user;
+  sh_user = name;
+  @vault_create(name);
+  sh_user = prev;
+  disk_home = @fs_export_home(prev);
+  home_auth = 1;
+  ino = @passwd_ino();
+  s = @fs_read(ino);
+  if s != "" && s.letter(length(s)) != "\n" { s = s ++ "\n"; }
+  @fs_write(ino, s ++ name ++ ":x:1001:1001:/home/" ++ name ++ ":/bin/sh\n", 0);
+  @fs_mkdir("/home/" ++ name);
+  disk_vfs = "";
+  @disk_sync();
+  @emitln("user " ++ name ++ " added, home is an encrypted vault");
+}
+
+def @cmd_rmuser() {
+  local name = @sh_arg(1);
+  local ino = 0;
+  local i = 1;
+  local out = "";
+  local l = "";
+  if name == "" {
+    @errln("usage: rmuser NAME");
+    return;
+  }
+  if name == "root" {
+    @errln("rmuser: refusing to remove root");
+    return;
+  }
+  if !@user_exists(name) {
+    @errln("rmuser: " ++ name ++ ": no such user");
+    return;
+  }
+  if @disk_exists("!/home/" ++ name ++ "/home.txt") { drives.remove(PATH: "!/home/" ++ name); }
+  ino = @passwd_ino();
+  @split_lines(@fs_read(ino), acct_lines);
+  until i > acct_lines.length {
+    l = item(acct_lines, i);
+    if !@starts(l, name ++ ":") && l != "" { out = out ++ l ++ "\n"; }
+    i += 1;
+  }
+  @fs_write(ino, out, 0);
+  ino = @fs_resolve(1, "/home/" ++ name);
+  if ino > 1 { @fs_rmtree(ino); }
+  disk_state = drives.exportDrives();
+  disk_vfs = "";
+  @disk_sync();
+  @emitln("user " ++ name ++ " removed, vault wiped");
+}
+
+def @cmd_passwd() {
+  local p1 = "";
+  local p2 = "";
+  local vdir = "!/home/" ++ sh_user;
+  if !@disk_exists(vdir ++ "/home.txt") {
+    @errln("passwd: no vault for " ++ sh_user);
+    return;
+  }
+  until p1 != "" && p1 == p2 {
+    p1 = @ask("New password: ", 1);
+    if p1 == "" {
+      @errln("password must not be empty");
+    } else {
+      p2 = @ask("Repeat: ", 1);
+      if p1 != p2 { @errln("passwords do not match"); }
+    }
+  }
+  drives.lock(PATH: vdir, MODE: "full", PASSWORD: p1);
+  @emitln("passwd: " ++ sh_user ++ " rekeyed");
+}
+
+def @cmd_su() {
+  local name = @sh_arg(1);
+  local pwd = "";
+  local t = "";
+  if name == "" { name = "root"; }
+  if !@user_exists(name) {
+    @errln("su: " ++ name ++ ": no such user");
+    return;
+  }
+  if name == sh_user && home_auth == 1 {
+    @emitln("su: already " ++ name);
+    return;
+  }
+  pwd = @ask("Password: ", 1);
+  if drives.authenticate(PASSWORD: pwd) == "" {
+    @errln("su: Authentication failure");
+    return;
+  }
+  t = drives.read(FIELD: "content", PATH: "!/home/" ++ name ++ "/home.txt");
+  if t == "" && @disk_exists("!/home/" ++ name ++ "/home.txt") {
+    @errln("su: vault for " ++ name ++ " did not unlock");
+    return;
+  }
+  if t != "" { @fs_import(t); }
+  sh_user = name;
+  if name == "root" { sh_uid = 0; } else { sh_uid = 1001; }
+  if name == "root" { sh_cwd = @fs_resolve(1, "/root"); } else { sh_cwd = @fs_resolve(1, "/home/" ++ name); }
+  if sh_cwd == 0 { sh_cwd = 1; }
+  disk_home = @fs_export_home(name);
+  home_auth = 1;
+  @emitln("su: now " ++ name);
 }

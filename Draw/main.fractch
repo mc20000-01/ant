@@ -324,7 +324,16 @@ def @draw_text_row(p_text, p_r) {
    scrollback depth when the view is above the live line. */
 def @draw_bar_text() {
   local line = kbd_line;
-  local n = min(length(line), tty_cols - 1);
+  local n = 0;
+  local m = 1;
+  if pwd_mask == 1 {
+    line = "";
+    until m > length(kbd_line) {
+      line = line ++ "*";
+      m += 1;
+    }
+  }
+  n = min(length(line), tty_cols - 1);
   local c = 1;
   local mark = "";
   until c > n {

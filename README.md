@@ -34,7 +34,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `font` | `1`/`2`/`3` | console text size (76x37, 38x18, 25x12 cells) |
 | `quiet` | `0`/`1` | suppress the echoed boot log |
 | `morelog` (also `morelogging`) | `0`/`1` | extra boot lines: scheduler, theme, font, inodes |
-| `loginattemptuser` (also `login`) | user name | skip the login prompt and log in as that user |
+| `loginattemptuser` (also `login`) | user name | pre-fill the login name; the vault password is still required |
 | `theme` | `mint`, `indigo`, ..., `butter` | palette to boot with (writes `/etc/theme`) |
 | `wrap` | `0`/`1` | `walk` starts with word wrap |
 | `syntax` | `0`/`1` | `walk` starts with syntax colouring |
@@ -425,6 +425,35 @@ backslashes and `\n` for line breaks:
 ```fractch
 @fs_add(etc, "logo", "file", "  /---\\\n /_____\\\n/=======\\\n", 644);
 ```
+
+## Users, passwords and the encrypted drive
+
+State lives on a **Drives** filesystem
+(`https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download`)
+switched to `localstorage`, so files, users and vaults survive a reload.
+
+- The first boot asks for a **new root password** (twice). It is the key for
+  `/root`: `!/home/root` is locked `full` with PBKDF2-SHA256 (600k iterations)
+  and AES-GCM, so only ciphertext is written to the drive. The password itself
+  is never stored - not in `/etc/passwd`, not in `/etc/shadow` (there is no
+  shadow file; the lock keeps a salt and a verifier instead).
+- Every later boot asks for it again. Until it is entered the vault reads as
+  "path not found": root's files are not chmod-ed away, they are encrypted.
+- `su [user]` switches user and unlocks that user's vault.
+- `adduser NAME` prompts for a password, appends the account to `/etc/passwd`
+  and locks `!/home/NAME` the same way.
+- `rmuser NAME` deletes the account, the home tree and the drive vault.
+- `passwd` re-locks the current user's vault with a new password (needs the
+  current one; the extension re-derives the key first).
+
+Two things are persisted: `!/antknl/vfs`, the shared tree (`/proc`, `/dev` and
+`/tmp` are excluded because they are rebuilt at every boot), and one
+`!/home/<user>/home.txt` per user. After every command the kernel serialises
+and writes whichever of them changed, so `echo hi > /etc/motd` survives a
+reload. Vault writes only happen while that vault is unlocked, so the plaintext
+never leaves the encrypted file.
+
+Passwords are typed with `*` masking in the console bar.
 
 ## Shell
 

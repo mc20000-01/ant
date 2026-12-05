@@ -7,11 +7,19 @@
 
 use "pen";
 use "keylog" from "extensions/keylog.js";
-/* Third-party extensions load from their own URL, never from a vendored file.
-   fractch keeps the URL in the project text but does not write it to
-   extensionURLs, so tools/exturls.py injects it from extensions/urls.json at
-   build time; that mapping is what makes MistWarp fetch it. */
+/* Third-party extensions load from their own URL, never from a vendored file:
+   fractch writes the https URL straight into extensionURLs, so MistWarp fetches
+   the upstream copy. Only our own keylog.js is embedded (as a data URL). */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
+use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
+
+var pwd_mask = 0;
+var disk_state = "";
+var disk_vfs = "";
+var disk_home = "";
+var home_auth = 0;
+var acct_lines = [];
+var acct_f = [];
 
 stage tempo 30 volume 100 video off transparency 0;
 
