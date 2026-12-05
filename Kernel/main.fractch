@@ -62,14 +62,17 @@ def @idx(p_h, p_n) {
   return 0;
 }
 
+/* Scratch's = is numeric, so "0" == " " (both 0) and a trailing zero looked
+   like a space: trim used to eat leading and trailing 0s. contains() does a
+   string search, which is what a character test needs. */
 def @trim(p_s) {
   local s = p_s;
   local a = 1;
   local b = length(s);
-  until a > b || s.letter(a) != " " {
+  until a > b || !contains(" ", s.letter(a)) || length(s.letter(a)) == 0 {
     a += 1;
   }
-  until b < a || s.letter(b) != " " {
+  until b < a || !contains(" ", s.letter(b)) || length(s.letter(b)) == 0 {
     b -= 1;
   }
   return @substr(s, a, b);
@@ -150,7 +153,7 @@ def @split_lines(p_text, p_dst) {
   local rest = p_text;
   local nl = 0;
   clear(p_dst);
-  until rest == "" {
+  until length(rest) == 0 {
     nl = @idx(rest, "\n");
     if nl == 0 {
       append(p_dst, rest);
@@ -172,7 +175,7 @@ def @glob(p_name, p_pat) {
   pre = @substr(p, 1, star - 1);
   post = @substr(p, star + 1, length(p));
   if !@starts(n, pre) { return false; }
-  if post == "" { return true; }
+  if length(post) == 0 { return true; }
   return @idx(n, post) > 0;
 }
 
@@ -262,7 +265,7 @@ def @tty_put(p_s) {
   local room = 0;
   local take = "";
   local vl = 0;
-  until s == "" {
+  until length(s) == 0 {
     room = tty_cols - tty_col;
     if room <= 0 {
       @tty_newline();
@@ -286,7 +289,7 @@ def @tty_put(p_s) {
 def @tty_write(p_text) {
   local rest = "" ++ p_text;
   local nl = 0;
-  until rest == "" {
+  until length(rest) == 0 {
     nl = @idx(rest, "\n");
     if nl == 0 {
       @tty_put(rest);
@@ -420,7 +423,7 @@ def @fs_child(p_dir, p_name) {
   local i = 1;
   local n = fs_name.length;
   local nm = "" ++ p_name;
-  if nm == "" { return 0; }
+  if length(nm) == 0 { return 0; }
   until i > n {
     if item(fs_parent, i) == p_dir && item(fs_name, i) == nm && item(fs_kind, i) != "gone" {
       return i;
@@ -480,12 +483,12 @@ def @fs_resolve(p_cwd, p_path) {
   local i = 0;
   local c = 0;
   local par = 0;
-  if path == "" { return cur; }
+  if length(path) == 0 { return cur; }
   if path == "~" { path = "/root"; }
   if @starts(path, "~/") { path = "/root" ++ @substr(path, 2, length(path)); }
   if path.letter(1) == "/" { cur = 1; }
   rest = path;
-  until rest == "" {
+  until length(rest) == 0 {
     i = @idx(rest, "/");
     if i == 0 {
       seg = rest;
@@ -495,7 +498,7 @@ def @fs_resolve(p_cwd, p_path) {
       rest = @substr(rest, i + 1, length(rest));
     }
     seg = @trim(seg);
-    if seg != "" && seg != "." {
+    if length(seg) > 0 && seg != "." {
       if seg == ".." {
         par = item(fs_parent, cur);
         if par > 0 { cur = par; }
@@ -518,7 +521,7 @@ def @fs_path(p_ino) {
     cur = item(fs_parent, cur);
     guard += 1;
   }
-  if out == "" { return "/"; }
+  if length(out) == 0 { return "/"; }
   return out;
 }
 
@@ -545,7 +548,7 @@ def @fs_size(p_ino) {
 def @fs_read(p_ino) {
   local k = @fs_kindof(p_ino);
   @sc("read");
-  if k == "" || k == "dir" || k == "gone" { return ""; }
+  if length(k) == 0 || k == "dir" || k == "gone" { return ""; }
   if k == "proc" { return @proc_text(item(fs_data, p_ino)); }
   return item(fs_data, p_ino);
 }
@@ -553,7 +556,7 @@ def @fs_read(p_ino) {
 def @fs_write(p_ino, p_text, p_append) {
   local k = @fs_kindof(p_ino);
   @sc("write");
-  if k == "" || k == "dir" || k == "gone" { return; }
+  if length(k) == 0 || k == "dir" || k == "gone" { return; }
   if p_append == 1 {
     replace(fs_data, p_ino, item(fs_data, p_ino) ++ p_text);
   } else {
@@ -567,7 +570,7 @@ def @fs_mkdir(p_path) {
   local name = @fs_basename(path);
   if par == 0 { return 0; }
   if @fs_kindof(par) != "dir" { return 0; }
-  if name == "" { return 0; }
+  if length(name) == 0 { return 0; }
   if @fs_child(par, name) > 0 { return 0; }
   return @fs_add(par, name, "dir", "", 755);
 }
@@ -577,7 +580,7 @@ def @fs_mkfile(p_path) {
   local par = @fs_resolve(sh_cwd, @fs_dirname(path));
   local name = @fs_basename(path);
   local ino = 0;
-  if par == 0 || name == "" { return 0; }
+  if par == 0 || length(name) == 0 { return 0; }
   if @fs_kindof(par) != "dir" { return 0; }
   ino = @fs_child(par, name);
   if ino > 0 { return ino; }
@@ -1061,7 +1064,7 @@ def @sh_args(p_k) {
   local i = sh_arg_from + p_k;
   local out = "";
   until i > sh_arg_to {
-    if out != "" { out = out ++ " "; }
+    if length(out) > 0 { out = out ++ " "; }
     out = out ++ item(sh_tok, i);
     i += 1;
   }
@@ -1082,13 +1085,13 @@ def @tokenize(p_line) {
       inq = 1 - inq;
     } else if inq == 1 {
       cur = cur ++ ch;
-    } else if ch == " " || ch == "\t" {
-      if cur != "" {
+    } else if contains(" \t", ch) && length(ch) == 1 {
+      if length(cur) > 0 {
         append(sh_tok, cur);
         cur = "";
       }
     } else if ch == ">" || ch == "|" || ch == "<" {
-      if cur != "" {
+      if length(cur) > 0 {
         append(sh_tok, cur);
         cur = "";
       }
@@ -1103,7 +1106,7 @@ def @tokenize(p_line) {
     }
     i += 1;
   }
-  if cur != "" { append(sh_tok, cur); }
+  if length(cur) > 0 { append(sh_tok, cur); }
 }
 
 def @sh_scan() {
@@ -1116,7 +1119,7 @@ def @sh_scan() {
     if t == ">" || t == ">>" || t == "<" {
       path = item(sh_tok, k + 1);
       sh_arg_to = k - 1;
-      if path == "" {
+      if length(path) == 0 {
         @errln("syntax error near '" ++ t ++ "'");
         return;
       }
@@ -1173,7 +1176,7 @@ def @sh_run(p_line) {
   local i = 1;
   local pipepos = 0;
   local guard = 0;
-  if line == "" { return; }
+  if length(line) == 0 { return; }
   sig_int = 0;
   append(hist, line);
   if hist.length > 64 { delete(hist, 1); }
@@ -1253,7 +1256,7 @@ def @shell_loop() {
 def @is_num(p_s) {
   local s = "" ++ p_s;
   local i = 1;
-  if s == "" { return false; }
+  if length(s) == 0 { return false; }
   until i > length(s) {
     if !contains("0123456789.", s.letter(i)) { return false; }
     i += 1;
@@ -1298,7 +1301,7 @@ def @sh_script(p_ino) {
     return;
   }
   sh_depth += 1;
-  until rest == "" {
+  until length(rest) == 0 {
     nl = @idx(rest, "\n");
     if nl == 0 {
       line = rest;
@@ -1308,7 +1311,7 @@ def @sh_script(p_ino) {
       rest = @substr(rest, nl + 1, length(rest));
     }
     line = @trim(line);
-    if line != "" && !@starts(line, "#") { @sh_run(line); }
+    if length(line) > 0 && !@starts(line, "#") { @sh_run(line); }
   }
   sh_depth -= 1;
 }
@@ -1337,7 +1340,7 @@ def @lc(p_s) {
 
 def @sh_dispatch() {
   local cmd = @lc(@sh_arg(0));
-  if cmd == "" { return; }
+  if length(cmd) == 0 { return; }
   switch cmd {
     case "help" { @cmd_help(); }
     case "man" { @cmd_man(); }
@@ -1444,7 +1447,7 @@ def @sh_unknown() {
 
 def @sh_script_arg(p_k) {
   local p = @sh_arg(p_k);
-  if p == "" { return 0; }
+  if length(p) == 0 { return 0; }
   return @fs_resolve(sh_cwd, p);
 }
 
@@ -1460,7 +1463,7 @@ def @cmd_help() {
 def @cmd_man() {
   local name = @sh_arg(1);
   local i = 0;
-  if name == "" {
+  if length(name) == 0 {
     @emitln("usage: man <command>");
     return;
   }
@@ -1516,7 +1519,7 @@ def @cmd_ls() {
     }
     i += 1;
   }
-  if path == "" { path = "."; }
+  if length(path) == 0 { path = "."; }
   ino = @fs_resolve(sh_cwd, path);
   if ino == 0 {
     @errln("ls: cannot access '" ++ path ++ "': No such file or directory");
@@ -1555,7 +1558,7 @@ def @cmd_ls() {
 def @cmd_cd() {
   local path = @sh_arg(1);
   local ino = 0;
-  if path == "" { path = "/root"; }
+  if length(path) == 0 { path = "/root"; }
   ino = @fs_resolve(sh_cwd, path);
   if ino == 0 {
     @errln("cd: " ++ path ++ ": No such file or directory");
@@ -1589,7 +1592,7 @@ def @cmd_cat() {
       @errln("cat: " ++ @sh_arg(i) ++ ": Is a directory");
     } else {
       body = @fs_read(ino);
-      if body != "" {
+      if length(body) > 0 {
         if @substr(body, length(body), length(body)) == "\n" {
           @emit(body);
         } else {
@@ -1676,7 +1679,7 @@ def @cmd_cp() {
   local dst = 0;
   local name = "";
   local rec = 0;
-  if src == 0 || dstp == "" {
+  if src == 0 || length(dstp) == 0 {
     @emitln("usage: cp [-r] <src> <dst>");
     return;
   }
@@ -1707,7 +1710,7 @@ def @cmd_mv() {
   local dst = 0;
   local par = 0;
   local name = "";
-  if src == 0 || dstp == "" {
+  if src == 0 || length(dstp) == 0 {
     @emitln("usage: mv <src> <dst>");
     return;
   }
@@ -1719,7 +1722,7 @@ def @cmd_mv() {
     par = @fs_resolve(sh_cwd, @fs_dirname(dstp));
     name = @fs_basename(dstp);
   }
-  if par == 0 || name == "" {
+  if par == 0 || length(name) == 0 {
     @errln("mv: cannot move '" ++ @sh_arg(1) ++ "'");
     return;
   }
@@ -1730,7 +1733,7 @@ def @cmd_mv() {
 def @cmd_chmod() {
   local mode = @sh_arg(1);
   local ino = @sh_script_arg(2);
-  if mode == "" || ino == 0 {
+  if length(mode) == 0 || ino == 0 {
     @emitln("usage: chmod <mode> <file>");
     return;
   }
@@ -1770,7 +1773,7 @@ def @cmd_find() {
     }
     i += 1;
   }
-  if pat == "" { pat = "*"; }
+  if length(pat) == 0 { pat = "*"; }
   @fs_find(base, @fs_path(base), pat);
 }
 
@@ -1882,7 +1885,7 @@ def @cmd_sleep() {
   local n = @sh_arg(1);
   local slot = @proc_slot(1);
   local deadline = 0;
-  if n == "" { n = 1; }
+  if length(n) == 0 { n = 1; }
   if @is_num(n) == false {
     @errln("sleep: invalid time '" ++ n ++ "'");
     return;
@@ -1915,7 +1918,7 @@ def @cmd_grep() {
   local i = 1;
   local no = 0;
   local line = "";
-  if pat == "" {
+  if length(pat) == 0 {
     @emitln("usage: grep <pattern> [file...]");
     return;
   }
@@ -1953,7 +1956,7 @@ def @count_words(p_s) {
   local n = 0;
   local inw = 0;
   until i > length(s) {
-    if s.letter(i) == " " || s.letter(i) == "\t" {
+    if contains(" \t", s.letter(i)) && length(s.letter(i)) == 1 {
       inw = 0;
     } else if inw == 0 {
       inw = 1;
@@ -2131,7 +2134,7 @@ def @theme_write_user(p_name) {
   local ino = 0;
   local out = "";
   local i = 1;
-  if dir == 0 || p_name == "" { return 0; }
+  if dir == 0 || length(p_name) == 0 { return 0; }
   ino = @fs_child(dir, p_name);
   if ino == 0 { ino = @fs_add(dir, p_name, "file", "", 644); }
   if ino == 0 { return 0; }
@@ -2167,7 +2170,7 @@ def @cmd_theme() {
   local idx = 0;
   local val = "";
   local mark = "";
-  if sub == "" || sub == "list" {
+  if length(sub) == 0 || sub == "list" {
     @emitln("{1}antknl themes ({6}/etc/theme{1}):");
     until i > theme_names.length {
       mark = "  ";
@@ -2189,7 +2192,7 @@ def @cmd_theme() {
   if sub == "set" {
     idx = @sh_arg(2);
     val = @sh_arg(3);
-    if idx == "" || length(val) != 7 || val.letter(1) != "#" {
+    if length(idx) == 0 || length(val) != 7 || val.letter(1) != "#" {
       @errln("theme: usage: theme set <0-7> <#rrggbb>");
       return;
     }
@@ -2203,7 +2206,7 @@ def @cmd_theme() {
   }
   if sub == "new" {
     val = @sh_arg(2);
-    if val == "" { @errln("theme: usage: theme new <name>"); return; }
+    if length(val) == 0 { @errln("theme: usage: theme new <name>"); return; }
     if @theme_write_user(val) == 0 {
       @errln("theme: cannot write /etc/themes/" ++ val);
       return;
@@ -2282,7 +2285,7 @@ def @pager_run() {
     k = @walk_key();
     if k == "q" || k == "Escape" {
       db_quit = 1;
-    } else if k == "ArrowDown" || k == "PageDown" || k == " " {
+    } else if k == "ArrowDown" || k == "PageDown" || (length(k) == 1 && contains(" ", k)) {
       db_top += rows - 1;
     } else if k == "ArrowUp" || k == "PageUp" {
       db_top -= rows - 1;
@@ -2525,7 +2528,7 @@ def @cmd_env() {
 def @cmd_export() {
   local a = @sh_arg(1);
   local eq = 0;
-  if a == "" {
+  if length(a) == 0 {
     @cmd_env();
     return;
   }
@@ -2572,7 +2575,7 @@ def @big_text(p_text) {
   local idx = 0;
   local bits = "";
   local out = "";
-  if text == "" { return; }
+  if length(text) == 0 { return; }
   until r > 7 {
     out = "";
     i = 1;
@@ -2595,7 +2598,7 @@ def @big_text(p_text) {
 
 def @cmd_banner() {
   local text = @sh_args(1);
-  if text == "" { text = "ANTKNL"; }
+  if length(text) == 0 { text = "ANTKNL"; }
   @big_text(text);
 }
 
@@ -2683,7 +2686,7 @@ def @cmd_pong() {
 def @walk_name_of(p_i) {
   local ch = item(kbd_chars, p_i);
   local tok = item(kbd_tokens, p_i);
-  if ch != "" { return ch; }
+  if length(ch) > 0 { return ch; }
   if tok == "ENTER" { return "Enter"; }
   if tok == "BACK" { return "Backspace"; }
   if tok == "UP" { return "ArrowUp"; }
@@ -2777,7 +2780,7 @@ def @walk_layout() {
         } else {
           seg = @substr(line, start, w);
           k = length(seg);
-          until k < 1 || seg.letter(k) == " " { k -= 1; }
+          until k < 1 || contains(" ", seg.letter(k)) { k -= 1; }
           if k < 2 { k = length(seg); }
         }
         append(walk_sw, @substr(line, start, k));
@@ -3008,7 +3011,7 @@ def @cmd_walk() {
   local ino = 0;
   local k = "";
   local j = 1;
-  if path == "" { @errln("walk: usage: walk <file>"); return; }
+  if length(path) == 0 { @errln("walk: usage: walk <file>"); return; }
   ino = @fs_mkfile(path);
   if ino == 0 { @errln("walk: cannot open '" ++ path ++ "'"); return; }
   walk_path = path;
@@ -3040,7 +3043,7 @@ def @cmd_walk() {
   @walk_draw();
   until walk_quit == 1 || shell_running == 0 {
     k = @walk_key();
-    if k != "" {
+    if length(k) > 0 {
       @walk_handle(k);
       if walk_quit == 0 { @walk_draw(); }
     }
@@ -3147,7 +3150,7 @@ def @kbd_reset() {
   clear(kbd_chars);
   clear(kbd_tokens);
   clear(kbd_held);
-  until rest == "" {
+  until length(rest) == 0 {
     nl = @idx(rest, "\n");
     if nl == 0 {
       rec = rest;
@@ -3156,7 +3159,7 @@ def @kbd_reset() {
       rec = @substr(rest, 1, nl - 1);
       rest = @substr(rest, nl + 1, length(rest));
     }
-    if rec != "" {
+    if length(rec) > 0 {
       t1 = @idx(rec, "\t");
       tail = @substr(rec, t1 + 1, length(rec));
       t2 = @idx(tail, "\t");
@@ -3311,27 +3314,27 @@ def @boot_parse() {
   }
   /* The play URL overrides the command line, so one link can flip any flag. */
   q = @url_flag("font");
-  if q != "" {
+  if length(q) > 0 {
     font_px = @num_from(q);
     if font_px < 1 { font_px = 1; }
   }
   q = @url_flag("onscrkey");
-  if q == "" { q = @url_flag("osk"); }
-  if q != "" { boot_osk = @flag_on(q); }
+  if length(q) == 0 { q = @url_flag("osk"); }
+  if length(q) > 0 { boot_osk = @flag_on(q); }
   q = @url_flag("quiet");
-  if q != "" { boot_quiet = @flag_on(q); }
+  if length(q) > 0 { boot_quiet = @flag_on(q); }
   q = @url_flag("morelog");
-  if q == "" { q = @url_flag("morelogging"); }
-  if q != "" { boot_morelog = @flag_on(q); }
+  if length(q) == 0 { q = @url_flag("morelogging"); }
+  if length(q) > 0 { boot_morelog = @flag_on(q); }
   q = @url_flag("theme");
-  if q != "" { boot_theme = q; }
+  if length(q) > 0 { boot_theme = q; }
   q = @url_flag("loginattemptuser");
-  if q == "" { q = @url_flag("login"); }
-  if q != "" { boot_user = q; }
+  if length(q) == 0 { q = @url_flag("login"); }
+  if length(q) > 0 { boot_user = q; }
   q = @url_flag("wrap");
-  if q != "" { boot_wrap = @flag_on(q); }
+  if length(q) > 0 { boot_wrap = @flag_on(q); }
   q = @url_flag("syntax");
-  if q != "" { boot_syntax = @flag_on(q); }
+  if length(q) > 0 { boot_syntax = @flag_on(q); }
 }
 
 /* URL query value through the Search Params extension, "" when absent. */
@@ -3480,15 +3483,13 @@ def @boot() {
   sh_cwd = 1;
   status_tick = 0;
   @theme_load();
-  if boot_theme != "" {
+  if length(boot_theme) > 0 {
     ti = @theme_index(boot_theme);
     if ti > 0 {
       @theme_apply(ti);
       @theme_save();
     }
   }
-  @cfg_load();
-  @cfg_restyle();
   @status_update();
 
   @klog(kernel_banner, 1);
@@ -3512,7 +3513,7 @@ def @boot() {
   @tty_write("antknl 1.0.0 tty0");
   @tty_newline();
   wait 0.15;
-  if boot_user != "" {
+  if length(boot_user) > 0 {
     /* loginattemptuser=<name>: skip the prompt and log straight in. */
     sh_user = boot_user;
     if sh_user == "root" { sh_uid = 0; } else { sh_uid = 1000; }
@@ -3524,6 +3525,10 @@ def @boot() {
     wait 0.15;
   }
   @disk_boot();
+  /* /etc/antknl.conf only exists once the drive is mounted, so the saved
+     settings are applied here rather than before disk_boot. */
+  @cfg_load();
+  @cfg_restyle();
   @tty_newline();
   motd = @fs_child(@fs_child(1, "etc"), "motd");
   @tty_write("Last login: today on tty0\n\n");
@@ -3671,7 +3676,7 @@ def @fs_import(p_text) {
   local data = "";
   @split_lines(p_text, acct_lines);
   until i > acct_lines.length {
-    if item(acct_lines, i) != "" {
+    if length(item(acct_lines, i)) > 0 {
       @split_ch(item(acct_lines, i), "|");
       if acct_f.length >= 4 {
         path = @unesc(item(acct_f, 1));
@@ -3700,7 +3705,7 @@ def @disk_sync() {
       disk_vfs = s;
     }
   }
-  if home_auth == 1 && sh_user != "" {
+  if home_auth == 1 && length(sh_user) > 0 {
     h = @fs_export_home(sh_user);
     if h != disk_home && @disk_exists("!/home/" ++ sh_user ++ "/home.txt") {
       drives.edit(PATH: "!/home/" ++ sh_user ++ "/home.txt", DATA: h);
@@ -3718,9 +3723,9 @@ def @vault_create(p_user) {
   local p1 = "";
   local p2 = "";
   local vdir = "!/home/" ++ p_user;
-  until p1 != "" && p1 == p2 {
+  until length(p1) > 0 && p1 == p2 {
     p1 = @ask("New password for " ++ p_user ++ ": ", 1);
-    if p1 == "" {
+    if length(p1) == 0 {
       @errln("password must not be empty");
     } else {
       p2 = @ask("Repeat password: ", 1);
@@ -3744,7 +3749,7 @@ def @vault_login(p_user) {
     pwd = @ask("Password for " ++ p_user ++ ": ", 1);
     if drives.authenticate(PASSWORD: pwd) != "" {
       t = drives.read(FIELD: "content", PATH: "!/home/" ++ p_user ++ "/home.txt");
-      if t != "" { @fs_import(t); }
+      if length(t) > 0 { @fs_import(t); }
       disk_home = @fs_export_home(p_user);
       home_auth = 1;
       @emitln("login: " ++ p_user ++ " (vault unlocked)");
@@ -3759,7 +3764,7 @@ def @disk_boot() {
   /* The extension has no real browser storage, so the kernel restores its own
      export from localStorage before anything reads the drive. */
   disk_saved = keylog.loadStore(KEY: "antknl.drives");
-  if disk_saved != "" {
+  if length(disk_saved) > 0 {
     drives.importDrives(DATA: disk_saved);
   }
   disk_state = drives.exportDrives();
@@ -3808,7 +3813,7 @@ def @cmd_adduser() {
   local name = @sh_arg(1);
   local ino = 0;
   local s = "";
-  if name == "" {
+  if length(name) == 0 {
     @errln("usage: adduser NAME");
     return;
   }
@@ -3828,7 +3833,7 @@ def @cmd_adduser() {
   home_auth = 1;
   ino = @passwd_ino();
   s = @fs_read(ino);
-  if s != "" && s.letter(length(s)) != "\n" { s = s ++ "\n"; }
+  if length(s) > 0 && s.letter(length(s)) != "\n" { s = s ++ "\n"; }
   @fs_write(ino, s ++ name ++ ":x:1001:1001:/home/" ++ name ++ ":/bin/sh\n", 0);
   @fs_mkdir("/home/" ++ name);
   disk_vfs = "";
@@ -3842,7 +3847,7 @@ def @cmd_rmuser() {
   local i = 1;
   local out = "";
   local l = "";
-  if name == "" {
+  if length(name) == 0 {
     @errln("usage: rmuser NAME");
     return;
   }
@@ -3859,7 +3864,7 @@ def @cmd_rmuser() {
   @split_lines(@fs_read(ino), acct_lines);
   until i > acct_lines.length {
     l = item(acct_lines, i);
-    if !@starts(l, name ++ ":") && l != "" { out = out ++ l ++ "\n"; }
+    if !@starts(l, name ++ ":") && length(l) > 0 { out = out ++ l ++ "\n"; }
     i += 1;
   }
   @fs_write(ino, out, 0);
@@ -3879,9 +3884,9 @@ def @cmd_passwd() {
     @errln("passwd: no vault for " ++ sh_user);
     return;
   }
-  until p1 != "" && p1 == p2 {
+  until length(p1) > 0 && p1 == p2 {
     p1 = @ask("New password: ", 1);
-    if p1 == "" {
+    if length(p1) == 0 {
       @errln("password must not be empty");
     } else {
       p2 = @ask("Repeat: ", 1);
@@ -3896,7 +3901,7 @@ def @cmd_su() {
   local name = @sh_arg(1);
   local pwd = "";
   local t = "";
-  if name == "" { name = "root"; }
+  if length(name) == 0 { name = "root"; }
   if !@user_exists(name) {
     @errln("su: " ++ name ++ ": no such user");
     return;
@@ -3911,11 +3916,11 @@ def @cmd_su() {
     return;
   }
   t = drives.read(FIELD: "content", PATH: "!/home/" ++ name ++ "/home.txt");
-  if t == "" && @disk_exists("!/home/" ++ name ++ "/home.txt") {
+  if length(t) == 0 && @disk_exists("!/home/" ++ name ++ "/home.txt") {
     @errln("su: vault for " ++ name ++ " did not unlock");
     return;
   }
-  if t != "" { @fs_import(t); }
+  if length(t) > 0 { @fs_import(t); }
   sh_user = name;
   if name == "root" { sh_uid = 0; } else { sh_uid = 1001; }
   if name == "root" { sh_cwd = @fs_resolve(1, "/root"); } else { sh_cwd = @fs_resolve(1, "/home/" ++ name); }
@@ -3931,7 +3936,7 @@ def @cmd_term() {
   local c = @sh_args(1);
   local out = "";
   local code = 0;
-  if c == "" {
+  if length(c) == 0 {
     @errln("usage: term COMMAND");
     return;
   }
@@ -3942,7 +3947,7 @@ def @cmd_term() {
     return;
   }
   out = terminal.runCommand(CMD: c);
-  if out != "" { @emitln(out); }
+  if length(out) > 0 { @emitln(out); }
   code = terminal.lastExitCodeBlock();
   if code != 0 { @errln("term: exit " ++ code ++ " " ++ terminal.lastErrorBlock()); }
 }
@@ -3952,7 +3957,7 @@ def @cmd_py() {
   local ino = 0;
   local code = "";
   local res = "";
-  if f == "" {
+  if length(f) == 0 {
     @errln("usage: python FILE.py");
     return;
   }
@@ -3969,7 +3974,7 @@ def @cmd_py() {
   MistiumPython.setvar(NAME: "_ant_src", VALUE: code);
   MistiumPython.runPyAsync(CODE: "import sys, io as _io\n_ant_buf = _io.StringIO()\n_ant_old = sys.stdout\nsys.stdout = _ant_buf\ntry:\n    exec(compile(_ant_src, '<antknl>', 'exec'), globals())\nfinally:\n    sys.stdout = _ant_old\n__antknl_out = _ant_buf.getvalue()");
   res = MistiumPython.getvar(NAME: "__antknl_out");
-  if res == "" {
+  if length(res) == 0 {
     @emitln("python: ok (no output)");
   } else {
     @emitln(res);
@@ -3979,12 +3984,12 @@ def @cmd_py() {
 def @cmd_js() {
   local c = @sh_args(1);
   local r = "";
-  if c == "" {
+  if length(c) == 0 {
     @errln("usage: js EXPRESSION");
     return;
   }
   r = MistiumEval.capturedReporter(CODE: c);
-  if r == "" { r = "(no console output)"; }
+  if length(r) == 0 { r = "(no console output)"; }
   @emitln(r);
 }
 
@@ -3995,14 +4000,14 @@ def @cmd_git() {
   local path = @sh_arg(4);
   local branch = @sh_arg(5);
   local r = "";
-  if sub != "get" || user == "" || repo == "" || path == "" {
+  if sub != "get" || length(user) == 0 || length(repo) == 0 || length(path) == 0 {
     @errln("usage: git get USER REPO PATH [BRANCH]");
     @emitln("git: reads a file from GitHub, e.g. git get mc20000-01 ant README.md");
     return;
   }
-  if branch == "" { branch = "main"; }
+  if length(branch) == 0 { branch = "main"; }
   r = githubAPI.getFileData(PATH: path, USER: user, REPO: repo, BRANCH: branch);
-  if r == "" {
+  if length(r) == 0 {
     @errln("git: " ++ user ++ "/" ++ repo ++ " " ++ path ++ " (branch " ++ branch ++ "): no data");
     return;
   }
@@ -4012,7 +4017,7 @@ def @cmd_git() {
 def @cmd_browse() {
   local url = @sh_arg(1);
   local k = "";
-  if url == "" {
+  if length(url) == 0 {
     @errln("usage: browse URL   (arrows pick a link, Enter follows, b back, q quits)");
     return;
   }
@@ -4106,7 +4111,7 @@ def @web_page(p_url, p_hist) {
   clear(web_links);
   @split_lines(links, tmp_list);
   until i > tmp_list.length {
-    if item(tmp_list, i) != "" { append(web_links, item(tmp_list, i)); }
+    if length(item(tmp_list, i)) > 0 { append(web_links, item(tmp_list, i)); }
     i += 1;
   }
   clear(web_rows);
@@ -4181,7 +4186,7 @@ def @db_ansi() {
     l = item(db_lines, i);
     last = "";
     if length(l) > 0 { last = l.letter(length(l)); }
-    if l == "" {
+    if length(l) == 0 {
       out = out ++ "\n";
     } else if i == 1 || last == ":" {
       out = out ++ "{0}" ++ l ++ "{1}\n";
@@ -4198,7 +4203,7 @@ def @db_ansi() {
 def @cmd_dbcopy() {
   local t = "";
   local ino = 0;
-  if kbd_ext == 0 {
+  if kbd_ext == 0 && kbd_dom_ok == 0 {
     @errln("dbcopy: keylog extension is not loaded");
     return;
   }
@@ -4219,7 +4224,7 @@ def @cmd_render() {
     @emitln("render: iframe closed");
     return;
   }
-  if url == "" {
+  if length(url) == 0 {
     @errln("usage: render URL | render off");
     return;
   }
@@ -4243,7 +4248,7 @@ def @cmd_inputs() {
 
 def @cmd_time() {
   local c = @sh_args(1);
-  if c == "" {
+  if length(c) == 0 {
     @errln("usage: time COMMAND");
     return;
   }
@@ -4472,7 +4477,7 @@ def @num_from(p_s) {
     if contains("0123456789.", d) { out = out ++ d; } else { i = length(s) + 1; }
     i += 1;
   }
-  if out == "" { return 0; }
+  if length(out) == 0 { return 0; }
   return 1 * out;
 }
 
@@ -4513,7 +4518,7 @@ def @cfg_load() {
   @split_lines(@fs_read(ino), tmp_list);
   until i > tmp_list.length {
     ln = item(tmp_list, i);
-    if ln != "" {
+    if length(ln) > 0 {
       @split_ch(ln, "=");
       if acct_f.length >= 2 {
         val = item(acct_f, 2);
@@ -4564,8 +4569,8 @@ def @cmd_cfg() {
   local k = @lc(@sh_arg(1));
   local v = @sh_arg(2);
   local ti = 0;
-  if k == "" { @cfg_show(); return; }
-  if v == "" { @errln("usage: cfg KEY VALUE   (cfg alone lists everything)"); return; }
+  if length(k) == 0 { @cfg_show(); return; }
+  if length(v) == 0 { @errln("usage: cfg KEY VALUE   (cfg alone lists everything)"); return; }
   if k == "theme" {
     ti = @theme_index(v);
     if ti == 0 { @errln("cfg: no theme named " ++ v); return; }

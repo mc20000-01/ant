@@ -283,7 +283,7 @@ def @draw_caret(p_r, p_c, p_ch) {
     penUp;
     gy += 1;
   }
-  if p_ch != "" && p_ch != " " {
+  if length(p_ch) > 0 && !contains(" ", p_ch) {
     @draw_glyph(p_ch, p_c, top, t_bg);
   }
   pen.setPenColorToColor(COLOR: t_ink);
@@ -363,8 +363,8 @@ def @draw_status() {
     @draw_osk();
     return;
   }
-  if note == "" && tty_scroll > 0 { note = "^" ++ tty_scroll; }
-  if note != "" {
+  if length(note) == 0 && tty_scroll > 0 { note = "^" ++ tty_scroll; }
+  if length(note) > 0 {
     if length(note) > tty_cols { note = @substr(note, 1, tty_cols); }
     keep = tty_cols - length(note) - 1;
     if keep < 0 { keep = 0; }
@@ -378,7 +378,7 @@ def @draw_status() {
       c += 1;
     }
   }
-  if note != "" {
+  if length(note) > 0 {
     bn = tty_cols - length(note) + 1;
     until j2 > length(note) {
       @draw_glyph(note.letter(j2), bn + j2 - 1, t_status, item(t_pal, 5));
@@ -471,7 +471,7 @@ def @draw_glyph(p_ch, p_col, p_y, p_clr) {
   local bits = "";
   local y = 0;
   local run = 0;
-  if p_ch == " " { return; }
+  if length(p_ch) == 0 || contains(" ", p_ch) { return; }
   if i == 0 { return; }
   if p_clr != t_pen {
     t_pen = p_clr;

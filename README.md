@@ -167,6 +167,17 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   row alone unless its own dirty flag is set, so a line of output no longer
   repaints the chrome around it.
 
+### String tests and the numeric `=`
+
+Scratch's comparison operators try numbers first, so `"0" == " "` and
+`"0" == ""` are both **true** (`0` on each side). Anything that used
+`ch == " "` or `s == ""` therefore treated a zero as a space or as the empty
+string: `trim` ate leading and trailing zeros, the tokenizer dropped a `0`
+argument, `@draw_glyph` refused to draw a zero, and output loops stopped when
+the remaining text was `"0"`. Every character/string test in the kernel now
+uses `length(x) == 0` / `length(x) > 0` or `contains(" ", ch)`, which are real
+string operations. Keep it that way in new code.
+
 ### Colours
 
 Console text can carry `{0}`…`{7}` markers, drawn from the stage palette `t_pal`:

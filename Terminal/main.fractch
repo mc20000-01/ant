@@ -34,6 +34,9 @@ def @kbd_scan() {
   }
   @kbd_osk_scan();
   if kbd_dom_ok == 1 {
+    /* Keys arriving from keylog prove the extension is loaded, even if its
+       construction ran before kbd_ext existed. */
+    kbd_ext = 1;
     @kbd_dom_scan();
     return;
   }
@@ -63,7 +66,7 @@ def @kbd_scan() {
           @kbd_hist(1);
         } else if tok == "DOWN" {
           @kbd_hist(-1);
-        } else if ch != "" {
+        } else if length(ch) > 0 {
           @kbd_type(ch);
         }
       }
