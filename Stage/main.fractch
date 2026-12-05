@@ -53,6 +53,23 @@ var status_line = "";
 var status_dirty = 0;
 var status_tick = 0;
 var proc_running = 0;
+var proc_urun = 0;
+var proc_srun = 0;
+/* Kernel counters behind /proc/stat and /proc/interrupts. */
+var cpu_user = 0;
+var cpu_sys = 0;
+var cpu_idle = 0;
+var ctx_sw = 0;
+var irq_timer = 0;
+var irq_kbd = 0;
+var proc_spawned = 0;
+/* Load average: EWMA of the runnable count, sampled once a second. */
+var load1 = 0;
+var load5 = 0;
+var load15 = 0;
+var load_sum = 0;
+var load_n = 0;
+var load_t = 0;
 
 /* Boot command line. Flags: quiet, osk=1|0 (on-screen keyboard), font=1|2|3. */
 var boot_cmdline = "console=tty0 root=/dev/vda1 rw osk=1";

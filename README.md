@@ -7,6 +7,14 @@ pen-rendered console. `uname` follows the POSIX shape (`sysname nodename
 release version machine`) and `/etc/os-release`, `/etc/motd` and `/etc/issue`
 carry the antknl identity.
 
+## Play it
+
+<https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless>
+
+Opens the committed build straight from `main` with 1200 fps, turbo and no
+limits, so every push is live. Boot line: `console=tty0 root=/dev/vda1 rw osk=1`
+(add `font=1|2|3` or `quiet`).
+
 The `.sb3` is a build artifact. The text is the source of truth.
 
 ```sh
@@ -91,7 +99,9 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   keystroke repaints only the rows whose text changed - about 74% fewer glyph
   strokes on a 17-row editor frame and no band wipe at all. `Terminal` also
   skips its 74-block `key pressed?` sweep while `kb_want` is 0, so a running
-  command costs no key polling per frame.
+  command costs no key polling per frame. `@draw_all` also leaves the status
+  row, border and command bar alone unless their own dirty flags are set, so a
+  line of output no longer repaints the chrome around it.
 
 ### Colours
 
@@ -341,7 +351,22 @@ marks a row `gone` instead of shifting indices, so paths and cwd never break.
 `fs_resolve` handles `/`, `.`, `..`, `~`, relative paths and repeated slashes.
 
 `/proc` entries are generated on read (`cpuinfo`, `meminfo`, `uptime`,
-`version`, `loadavg`, `mounts`, `filesystems`, `cmdline`).
+`version`, `loadavg`, `mounts`, `filesystems`, `cmdline`, `stat`,
+`interrupts`).
+
+The accounting behind them is real, not cosmetic:
+
+- `stat` reports `cpu user sys idle` ticks, `intr` (timer interrupts),
+  `ctxt` (context switches, one per dispatched task), `processes` (tasks ever
+  spawned) and `procs_running`.
+- `interrupts` lists the timer and the i8042 keyboard counts.
+- `loadavg` is an exponential average of the runnable count sampled once a
+  second with 1, 5 and 15 minute constants, printed as `0.07 0.02 0.01
+  1/5 <last pid>` — the same shape Linux uses.
+- `/proc/uptime` second field is idle ticks / 100.
+
+Ticks are split by kind: a task with negative nice (`kthreadd`, `kworker/0`,
+`rcu_sched`) counts as system time, everything else as user time.
 
 ### The logo
 

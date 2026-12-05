@@ -131,11 +131,17 @@ def @draw_all() {
     }
     r += 1;
   }
-  status_dirty = 0;
-  @draw_status();
-  bar_dirty = 0;
-  @draw_border();
-  @draw_bar_text();
+  /* Only touch the chrome when its own flags say so: one line of shell output
+     used to repaint the status row, the border and the command bar too. */
+  if status_dirty == 1 {
+    status_dirty = 0;
+    @draw_status();
+    @draw_border();
+  }
+  if bar_dirty == 1 {
+    bar_dirty = 0;
+    @draw_bar_text();
+  }
 }
 
 /* Wipe one console row in the backdrop colour, stopping short of the rows
