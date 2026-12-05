@@ -781,16 +781,22 @@ def @proc_state_letter(p_state) {
   return "?";
 }
 
+/* Scan the process table: wake sleepers whose tick has come, log exits. The
+   runnable count is recomputed here, in the one pass we already make, so the
+   scheduler can trust proc_running on the same tick a task appears. */
 def @proc_sched() {
   local i = 1;
   local n = proc_pid.length;
   local st = "";
   local pid = 0;
+  local run = 0;
   until i > n {
     st = item(proc_state, i);
     if st == "sleeping" && item(proc_wake, i) <= tick {
       replace(proc_state, i, "running");
+      st = "running";
     }
+    if st == "running" { run += 1; }
     if st == "zombie" && item(proc_exit, i) != -1 {
       pid = item(proc_pid, i);
       @klog("process " ++ pid ++ " (" ++ item(proc_name, i) ++ ") exited, status=" ++ item(proc_exit, i), 0);
@@ -799,6 +805,7 @@ def @proc_sched() {
     }
     i += 1;
   }
+  proc_running = run;
 }
 
 def @proc_reap(p_pid) {
@@ -3081,14 +3088,8 @@ def @help_add(p_name, p_desc) {
    the status row. Only rewritten when it actually changes. */
 def @status_update() {
   local p = @fs_path(sh_cwd);
-  local i = 1;
-  local n = 0;
+  local n = proc_running;
   local line = "";
-  until i > proc_state.length {
-    if item(proc_state, i) == "running" { n += 1; }
-    i += 1;
-  }
-  proc_running = n;
   line = p ++ "  " ++ n ++ " tasks";
   if line != status_line {
     status_line = line;
@@ -3159,8 +3160,14 @@ def @sched_loop() {
       status_tick = tick;
       @status_update();
     }
-    broadcastWait sched_tick;
-    if proc_running > 0 { wait 0.01; } else { wait 0.05; }
+    /* Only a runnable task needs a quantum. Idle, the broadcast is skipped
+       entirely: it wakes every worker clone, and there is nothing to run. */
+    if proc_running > 0 {
+      broadcastWait sched_tick;
+      wait 0.01;
+    } else {
+      wait 0.05;
+    }
   }
   shell_running = 0;
 }

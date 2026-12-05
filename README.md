@@ -12,7 +12,7 @@ The `.sb3` is a build artifact. The text is the source of truth.
 ```sh
 fractch run .            # pack, open MistWarp, repack on save
 fractch check .          # parse + lint every file
-fractch antknl.sb3 from .     # one-off build (embeds extensions/)
+bash tools/pack.sh            # build antknl.sb3 (embeds extensions/, then normalises)
 ```
 
 ## Sprites
@@ -240,6 +240,17 @@ loaded it is copied to the page clipboard immediately (the `keylog.putText`
 block), so it can be pasted straight into a chat. In the pager: `PgUp`/`PgDn`
 or arrows scroll, `c` copies again, `q` exits. Without the extension the file
 is still written and the footer says where to get it.
+
+### Reproducible builds
+
+`tools/pack.sh` runs `fractch antknl.sb3 from .` and then `tools/sb3norm.py`,
+which rewrites the archive with entries sorted by name and every timestamp
+pinned to 1980-01-01 00:00 (zip stores DOS time, so an unnormalised build
+changes bytes whenever it crosses a two-second boundary). Payload bytes are
+copied untouched, and `fractch` reads the normalised archive as usual.
+Identical sources now give an identical `antknl.sb3`, so a commit only shows a
+new build when the project really changed. The pre-commit hook uses the same
+script, and a failed build aborts the commit.
 
 ### Status line and on-screen keyboard
 
