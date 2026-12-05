@@ -339,7 +339,7 @@ def @draw_text_row(p_text, p_r) {
   }
 }
 
-/* The input bar shows the line being edited, an underline cursor, and the
+/* The input bar shows the line being edited, a normal text caret, and the
    scrollback depth when the view is above the live line. */
 def @draw_bar_text() {
   local line = kbd_line;
@@ -368,12 +368,20 @@ def @draw_bar_text() {
       j += 1;
     }
   }
+  /* A thin vertical caret at the insertion point, the way a text field draws
+     one, instead of the old filled bar under the line. Always a single pixel
+     wide so it stays crisp at half-step font sizes. */
   if kb_want == 1 {
+    pen.setPenColorToColor(COLOR: t_ink);
+    pen.setPenSizeTo(SIZE: 1);
+    t_pen = t_ink;
     penUp;
-    gotoXY t_x0 + n * t_adv + 1, t_bar - 8 * t_px;
+    gotoXY t_x0 + n * t_adv + 1, t_bar + 1;
     penDown;
-    gotoXY t_x0 + n * t_adv + 5 * t_px, t_bar - 8 * t_px;
+    gotoXY t_x0 + n * t_adv + 1, t_bar - 7 * t_px + 1;
     penUp;
+    pen.setPenSizeTo(SIZE: t_px);
+    t_pen = t_ink;
   }
   if tty_scroll > 0 {
     mark = "^" ++ tty_scroll;

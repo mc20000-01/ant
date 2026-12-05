@@ -4384,7 +4384,7 @@ def @layout() {
   }
   t_bar = -152;
   t_status = 6 * t_px - 137;
-  if boot_osk == 1 { os = t_line; }
+  if boot_osk == 1 { os = 2 * t_line; }
   if cfg_tight == 1 {
     tty_cols = floor(92 / t_px);
   } else {

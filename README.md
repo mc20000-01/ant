@@ -555,6 +555,10 @@ so changing the font cannot leave the bar, status row and grid disagreeing.
 
 `dbcopy` copies the last `dbout` report to the clipboard.
 
+The input line uses a thin vertical caret at the insertion point. The on-screen
+keyboard (`cfg osk 1`) reserves two rows in `@layout`, so its own two rows never
+collide with the last console line at any font size.
+
 ## Text browser
 
 `browse URL` opens a page **in the console**, not in a frame:
