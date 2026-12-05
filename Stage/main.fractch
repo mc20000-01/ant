@@ -12,6 +12,7 @@ use "keylog" from "extensions/keylog.js";
    the upstream copy. Only our own keylog.js is embedded (as a data URL). */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
+use "MistKeyHistoryExtension" from "https://extensions.mistium.com/featured/KeyHistory.js";
 
 var pwd_mask = 0;
 var disk_state = "";

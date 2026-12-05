@@ -42,11 +42,17 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 The boot command line still works when there is no URL: `console=tty0
 root=/dev/vda1 rw osk=1 font=2 quiet`. URL parameters win over it.
 
-Third-party extensions come from their own URL, never a local copy:
-`use "zxmushroom63searchparams" from
-"https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";` is written to
-`extensionURLs`, so MistWarp fetches Search Params from upstream (it is
-sandboxed, so there is no approval prompt). `pen` is built into the runtime.
+Third-party extensions come from their own URL, never a local copy, and the
+https URL is written to `extensionURLs` so MistWarp fetches it:
+
+| Extension | URL |
+|---|---|
+| Search Params | `https://extensions.turbowarp.org/ZXMushroom63/searchApi.js` |
+| Drives | `https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download` |
+| Key History | `https://extensions.mistium.com/featured/KeyHistory.js` |
+
+`pen` is built into the runtime. Drives and Key History both refuse to run
+sandboxed, so MistWarp asks once per load, exactly like `keylog`.
 
 The one extension written here is `extensions/keylog.js` (the DOM keyboard
 bridge and `dbout` clipboard), and only that is embedded in the build as a data
@@ -454,6 +460,10 @@ reload. Vault writes only happen while that vault is unlocked, so the plaintext
 never leaves the encrypted file.
 
 Passwords are typed with `*` masking in the console bar.
+
+`keys` prints Key History's view of the keyboard - last key, keys currently
+down, history length and the recent-key JSON - which is the fastest way to see
+whether a physical key reached the page at all.
 
 ## Shell
 

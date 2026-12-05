@@ -1300,6 +1300,7 @@ def @sh_dispatch() {
     case "clear" { @tty_clear(); }
     case "history" { @cmd_history(); }
     case "kbdlog" { @cmd_kbdlog(); }
+    case "keys" { @cmd_keys(); }
     case "exit" { @cmd_exit(); }
     case "logout" { @cmd_exit(); }
     case "ls" { @cmd_ls(); }
@@ -3092,6 +3093,13 @@ def @kbd_reset() {
   }
 }
 
+def @cmd_keys() {
+  @emitln("last: " ++ MistKeyHistoryExtension_lastKeyPressed());
+  @emitln("down: " ++ MistKeyHistoryExtension_getKeysDown());
+  @emitln("len:  " ++ MistKeyHistoryExtension_historyLength());
+  @emitln("recent: " ++ MistKeyHistoryExtension_getRecentKeys());
+}
+
 def @cmd_kbdlog() {
   @emitln("kbd: " ++ kbd_dbg);
   if kbd_ext == 0 {
@@ -3111,6 +3119,7 @@ def @help_reset() {
   @help_add("clear", "clear the screen");
   @help_add("history", "show command history");
   @help_add("kbdlog", "dump the keyboard debug log");
+  @help_add("keys", "key history: last key, keys down, recent keys");
   @help_add("dbout", "full-screen debug report + clipboard copy");
   @help_add("font", "print the whole 5x7 font sheet");
   @help_add("theme", "show or change /etc/theme colours");
@@ -3308,6 +3317,7 @@ def @sched_loop() {
 }
 
 def @boot() {
+  MistKeyHistoryExtension_setMaxHistorySize(LENGTH: 512);
   local motd = 0;
   local last = 0;
   local os = 0;
