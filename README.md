@@ -561,8 +561,8 @@ so changing the font cannot leave the bar, status row and grid disagreeing.
 `dbcopy` builds the **whole** `dbout` report - build, boot flags, tty geometry,
 theme and palette, memory, ticks, shell/walk/keyboard state, mounts, env,
 `/proc/uptime`, `/proc/meminfo`, `/proc/loadavg`, `/proc/version`,
-`/proc/cpuinfo` and the last 14 dmesg lines - then puts it on the clipboard and
-in `/tmp/dbout.txt`, without opening the pager. `dbout` and `dbcopy` share the
+`/proc/cpuinfo` and the last 14 dmesg lines - then puts it on the clipboard **as ANSI** and in
+`/tmp/dbout.txt` (plain), without opening the pager. `dbout` and `dbcopy` share the
 same `@dbout_build`, so the text is identical either way.
 
 Typing happens on the prompt row itself: the caret is a one-pixel vertical line
