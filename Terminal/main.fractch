@@ -1,0 +1,178 @@
+/* Terminal: keyboard driver.
+
+   No ask box, no pen. Every scan polls the key table in kbd_names (built from
+   kbd_spec at boot) and debounces each key, so one press is one event.
+
+   Typing edits kbd_line, which the Draw sprite shows in the input bar; Enter
+   hands the finished line to the kernel through kbd_lines. Up/Down walk the
+   command history, PageUp/PageDown move the scrollback window.
+*/
+
+costume "blank" file "assets/blank.svg";
+
+when flag {
+  hide;
+  gotoXY 0, 0;
+  forever {
+    @kbd_scan();
+    wait 0.02;
+  }
+}
+
+def @kbd_scan() {
+  local i = 1;
+  /* walk reads the same queues, so it gets exclusive use while it is open. */
+  if walk_on == 1 { return; }
+  /* Keys queued while the DOM path was still unproven were also typed by the
+     polling fallback; once DOM takes over, drop them instead of typing them
+     a second time. */
+  if kbd_dom_ok == 1 && kbd_dom_prev == 0 {
+    clear(kbd_dom);
+    kbd_dom_prev = 1;
+  } else if kbd_dom_ok == 0 {
+    kbd_dom_prev = 0;
+  }
+  @kbd_osk_scan();
+  if kbd_dom_ok == 1 {
+    @kbd_dom_scan();
+    return;
+  }
+  local down = 0;
+  local tok = "";
+  local ch = "";
+  until i > kbd_names.length {
+    down = 0;
+    if sensing.keypressed(KEY_OPTION: item(kbd_names, i)) { down = 1; }
+    if down == 1 && item(kbd_held, i) == 0 {
+      replace(kbd_held, i, 1);
+      tok = item(kbd_tokens, i);
+      ch = item(kbd_chars, i);
+      if tok == "PGUP" {
+        @kbd_scroll(4);
+      } else if tok == "PGDN" {
+        @kbd_scroll(-4);
+      } else if kb_want == 1 {
+        if tok == "ENTER" {
+          @kbd_enter();
+        } else if tok == "BACK" {
+          @kbd_back();
+        } else if tok == "UP" {
+          @kbd_hist(1);
+        } else if tok == "DOWN" {
+          @kbd_hist(-1);
+        } else if ch != "" {
+          @kbd_type(ch);
+        }
+      }
+    }
+    if down == 0 && item(kbd_held, i) == 1 { replace(kbd_held, i, 0); }
+    i += 1;
+  }
+}
+
+/* Keys pressed on the on-screen keyboard (Draw queues them). */
+def @kbd_osk_scan() {
+  local n = 0;
+  until kbd_osk.length == 0 || n > 8 {
+    @kbd_dom_key(item(kbd_osk, 1));
+    delete(kbd_osk, 1);
+    n += 1;
+  }
+}
+
+/* Real DOM key names, queued by the keylog extension. This path is used once
+   the extension has proven it can see the keyboard, and it covers the keys
+   "key pressed?" cannot match (Backspace, Enter, arrows). */
+def @kbd_dom_scan() {
+  local n = 0;
+  until kbd_dom.length == 0 || n > 12 {
+    @kbd_dom_key(item(kbd_dom, 1));
+    delete(kbd_dom, 1);
+    n += 1;
+  }
+}
+
+def @kbd_dom_key(p_k) {
+  local k = p_k;
+  if k == "PageUp" { @kbd_scroll(4); return; }
+  if k == "PageDown" { @kbd_scroll(-4); return; }
+  if kb_want == 0 { return; }
+  if k == "Enter" { @kbd_enter(); return; }
+  if k == "ArrowRight" { @kbd_enter(); return; }
+  if k == "Backspace" { @kbd_back(); return; }
+  if k == "ArrowLeft" { @kbd_back(); return; }
+  if k == "ArrowUp" { @kbd_hist(1); return; }
+  if k == "ArrowDown" { @kbd_hist(-1); return; }
+  if length(k) == 1 { @kbd_type(k); }
+}
+
+def @kbd_type(p_ch) {
+  local ch = p_ch;
+  if length(kbd_line) >= tty_cols - 1 { return; }
+  kbd_line = kbd_line ++ ch;
+  bar_dirty = 1;
+}
+
+def @kbd_back() {
+  if length(kbd_line) == 0 { return; }
+  kbd_line = @substr(kbd_line, 1, length(kbd_line) - 1);
+  bar_dirty = 1;
+}
+
+def @kbd_enter() {
+  append(kbd_lines, kbd_line);
+  kbd_line = "";
+  kbd_hist_i = 0;
+  kb_want = 0;
+  tty_scroll = 0;
+  bar_dirty = 1;
+}
+
+def @kbd_hist(p_dir) {
+  local n = hist.length;
+  local i = kbd_hist_i;
+  if n == 0 { return; }
+  if p_dir == 1 {
+    if i < n { i += 1; }
+  } else if i > 1 {
+    i -= 1;
+  } else {
+    i = 0;
+  }
+  kbd_hist_i = i;
+  if i == 0 {
+    kbd_line = "";
+  } else {
+    kbd_line = item(hist, n - i + 1);
+  }
+  if length(kbd_line) > tty_cols - 1 {
+    kbd_line = @substr(kbd_line, 1, tty_cols - 1);
+  }
+  bar_dirty = 1;
+}
+
+def @kbd_scroll(p_d) {
+  local maxs = tty_log.length + 1 - tty_rows;
+  if maxs < 0 { maxs = 0; }
+  tty_scroll += p_d;
+  if tty_scroll > maxs { tty_scroll = maxs; }
+  if tty_scroll < 0 { tty_scroll = 0; }
+  tty_dirty = 1;
+}
+
+def @substr(p_s, p_a, p_b) {
+  local s = p_s;
+  local a = p_a;
+  local b = p_b;
+  local out = "";
+  local i = 0;
+  if b > length(s) { b = length(s); }
+  if a < 1 { a = 1; }
+  if b < a { return ""; }
+  i = a;
+  until i > b {
+    out = out ++ s.letter(i);
+    i += 1;
+  }
+  return out;
+}

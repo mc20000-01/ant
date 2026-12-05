@@ -1,0 +1,386 @@
+# antknl
+
+A Unix-style kernel for Fractch/MistWarp: a monolithic kernel with a real
+scheduler, an inode-based filesystem, `/proc`, a page frame allocator, and a
+shell (`frsh`) with 58 builtins - all written in `.fractch` and drawn on a
+pen-rendered console. `uname` follows the POSIX shape (`sysname nodename
+release version machine`) and `/etc/os-release`, `/etc/motd` and `/etc/issue`
+carry the antknl identity.
+
+The `.sb3` is a build artifact. The text is the source of truth.
+
+```sh
+fractch run .            # pack, open MistWarp, repack on save
+fractch check .          # parse + lint every file
+fractch mknl.sb3 from .     # one-off build (embeds extensions/)
+```
+
+## Sprites
+
+| Sprite | Role |
+|---|---|
+| `Stage` | All shared state: font tables, VFS/proc/mem/console tables, globals |
+| `Kernel` | Boot, VFS, process table, scheduler, memory, `/proc`, syscalls, shell |
+| `Draw` | The only sprite with pen blocks: paints the console grid and cursor |
+| `Terminal` | `tty0` input device: turns key events into `kbd_line`, hands finished lines to the kernel through `kbd_lines` |
+| `Process` | One clone per task; one CPU quantum per scheduler tick |
+
+The kernel is monolithic on purpose: the shell calls `fs_*`, `proc_*` and
+`mem_*` directly, so a command never pays a broadcast round trip. Only the
+console and the CPU workers are separate targets, and they communicate through
+the shared tables in `Stage` (`tty_log` / `tty_cur` / `tty_dirty`, `proc_*`,
+`kbd_lines`).
+
+## Boot flow
+
+```
+when flag -> forever { boot(); broadcast shell_start; sched_loop(); }
+```
+
+`boot()` resets every subsystem in order: memory (256 x 4K frames, 32 reserved
+for the kernel) -> VFS (initramfs unpacked into inodes) -> environment ->
+`/proc` generators -> process table (`init`, `kthreadd`, `kworker/0`,
+`rcu_sched`) -> login banner and motd. `sched_loop()` then runs at about
+100Hz, one quantum per task per tick:
+
+```
+tick += 1; proc_sched(); broadcastWait sched_tick;
+```
+
+`broadcast and wait` gives every `Process` clone exactly one quantum per tick,
+in clone order: that is the round-robin scheduler. Waking sleepers, logging
+exits and freeing the dead process's frames happen in `proc_sched()`.
+
+## Console
+
+- 5x7 bitmap font (95 glyphs, ASCII 32-126, upper and lower case). At the
+  default `font_px = 2` that is a 10x14 character on a 12x16 cell and a 38 x 18
+  grid (17 rows when the on-screen keyboard is on). The font table is data in
+  `Stage/main.fractch`.
+- Text size is the stage variable `font_px`: `1` gives 5x7 characters on a 6x8
+  cell (76 x 37 grid), `2` is the default, `3` gives 15x21 characters on an 18x24
+  cell (25 x 12 grid). Set it and click the green flag, or pass `font=N` on the
+  boot command line: the kernel re-derives the pitch, `tty_cols`/`tty_rows` and
+  the pen size, and the border and input bar stay exactly where they are.
+- The kernel splits the font into `font_rows` once at boot (glyph *i*, row *r*
+  is `item(font_rows, (i-1)*7 + r)`), so drawing a glyph is one list lookup per
+  row instead of a chain of string slices.
+- Every glyph row is stroked as a solid run of pixels (dot to dot), so letters
+  are continuous bars rather than separate pen dots.
+- The kernel keeps `tty_log` (up to 400 completed rows) plus the live row
+  `tty_cur`; `tty_scroll` chooses which window of that log is on screen.
+- `tty_dirty` triggers a console repaint; `bar_dirty` repaints only the input
+  bar, so one keystroke costs a bar, not a screen; `status_dirty` repaints just
+  the status/keyboard band.
+- The bottom of the stage is the input bar, under a dim border line at
+  y = -140: the line
+  being edited, an underline cursor, and `^N` when the view is scrolled back.
+- The backdrop (`Stage/assets/bg.svg`) is a plain `#000000` rectangle and the
+  bar/tail eraser paints the same `t_bg`, so clearing the input bar is
+  invisible. Every sprite carries a data-free `assets/blank.svg` costume - it
+  is hidden and never drawn, it just gives the target a costume.
+- Repaint is incremental. `@draw_all` keeps a shadow copy of the rows on screen
+  in `tty_shown` and only erases and redraws rows whose text actually changed,
+  so one line of shell output costs one row of strokes instead of nineteen.
+  `tty_force` requests a full `@wipe` (boot, `clear`, `font_px` change). The
+  scheduler paces itself instead of ticking once per frame - `wait 0.01` while
+  processes are runnable, `wait 0.05` when the table is idle - and the draw
+  sprite measures the stage at start, so the wipe covers the whole page at any
+  stage size.
+
+### Colours
+
+Console text can carry `{0}`…`{7}` markers, drawn from the stage palette `t_pal`:
+`0` ink, `1` dim, `2` red, `3` yellow, `4` blue, `5` cyan, `6` grey,
+`7` background (the same colour as the page). Markers are **zero width** — `Draw` skips them while drawing and
+`@tty_put` counts visible characters with `@vis_len`/`@take_vis` — so colour
+never shifts text or changes where a line wraps.
+
+```
+root@antknl:/# ls -l /etc      <- user green, separators dim, command grey
+sh: foo: command not found     <- red
+Ln 1, Col 12  F2 save  saved   <- dim frame, yellow value
+```
+
+The prompt, `sh:` errors, `/etc/motd`, `help` and the `walk` editor chrome all
+use it already; anything printed with `@emitln("{2}text")` is red.
+
+`ls` paints names by type — blue directories (`{4}`), cyan executables
+(`{5}`, any `x` in the mode) and grey plain files (`{6}`) — and stays bare
+inside a capture or pipe so scripts still parse its output.
+
+### Themes
+
+Palettes are generated from the **SandUI** tokens: `makeTheme(seed)` keeps the
+seed's hue and builds `primary` (h56 l82), `secondary` (h+18, l68), `deep`
+(h36 l24) and `vivid` (h68 l54). Each terminal theme is eight slots —
+**ink, dim, red, yellow, blue, cyan, grey, background**:
+
+- ink = the seed's `primary` pastel, dim = the same hue darkened
+- red/yellow/blue/cyan come from the SandUI `magenta`, `butter`, `sky` and
+  `mint` tokens, so red always means error whatever the theme
+- grey = `primary` of `charcoal`, background = `canvas` (`#000000`)
+- the light themes (`petal`, `sky`, `butter`) invert it: dark ink, a pastel
+  background (`hsl(h, 50%, 94%)`), and the accents darkened for contrast
+
+`t_pal` slot 7 **is** the background: `@theme_apply` copies it into `t_bg`, so
+`@wipe`, row erases and the bar all repaint in the theme colour and a light
+theme covers the whole stage.
+
+Thirteen ship in `theme_names`/`theme_flat`:
+
+| Theme | Vibe |
+|---|---|
+| `mint` | soft green, the default |
+| `indigo` | deep blue-violet |
+| `mauve` | dusty pink-violet |
+| `orchid` | warm orchid |
+| `lilac` | pale lilac |
+| `lavender` | cool lavender |
+| `purple` | true purple |
+| `grape` | muted violet-grey |
+| `charcoal` | blue-grey, almost neutral |
+| `magenta` | hot pink accent |
+| `petal` | **light**: pink paper |
+| `sky` | **light**: pale blue paper |
+| `butter` | **light**: cream paper |
+
+`/etc/theme` names the active palette and can override slots:
+
+```
+name=mint
+pal0=#b7ebd1        # optional overrides, pal0..pal7 (pal7 = background)
+```
+
+Commands: `theme` lists everything with the active one marked, `theme <name>`
+switches and writes `/etc/theme`, `theme set <0-7> <#rrggbb>` overrides one
+slot, `theme reload` re-reads the files, and `theme new <name>` copies the
+current palette to `/etc/themes/<name>`.
+
+User themes live in `/etc/themes/`: one file per theme, eight `palN=#rrggbb`
+lines, the file name is the theme name. They are scanned at boot, on
+`theme reload` and after `theme new`, so editing
+`walk /etc/themes/mine` and running `theme reload` makes `theme mine` work. A
+file with fewer than eight valid colours is ignored.
+
+Every switch forces a full repaint, so the whole console changes without a
+reboot.
+
+### walk, the text editor
+
+`walk <file>` opens the file (creating it with `@fs_mkfile` if missing) and
+takes over the console: dim header with the filename and a red `*` while
+dirty, the buffer with the cursor shown as `_`, and a status row with
+`Ln/Col` and the key hints.
+
+| Key | Action |
+|---|---|
+| printable | insert at the cursor |
+| `Enter` | split the line (type `:w`, `:q` or `:wq` on its own line to save/quit) |
+| `Backspace` | delete before the cursor, or join with the line above |
+| arrows | move the cursor; the view scrolls to keep it visible |
+| `F3` | toggle wrap (also `:wrap` / `:nowrap`) |
+| `F4` | toggle syntax colouring |
+| `F2` | save through `@fs_write` |
+| `Escape` | quit (warns `walk: changes not saved` if the buffer is dirty) |
+
+Long lines never run off the screen: with wrap on (the default) `@walk_layout`
+lays the buffer out into display rows and breaks each line after the last space
+that still fits — hard-breaking a word longer than the row — while the footer
+shows `w:on`. `F3`, `:wrap` or `:set wrap` (and the `:nowrap` forms) turn it
+off; each line is then a single row on a horizontal viewport whose first column
+`walk_left` follows the cursor, shown as `w:off`.
+
+`walk` also colours `.fractch` and `.sh` files: comments dim, strings yellow,
+keywords cyan and numbers blue, from the same `{n}` markers, so the buffer
+itself stays plain text and the file is saved unchanged. `F4` toggles it.
+
+Keys arrive through `kbd_osk`, then `kbd_dom`, then the debounced polling table
+in `kbd_names`, so the editor works with a physical keyboard, the DOM path or
+the on-screen keyboard.
+
+Nothing types twice now. Three sources of doubling are closed: the keylog
+extension only installs one keydown listener per page (`window.__antknlKeylog`),
+so reloading the project cannot add a second one; `e.repeat` OS auto-repeat is
+ignored; and when the DOM path takes over from the polling fallback, keys queued
+while it was still unproven are dropped (`kbd_dom_prev`) instead of being typed
+again.
+
+### font, the font sheet
+
+`font` prints the whole 5x7 face: a band of glyph codes, their seven rows drawn
+as `#`/`.`, and a blank line, repeated until all 95 glyphs are shown. The band
+width comes from `tty_cols`, so it adapts to `font=N` (6 per band at font 2,
+12 at font 1, 4 at font 3). It shares the `dbout` pager — `PgUp`/`PgDn` or
+arrows scroll, `c` copies to the clipboard, `q` exits — and is saved to
+`/tmp/font.txt`.
+
+### dbout, the debug report
+
+`dbout` (also `dbgout`, `debugout`) builds one full-screen report of everything
+the machine knows and shows it in a scrollable pager:
+
+- build, release, command line and boot flags
+- tty geometry, font size, stage size, bar/status rows
+- active theme, the eight palette slots, theme count
+- memory, ticks, shell state, walk state
+- keyboard: extension present, DOM path status, key/char/token counts, queue
+  depths and the boot `kbd_dbg` summary
+- VFS node count, job count, mounts, environment
+- `/proc/uptime`, `meminfo`, `loadavg`, `version`, `cpuinfo`
+- the last 14 `dmesg` lines
+
+The same text is written to `/tmp/dbout.txt`, and when the keylog extension is
+loaded it is copied to the page clipboard immediately (the `keylog.putText`
+block), so it can be pasted straight into a chat. In the pager: `PgUp`/`PgDn`
+or arrows scroll, `c` copies again, `q` exits. Without the extension the file
+is still written and the footer says where to get it.
+
+### Status line and on-screen keyboard
+
+The band between the console and the border is shared: normally it shows
+`<cwd>  <n> tasks` centred in dim ink, refreshed by the scheduler only when it
+changes. With `osk=1` on the boot command line it becomes a two-row, clickable
+keyboard - letters on top, `1234567890/ <>` below, where `<` is Backspace and
+`>` is Enter. Clicks are mapped through `mouseX`/`mouseY` and pushed onto
+`kbd_osk`, which `Terminal` drains like any other key.
+
+### Boot command line
+
+`boot_cmdline` (a stage variable, default
+`console=tty0 root=/dev/vda1 rw osk=1`) is parsed at boot by `@boot_parse`:
+
+| Flag | Effect |
+|---|---|
+| `quiet` | dmesg lines are recorded but not echoed to the console |
+| `osk=1` / `osk=0` | show the on-screen keyboard band, and reserve two rows for it |
+| `font=1` / `font=2` / `font=3` | console text size, overriding `font_px` |
+
+Anything else is ignored, so kernel-style options like `root=` can stay in the
+line for flavour. The parsed line is echoed as `Command line:` in dmesg.
+
+### Keyboard
+
+There is no ask box. `Terminal` edits `kbd_line` and hands a finished line to
+the kernel through `kbd_lines`. It has two key sources:
+
+- **DOM events** (preferred): the keylog extension queues real key names in the
+  `kbd_dom` list and sets `kbd_dom_ok`; `Terminal` switches to this path and
+  stops polling. This is what makes `Backspace`, `Enter` and the arrows work,
+  since `key pressed?` cannot match those names.
+- **Polling** (fallback): the 74-key table in `kbd_spec`, debounced, used until
+  the extension has seen at least one key.
+- **On-screen keyboard**: `kbd_osk`, filled by clicks on the keyboard band, is
+  drained on every scan whichever of the other two paths is active.
+
+`pong` reads all three queues directly, so it plays without a physical keyboard.
+
+| Key | Action |
+|---|---|
+| `a`-`z`, `0`-`9`, space | type |
+| `/ - . < > \| * ? = _ : ; ' ( ) [ ] { } @ # % & + , ! ^ $ ~` | type |
+| `Enter`, right arrow | run the line |
+| `Backspace`, left arrow | delete one character |
+| up / down arrow | previous / next history entry |
+| `PageUp` / `PageDown` | scroll the console back / forward 4 rows |
+
+Scratch cannot distinguish shift, so input is lowercase. The **key names the
+VM accepts are lowercase too**: the polling table must use `enter`,
+`backspace`, `page up`, `page down` exactly, because the VM checks them with a
+case-sensitive set and otherwise falls back to the argument's first character
+(`"Enter"` becomes the letter `E`). The project also carries the TurboWarp settings comment on the
+Stage (`// _twconfig_`, 1200 fps, turbo) - edit that comment, not the block
+values, if you want to change the runtime settings.
+
+### Keyboard debugging
+
+`extensions/keylog.js` is a small unsandboxed extension, embedded in the
+packed project as a data URL (`use "keylog" from "extensions/keylog.js";`), so
+nothing has to be hosted. It records the real DOM `keydown` events - what the
+page received - and beside each one the same instant as the VM sees it:
+`vmHeld` is Scratch's pressed-key list and `vmDown` is `getKeyIsDown()` for
+that very key. Those two fields separate the two ways typing can fail:
+
+- `vmHeld=[]`, `vmDown=false` for every key: the runtime never got the key
+  (stage focus, or the key never reaching the VM).
+- `vmHeld=["a"]`, `vmDown=true` and the terminal still does not type: the key
+  arrived, so the bug is in `kbd_spec` or the scan loop, not the keyboard.
+
+Press **Ctrl+Shift+D** while the project has focus: the log plus a snapshot
+(`tty_cols`, `tty_rows`, `font_px`, `kb_want`, `kbd_line`, VM key state) is
+copied to the clipboard and saved as `kbd-debug.log`. It is driven by the DOM
+listener, so it still works when typing into the terminal does not. A copy is
+also kept in `localStorage` under `fractch-keylog`. Other blocks: copy, save as
+\[name], add line, clear, record keys, copy after every key; reporters for the
+whole log, last key, last key code and key count.
+
+MistWarp asks once per load before running an unsandboxed extension - that
+prompt is expected.
+
+## Filesystem
+
+Every node is an inode row in parallel `Stage` lists (`fs_name`, `fs_parent`,
+`fs_kind`, `fs_data`, `fs_mode`); the inode number is the row index. Deleting
+marks a row `gone` instead of shifting indices, so paths and cwd never break.
+`fs_resolve` handles `/`, `.`, `..`, `~`, relative paths and repeated slashes.
+
+`/proc` entries are generated on read (`cpuinfo`, `meminfo`, `uptime`,
+`version`, `loadavg`, `mounts`, `filesystems`, `cmdline`).
+
+### The logo
+
+The boot/login logo is plain ASCII text in `/etc/logo`, one line per row, at
+most 19 characters wide and 10 rows tall (one screen). Only ASCII 32-126 is
+drawable, since that is what the font covers. It is printed after login and by
+the `logo` command. In the source it is a normal string with doubled
+backslashes and `\n` for line breaks:
+
+```fractch
+@fs_add(etc, "logo", "file", "  /---\\\n /_____\\\n/=======\\\n", 644);
+```
+
+## Shell
+
+`sh_run` tokenizes with quote support, splits pipelines on `|`, and handles
+`>` / `>>` / `<`. Captured stages run through `sh_out` and `sh_pipe`, so
+`cat /proc/meminfo | grep Mem` works. Unknown commands fall back to
+`/bin/<name>` shell scripts, which the shell interprets line by line.
+
+| Group | Commands |
+|---|---|
+| files | `ls` `cd` `pwd` `cat` `touch` `mkdir` `rmdir` `rm` `cp` `mv` `chmod` `stat` `find` `df` `mount` |
+| processes | `ps` `top` `kill` `fork` `wait` `sleep` |
+| text | `echo` `grep` `wc` `head` `tail` `sort` |
+| system | `free` `uname` `hostname` `whoami` `id` `date` `uptime` `dmesg` `env` `export` `trace` |
+| session | `help` `man` `logo` `clear` `history` `kbdlog` `exit` `sh` `neofetch` `panic` `reboot` `shutdown` |
+| demos | `pong` (w/s or arrows, `q` quits) `banner <text>` (double-size block letters from `font_rows`) `clock` (the time in block digits) |
+| editor | `walk [file]` (also `edit`, `vi`, `nano`): full-screen text editor over the VFS |
+| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet |
+
+Things worth trying:
+
+```sh
+uname -a
+ls -l /
+cat /proc/meminfo
+dmesg | tail
+fork 3 then ps / top
+kill -9 <pid>
+echo "log line" > /tmp/notes
+cat /etc/motd | grep linux
+sh /bin/sysinfo
+trace        # syscall tracing on; every read/write/fork/kill is logged
+panic "init died"
+```
+
+## Limits
+
+- Processes are simulated tasks: a clone spends a quantum decrementing its
+  work counter. There is no real instruction interpreter, so `fork` produces
+  CPU load rather than new programs.
+- Cooperative scheduling: clones are fair per tick, but a command that blocks
+  (`sleep`, a pending `ask`) blocks the shell, not the kernel.
+- No user/kernel isolation, permissions are advisory (`chmod`, `ls -l`, uid 0).
+- The console is 480x360; long boot lines wrap. `reboot` and `shutdown` restart
+  the boot script, which resets every table.
+# ant

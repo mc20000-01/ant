@@ -1,0 +1,400 @@
+/* keylog.js - keyboard debug recorder for the Fractch terminal.
+ *
+ * The project types through Scratch's "key pressed?" block, which only fires
+ * for keys the runtime has been taught. This extension sits on the real DOM
+ * keyboard events instead, so the log shows what actually reached the page,
+ * and next to each line the same state seen through Scratch: the VM's held
+ * key list and what getKeyIsDown() answers for that very key. If the DOM sees
+ * "a" but vm=[], the runtime is not getting keys at all (focus); if vm holds
+ * "a" and getKeyIsDown is true while the terminal does not type, the bug is in
+ * kbd_spec or the scan loop instead.
+ *
+ * It has to run unsandboxed (window + Scratch.vm), so MistWarp will ask you to
+ * approve it once per project load. It is embedded in the .sb3 as a data URL,
+ * so nothing has to be hosted.
+ *
+ * Press Ctrl+Shift+D at any moment to copy the log to the clipboard and save
+ * it as kbd-debug.log. That runs off the DOM listener, so it keeps working
+ * even when typing into the terminal does not.
+ */
+(function (Scratch) {
+  'use strict';
+
+  if (!Scratch.extensions.unsandboxed) {
+    throw new Error('KeyLog must run unsandboxed: it listens for real keyboard events.');
+  }
+
+  /* Loading the project twice (or reloading without a full refresh) used to
+     install a second keydown listener, and every key was queued twice. One
+     listener per page is enough. */
+  if (window.__antknlKeylog) return;
+  window.__antknlKeylog = true;
+
+  const MAX_LINES = 500;
+  const FILE_NAME = 'kbd-debug.log';
+
+  class KeyLog {
+    constructor (runtime) {
+      this.runtime = runtime;
+      this.lines = [];
+      this.recording = true;
+      this.autoCopy = false;
+      this.events = 0;
+      this.last = '';
+      this.lastCode = '';
+      this.onKeyDown = this.onKeyDown.bind(this);
+      this.onKeyUp = this.onKeyUp.bind(this);
+      window.addEventListener('keydown', this.onKeyDown, true);
+      window.addEventListener('keyup', this.onKeyUp, true);
+      this.setStageVar('kbd_ext', 1);
+      this.add('keylog: listening on ' + location.host + ' (' + this.stamp() + ')');
+    }
+
+    stageLookup (name, type) {
+      try {
+        return Scratch.vm.runtime.getTargetForStage().lookupVariableByNameAndType(name, type);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    setStageVar (name, value) {
+      const variable = this.stageLookup(name, '');
+      if (variable) variable.value = value;
+    }
+
+    /* Hand a real key name to the project. Nothing here depends on Scratch's
+       own key detection, and the project only reads a normal list, so a
+       missing extension cannot break its scripts. */
+    pushKey (key) {
+      if (key === 'Shift' || key === 'Control' || key === 'Alt' || key === 'Meta' ||
+          key === 'CapsLock' || key === 'Dead' || key === 'Unidentified') return;
+      /* Never steal keys from a text field in the editor (renaming a sprite,
+         typing in a prompt, and so on). */
+      const focused = document.activeElement;
+      if (focused && (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA' ||
+          focused.isContentEditable)) return;
+      const queue = this.stageLookup('kbd_dom', 'list');
+      if (!queue || !Array.isArray(queue.value)) return;
+      queue.value.push(key);
+      while (queue.value.length > 64) queue.value.shift();
+      this.setStageVar('kbd_dom_ok', 1);
+    }
+
+    stamp () {
+      return (performance.now() / 1000).toFixed(2) + 's';
+    }
+
+    add (text) {
+      this.lines.push(text);
+      if (this.lines.length > MAX_LINES) this.lines.shift();
+    }
+
+    /* Stage variable by name, or "<missing>". */
+    stageVar (name) {
+      try {
+        const stage = Scratch.vm.runtime.getTargetForStage();
+        const variable = stage.lookupVariableByNameAndType(name, '');
+        if (!variable) return '<missing>';
+        const value = variable.value;
+        return typeof value === 'string' ? JSON.stringify(value) : String(value);
+      } catch (e) {
+        return '<unreadable>';
+      }
+    }
+
+    /* The VM's own keyboard state, for comparison with the DOM event. */
+    vmHeld () {
+      try {
+        const held = Scratch.vm.runtime.ioDevices.keyboard._keysPressed;
+        return Array.isArray(held) && held.length ? JSON.stringify(held) : '[]';
+      } catch (e) {
+        return '<unavailable>';
+      }
+    }
+
+    queuedKeys () {
+      const queue = this.stageLookup('kbd_dom', 'list');
+      return queue && Array.isArray(queue.value) ? queue.value.length : '<missing>';
+    }
+
+    vmDown (key) {
+      try {
+        return String(Scratch.vm.runtime.ioDevices.keyboard.getKeyIsDown(key));
+      } catch (e) {
+        return '<unavailable>';
+      }
+    }
+
+    onKeyDown (e) {
+      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyD' || e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        this.doDump();
+        return;
+      }
+      if (!this.recording) return;
+      this.last = String(e.key);
+      /* e.repeat is the OS auto-repeat; queueing it as well as the first
+         keydown is another source of doubled characters. */
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) this.pushKey(this.last);
+      this.events += 1;
+      this.lastCode = String(e.code || '');
+      const mods = [
+        e.ctrlKey && 'ctrl',
+        e.shiftKey && 'shift',
+        e.altKey && 'alt',
+        e.metaKey && 'meta'
+      ].filter(Boolean).join('+') || 'none';
+      this.add(
+        this.stamp() + ' down key=' + JSON.stringify(this.last) +
+        ' code=' + JSON.stringify(this.lastCode) +
+        ' keyCode=' + e.keyCode +
+        ' repeat=' + e.repeat +
+        ' mods=' + mods +
+        ' vmHeld=' + this.vmHeld() +
+        ' vmDown=' + this.vmDown(this.last)
+      );
+      if (this.autoCopy) this.writeClipboard(false);
+    }
+
+    onKeyUp (e) {
+      if (!this.recording) return;
+      this.add(this.stamp() + ' up   key=' + JSON.stringify(String(e.key)) + ' vmHeld=' + this.vmHeld());
+    }
+
+    text () {
+      return this.lines.join('\n');
+    }
+
+    /* One line each for the variables the terminal actually uses. */
+    snapshot () {
+      const rows = [
+        '--- fractch terminal state ---',
+        'grid=' + this.stageVar('tty_cols') + 'x' + this.stageVar('tty_rows') +
+          ' font_px=' + this.stageVar('t_px') +
+          ' kb_want=' + this.stageVar('kb_want'),
+        'kbd_line=' + this.stageVar('kbd_line') +
+          ' kbd_hist_i=' + this.stageVar('kbd_hist_i'),
+        'tty_dirty=' + this.stageVar('tty_dirty') +
+          ' bar_dirty=' + this.stageVar('bar_dirty') +
+          ' tty_scroll=' + this.stageVar('tty_scroll'),
+        'kbd_ext=' + this.stageVar('kbd_ext') +
+          ' kbd_dom_ok=' + this.stageVar('kbd_dom_ok') +
+          ' kbd_dom_queued=' + this.queuedKeys(),
+        'kbd_dbg=' + String(this.stageVar('kbd_dbg')).slice(0, 300),
+        'vmHeld=' + this.vmHeld(),
+        'vmDown(a)=' + this.vmDown('a') +
+          ' vmDown(space)=' + this.vmDown('space') +
+          ' vmDown(Enter)=' + this.vmDown('Enter'),
+        '--- end ---'
+      ];
+      return rows.join('\n');
+    }
+
+    doDump () {
+      const copied = this.writeClipboard(true);
+      this.writeFile();
+      this.add('keylog: dump written (clipboard ' + (copied ? 'ok' : 'blocked') + ')');
+    }
+
+    writeClipboard (withSnapshot) {
+      const body = this.text() + (withSnapshot ? '\n' + this.snapshot() : '');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(body).catch(() => {});
+          return true;
+        }
+      } catch (e) { /* fall through */ }
+      try {
+        const area = document.createElement('textarea');
+        area.value = body;
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    writeClipboardRaw (text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+          return true;
+        }
+      } catch (e) { /* fall through */ }
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        document.body.appendChild(area);
+        area.select();
+        const ok = document.execCommand('copy');
+        area.remove();
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    writeFileRaw (text, name) {
+      try {
+        const blob = new Blob([text], {type: 'text/plain'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(link.href);
+          link.remove();
+        }, 1000);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    writeFile (name) {
+      const body = this.text() + '\n' + this.snapshot();
+      try {
+        window.localStorage.setItem('fractch-keylog', body);
+      } catch (e) { /* private mode */ }
+      try {
+        const blob = new Blob([body], {type: 'text/plain'});
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = name || FILE_NAME;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(link.href);
+          link.remove();
+        }, 1000);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    getInfo () {
+      return {
+        id: 'keylog',
+        name: 'KeyLog',
+        color1: '#2f6f4f',
+        color2: '#245840',
+        blocks: [
+          {
+            opcode: 'dump',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'copy log to clipboard and save file'
+          },
+          {
+            opcode: 'copy',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'copy log to clipboard'
+          },
+          {
+            opcode: 'save',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'save log as [NAME]',
+            arguments: {
+              NAME: {type: Scratch.ArgumentType.STRING, defaultValue: FILE_NAME}
+            }
+          },
+          {
+            opcode: 'log',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'add line [TEXT]',
+            arguments: {
+              TEXT: {type: Scratch.ArgumentType.STRING, defaultValue: ''}
+            }
+          },
+          {
+            opcode: 'clear',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'clear log'
+          },
+          {
+            opcode: 'record',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'record keys [ON]',
+            arguments: {
+              ON: {type: Scratch.ArgumentType.STRING, defaultValue: '1'}
+            }
+          },
+          {
+            opcode: 'autocopy',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'copy after every key [ON]',
+            arguments: {
+              ON: {type: Scratch.ArgumentType.STRING, defaultValue: '1'}
+            }
+          },
+          {
+            opcode: 'putText',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'copy text [TEXT]',
+            arguments: {
+              TEXT: {type: Scratch.ArgumentType.STRING, defaultValue: ''}
+            }
+          },
+          {
+            opcode: 'saveText',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'save text [TEXT] as [NAME]',
+            arguments: {
+              TEXT: {type: Scratch.ArgumentType.STRING, defaultValue: ''},
+              NAME: {type: Scratch.ArgumentType.STRING, defaultValue: 'dbout.txt'}
+            }
+          },
+          {
+            opcode: 'getText',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'whole log'
+          },
+          {
+            opcode: 'lastKey',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'last key'
+          },
+          {
+            opcode: 'lastKeyCode',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'last key code'
+          },
+          {
+            opcode: 'keyCount',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'key count'
+          }
+        ]
+      };
+    }
+
+    /* Block implementations. args are named as in getInfo above. */
+    dump () { this.doDump(); }
+    copy () { return this.writeClipboard(true); }
+    putText (args) { this.writeClipboardRaw(String((args && args.TEXT) || '')); return ''; }
+    saveText (args) {
+      this.writeFileRaw(String((args && args.TEXT) || ''), String((args && args.NAME) || 'dbout.txt'));
+      return '';
+    }
+    save (args) { return this.writeFile(args && args.NAME); }
+    log (args) { this.add('project ' + String((args && args.TEXT) || '')); }
+    clear () { this.lines.length = 0; this.add('keylog: cleared'); }
+    record (args) { this.recording = String((args && args.ON) || '1') !== '0'; return ''; }
+    autocopy (args) { this.autoCopy = String((args && args.ON) || '1') !== '0'; return ''; }
+    getText () { return this.text(); }
+    lastKey () { return this.last; }
+    lastKeyCode () { return this.lastCode; }
+    keyCount () { return this.events; }
+  }
+
+  Scratch.extensions.register(new KeyLog());
+})(Scratch);

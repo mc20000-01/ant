@@ -1,0 +1,226 @@
+/* antknl - stage-owned global state.
+
+   The kernel keeps every subsystem table here so that any sprite (kernel,
+   tty driver, process workers) can read the same authoritative state.
+   Index 1 of the font table is character 32 (space); index 95 is "~".
+*/
+
+use "pen";
+use "keylog" from "extensions/keylog.js";
+
+stage tempo 30 volume 100 video off transparency 0;
+
+sprite "Kernel" at 0,0 hidden;
+sprite "Draw" at 0,0 hidden;
+sprite "Terminal" at 0,0 hidden;
+sprite "Process" at 0,0 hidden;
+
+costume "bg" file "assets/bg.svg";
+
+var hostname = "antknl";
+var kernel_version = "1.0.0";
+var kernel_release = "1.0.0-antknl";
+var kernel_banner = "antknl kernel 1.0.0 (root@antknl) #1 SMP PREEMPT";
+
+var tick = 0;
+var boot_tick = 0;
+var reboot_flag = 0;
+var powered_off = 0;
+var panicked = 0;
+var shell_running = 0;
+var tracing = 0;
+var sc_count = 0;
+
+var tty_rows = 19;
+var tty_cols = 38;
+/* Console text size: 2 = 10x14 glyphs on a 12x16 cell (38x19), 1 = half
+   again (5x7 glyphs on a 6x8 cell, 76x38). Change it and click the green
+   flag; the kernel re-derives the grid and the draw sprite the pitch. */
+var font_px = 2;
+var t_px = 2;
+/* Layout, computed at boot from t_px so the kernel and the draw sprite agree.
+   t_bar is fixed: the input bar stays where it is at every font size. */
+var t_x0 = -228;
+var t_top = 168;
+var t_adv = 12;
+var t_line = 16;
+var t_bar = -152;
+var t_status = -125;
+/* Filled in by the draw sprite's fencing measurement. */
+var stage_w = 480;
+var stage_h = 360;
+var status_line = "";
+var status_dirty = 0;
+var status_tick = 0;
+var proc_running = 0;
+
+/* Boot command line. Flags: quiet, osk=1|0 (on-screen keyboard), font=1|2|3. */
+var boot_cmdline = "console=tty0 root=/dev/vda1 rw osk=1";
+var boot_quiet = 0;
+var boot_osk = 1;
+var quiet_boot = 0;
+
+/* font_rows holds the font table already split into rows: glyph i row r is
+   item(font_rows, (i-1)*7 + r). Built once at boot so drawing never slices
+   strings per glyph. kbd_osk is the on-screen keyboard's key queue. */
+var font_rows = [];
+var kbd_osk = [];
+/* Console palette used by {0}..{7} markers in tty text:
+   0 ink green, 1 dim, 2 red, 3 yellow, 4 blue, 5 cyan, 6 grey, 7 black. */
+var t_pal = ["#b7ebd1", "#418b65", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000"];
+/* SandUI palettes: 8 colours per theme (ink, dim, red, yellow, blue, cyan,
+   grey, background). ink/dim follow the seed hue via makeTheme(); the semantic
+   accents come from the SandUI magenta/butter/sky/mint tokens, so red always
+   means error; petal/sky/butter are light themes with a pastel background. */
+var theme_names = ["mint", "indigo", "mauve", "orchid", "lilac", "lavender", "purple", "grape", "charcoal", "magenta", "petal", "sky", "butter"];
+var theme_flat = [
+  "#b7ebd1", "#418b65", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#beb7eb", "#4b418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#e6b7eb", "#84418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#ebb7e1", "#8b417c", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#e2b7eb", "#7e418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#d3b7eb", "#68418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#cbb7eb", "#5e418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#c5b7eb", "#54418b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#b7c4eb", "#41548b", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#ebb7d7", "#8b416f", "#d93a9c", "#d9a73a", "#3a88d9", "#3ad988", "#b7c4eb", "#000000",
+  "#53273d", "#86505b", "#9d256f", "#7e5f1b", "#2965a3", "#228151", "#4b5267", "#f7e8f0",
+  "#273d53", "#505b86", "#9d256f", "#7e5f1b", "#2965a3", "#228151", "#4b5267", "#e8f0f7",
+  "#534527", "#868550", "#9d256f", "#7e5f1b", "#2965a3", "#228151", "#4b5267", "#f7f3e8"
+];
+var theme_tmp = [];
+var theme_cur = "mint";
+var osk_down = 0;
+
+/* pong: paddle row and quit flag. */
+var paddle = 3;
+var pong_quit = 0;
+
+/* walk: the full-screen text editor's buffer, cursor and state. */
+var walk_lines = [];
+var walk_held = [];
+var walk_r = 1;
+var walk_c = 1;
+var walk_top = 1;
+var walk_dirty = 0;
+var walk_quit = 0;
+var walk_name = "";
+var walk_path = "";
+var walk_msg = "";
+/* Layout: soft word-wrap on by default; with it off, walk_left is the first
+   column shown. walk_sw/walk_sx are the display rows and their start column. */
+var walk_hi_on = 0;
+var walk_wrap = 1;
+var walk_left = 1;
+var walk_cv = 1;
+var walk_sw = [];
+var walk_sx = [];
+/* 1 while walk owns the keyboard, so Terminal leaves the key queues alone. */
+var walk_on = 0;
+var kbd_dom_prev = 0;
+var tty_col = 0;
+var tty_dirty = 0;
+var tty_force = 1;
+var tty_shown = [];
+
+var kb_want = 0;
+var kbd_line = "";
+var kbd_hist_i = 0;
+/* Filled by the keylog extension: kbd_ext is set when it loads, kbd_dom
+   receives the raw DOM key names (kbd_dom_ok flips on the first one), and
+   kbd_dbg carries the boot parse summary for the debug dump. */
+var kbd_ext = 0;
+var kbd_dom = [];
+var kbd_dom_ok = 0;
+var kbd_dbg = "";
+var kbd_names = [];
+var kbd_chars = [];
+var kbd_tokens = [];
+var kbd_held = [];
+var kbd_spec = "a\ta\t\nb\tb\t\nc\tc\t\nd\td\t\ne\te\t\nf\tf\t\ng\tg\t\nh\th\t\ni\ti\t\nj\tj\t\nk\tk\t\nl\tl\t\nm\tm\t\nn\tn\t\no\to\t\np\tp\t\nq\tq\t\nr\tr\t\ns\ts\t\nt\tt\t\nu\tu\t\nv\tv\t\nw\tw\t\nx\tx\t\ny\ty\t\nz\tz\t\n0\t0\t\n1\t1\t\n2\t2\t\n3\t3\t\n4\t4\t\n5\t5\t\n6\t6\t\n7\t7\t\n8\t8\t\n9\t9\t\nspace\t \t\n/\t/\t\n-\t-\t\n.\t.\t\n<\t<\t\n>\t>\t\n|\t|\t\n*\t*\t\n?\t?\t\n=\t=\t\n_\t_\t\n:\t:\t\n;\t;\t\n'\t'\t\n(\t(\t\n)\t)\t\n[\t[\t\n]\t]\t\n{\t{\t\n}\t}\t\n@\t@\t\n#\t#\t\n%\t%\t\n&\t&\t\n+\t+\t\n,\t,\t\n!\t!\t\n^\t^\t\n$\t$\t\n~\t~\t\nenter\t\tENTER\nbackspace\t\tBACK\nright arrow\t\tENTER\nleft arrow\t\tBACK\nup arrow\t\tUP\ndown arrow\t\tDOWN\npage up\t\tPGUP\npage down\t\tPGDN";
+var sh_cwd = 1;
+var sh_uid = 0;
+var sh_user = "root";
+var sh_arg_from = 0;
+var sh_arg_to = 0;
+var sh_capture = 0;
+var sh_redir = 0;
+var sh_redir_ino = 0;
+var sh_status = 0;
+var sh_depth = 0;
+var sh_script_lines = [];
+var scratch_a = [];
+var scratch_b = [];
+
+var fs_next = 1;
+var proc_next = 1;
+var mem_total = 256;
+var mem_page_kb = 4;
+var mem_used = 0;
+
+var spawn_pid = 0;
+var spawn_ppid = 0;
+var spawn_work = 0;
+var spawn_prio = 0;
+var spawn_name = "";
+var spawn_cmd = "";
+
+var tty_log = [];
+var tty_cur = "";
+var tty_scroll = 0;
+var bar_dirty = 0;
+var kbd_lines = [];
+var dmesg_buf = [];
+/* dbout: the debug report buffer and its pager. */
+var db_lines = [];
+var db_top = 1;
+var db_quit = 0;
+var db_foot = "";
+var hist = [];
+var trace_buf = [];
+
+var fs_name = [];
+var fs_parent = [];
+var fs_kind = [];
+var fs_data = [];
+var fs_mode = [];
+
+var proc_pid = [];
+var proc_ppid = [];
+var proc_name = [];
+var proc_state = [];
+var proc_prio = [];
+var proc_cpu = [];
+var proc_mem = [];
+var proc_cwd = [];
+var proc_cmd = [];
+var proc_work = [];
+var proc_wake = [];
+var proc_exit = [];
+
+var mem_frames = [];
+
+var sh_tok = [];
+var sh_out = [];
+var sh_pipe = [];
+var sh_in = [];
+var sh_lines = [];
+var tmp_list = [];
+
+var env_key = [];
+var env_val = [];
+
+var mnt_dev = [];
+var mnt_dir = [];
+var mnt_fs = [];
+
+var font_chars = [" ","!","\"","#","$","%","&","'","(",")","*","+",",","-",".","/","0","1","2","3","4","5","6","7","8","9",":",";","<","=",">","?","@","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","[","\\","]","^","_","`","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","{","|","}","~"];
+
+var font = ["00000/00000/00000/00000/00000/00000/00000","00100/00100/00100/00100/00100/00000/00100","01010/01010/01010/00000/00000/00000/00000","01010/01010/11111/01010/11111/01010/01010","00100/01111/10100/01110/00101/11110/00100","11001/11010/00010/00100/01000/01011/10011","01100/10010/10100/01000/10101/10010/01101","00100/00100/01000/00000/00000/00000/00000","00010/00100/01000/01000/01000/00100/00010","01000/00100/00010/00010/00010/00100/01000","00000/00100/10101/01110/10101/00100/00000","00000/00100/00100/11111/00100/00100/00000","00000/00000/00000/00000/00100/00100/01000","00000/00000/00000/11111/00000/00000/00000","00000/00000/00000/00000/00000/01100/01100","00001/00010/00010/00100/01000/01000/10000","01110/10001/10011/10101/11001/10001/01110","00100/01100/00100/00100/00100/00100/01110","01110/10001/00001/00010/00100/01000/11111","11111/00010/00100/00010/00001/10001/01110","00010/00110/01010/10010/11111/00010/00010","11111/10000/11110/00001/00001/10001/01110","00110/01000/10000/11110/10001/10001/01110","11111/00001/00010/00100/01000/01000/01000","01110/10001/10001/01110/10001/10001/01110","01110/10001/10001/01111/00001/00010/01100","00000/01100/01100/00000/01100/01100/00000","00000/01100/01100/00000/01100/00100/01000","00010/00100/01000/10000/01000/00100/00010","00000/00000/11111/00000/11111/00000/00000","01000/00100/00010/00001/00010/00100/01000","01110/10001/00001/00010/00100/00000/00100","01110/10001/00001/01101/10101/10101/01110","01110/10001/10001/11111/10001/10001/10001","11110/10001/10001/11110/10001/10001/11110","01110/10001/10000/10000/10000/10001/01110","11100/10010/10001/10001/10001/10010/11100","11111/10000/10000/11110/10000/10000/11111","11111/10000/10000/11110/10000/10000/10000","01110/10001/10000/10111/10001/10001/01111","10001/10001/10001/11111/10001/10001/10001","01110/00100/00100/00100/00100/00100/01110","00111/00010/00010/00010/00010/10010/01100","10001/10010/10100/11000/10100/10010/10001","10000/10000/10000/10000/10000/10000/11111","10001/11011/10101/10101/10001/10001/10001","10001/10001/11001/10101/10011/10001/10001","01110/10001/10001/10001/10001/10001/01110","11110/10001/10001/11110/10000/10000/10000","01110/10001/10001/10001/10101/10010/01101","11110/10001/10001/11110/10100/10010/10001","01111/10000/10000/01110/00001/00001/11110","11111/00100/00100/00100/00100/00100/00100","10001/10001/10001/10001/10001/10001/01110","10001/10001/10001/10001/10001/01010/00100","10001/10001/10001/10101/10101/11011/10001","10001/10001/01010/00100/01010/10001/10001","10001/10001/01010/00100/00100/00100/00100","11111/00001/00010/00100/01000/10000/11111","01110/01000/01000/01000/01000/01000/01110","10000/01000/01000/00100/00010/00010/00001","01110/00010/00010/00010/00010/00010/01110","00100/01010/10001/00000/00000/00000/00000","00000/00000/00000/00000/00000/00000/11111","01000/00100/00010/00000/00000/00000/00000","00000/00000/01110/00001/01111/10001/01111","10000/10000/10110/11001/10001/10001/11110","00000/00000/01110/10001/10000/10001/01110","00001/00001/01101/10011/10001/10001/01111","00000/00000/01110/10001/11111/10000/01110","00110/01001/01000/11100/01000/01000/01000","00000/01111/10001/10001/01111/00001/01110","10000/10000/10110/11001/10001/10001/10001","00100/00000/01100/00100/00100/00100/01110","00010/00000/00110/00010/00010/10010/01100","10000/10000/10010/10100/11000/10100/10010","01100/00100/00100/00100/00100/00100/01110","00000/00000/11010/10101/10101/10001/10001","00000/00000/10110/11001/10001/10001/10001","00000/00000/01110/10001/10001/10001/01110","00000/11110/10001/10001/11110/10000/10000","00000/01101/10011/10001/01111/00001/00001","00000/00000/10110/11001/10000/10000/10000","00000/00000/01111/10000/01110/00001/11110","01000/01000/11100/01000/01000/01001/00110","00000/00000/10001/10001/10001/10011/01101","00000/00000/10001/10001/10001/01010/00100","00000/00000/10001/10001/10101/10101/01010","00000/00000/10001/01010/00100/01010/10001","00000/10001/10001/10001/01111/00001/01110","00000/00000/11111/00010/00100/01000/11111","00010/00100/00100/01000/00100/00100/00010","00100/00100/00100/00100/00100/00100/00100","01000/00100/00100/00010/00100/00100/01000","00000/00000/01000/10101/00010/00000/00000"];
+
+var help_name = [];
+var help_desc = [];
+
+comment """Configuration for https://turbowarp.org/
+You can move, resize, and minimize this comment, but don't edit it by hand. This comment can be deleted to remove the stored settings.
+{"framerate":1200,"runtimeOptions":{"miscLimits":false},"turbo":true} // _twconfig_""" at -240, 180 size 420x110;

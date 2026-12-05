@@ -1,0 +1,52 @@
+/* Process: one clone per userspace task.
+
+   Sprite-local variables are per clone, so each worker remembers its own
+   pid, name and remaining work. Every scheduler tick gives each running
+   worker exactly one quantum; work that runs out turns the task into a
+   zombie (reaped by the kernel after the shell reports it), and the clone
+   deletes itself.
+*/
+
+costume "blank" file "assets/blank.svg";
+
+var p_pid = 0;
+var p_work = 0;
+var p_name = "";
+var p_spawned = 0;
+
+when flag {
+  hide;
+  p_spawned = 0;
+  p_pid = 0;
+  p_work = 0;
+  p_name = "";
+}
+
+when clone {
+  hide;
+  p_pid = spawn_pid;
+  p_work = spawn_work;
+  p_name = spawn_name;
+  p_spawned = 1;
+}
+
+when broadcast sched_tick {
+  if p_spawned == 1 {
+    local slot = indexOf(proc_pid, p_pid);
+    local st = "";
+    if slot == 0 { deleteClone; }
+    st = item(proc_state, slot);
+    if st == "zombie" { deleteClone; }
+    if st == "running" {
+      p_work -= 1;
+      replace(proc_work, slot, p_work);
+      replace(proc_cpu, slot, item(proc_cpu, slot) + 1);
+      if p_work <= 0 {
+        replace(proc_state, slot, "zombie");
+        replace(proc_exit, slot, 0);
+        p_spawned = 0;
+        deleteClone;
+      }
+    }
+  }
+}

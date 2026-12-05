@@ -1,0 +1,3245 @@
+/* Kernel: boot, drivers interface, VFS, process table, memory, shell.
+
+   The kernel is monolithic: every subsystem lives in this sprite so the
+   shell can call it directly, with no broadcast round trips.
+
+   Startup order: boot -> mem -> vfs -> env -> proc -> scheduler -> shell.
+   Userspace processes are clones of the Process sprite; each one runs one
+   quantum per scheduler tick and reports through the shared process table.
+*/
+
+costume "blank" file "assets/blank.svg";
+
+when flag {
+  forever {
+    @boot();
+    shell_running = 1;
+    broadcast shell_start;
+    @sched_loop();
+    if powered_off == 1 {
+      @println("");
+      @println("System halted. It is now safe to power off.");
+      wait 1;
+      stop all;
+    }
+  }
+}
+
+when broadcast shell_start {
+  @shell_loop();
+}
+
+/* ---------------------------------------------------------------- strings */
+
+def @substr(p_s, p_a, p_b) {
+  local s = p_s;
+  local a = p_a;
+  local b = p_b;
+  local out = "";
+  local i = 0;
+  if b > length(s) { b = length(s); }
+  if a < 1 { a = 1; }
+  if b < a { return ""; }
+  i = a;
+  until i > b {
+    out = out ++ s.letter(i);
+    i += 1;
+  }
+  return out;
+}
+
+def @idx(p_h, p_n) {
+  local h = p_h;
+  local n = p_n;
+  local i = 1;
+  local hn = length(h);
+  local nn = length(n);
+  if nn == 0 { return 0; }
+  until i > hn - nn + 1 {
+    if @substr(h, i, i + nn - 1) == n { return i; }
+    i += 1;
+  }
+  return 0;
+}
+
+def @trim(p_s) {
+  local s = p_s;
+  local a = 1;
+  local b = length(s);
+  until a > b || s.letter(a) != " " {
+    a += 1;
+  }
+  until b < a || s.letter(b) != " " {
+    b -= 1;
+  }
+  return @substr(s, a, b);
+}
+
+def @starts(p_s, p_p) {
+  local s = p_s;
+  local p = p_p;
+  if length(p) > length(s) { return false; }
+  return @substr(s, 1, length(p)) == p;
+}
+
+def @padr(p_s, p_w) {
+  local s = "" ++ p_s;
+  until length(s) >= p_w {
+    s = s ++ " ";
+  }
+  return s;
+}
+
+def @padl(p_s, p_w) {
+  local s = "" ++ p_s;
+  until length(s) >= p_w {
+    s = "0" ++ s;
+  }
+  return s;
+}
+
+def @rep(p_c, p_n) {
+  local out = "";
+  local i = 0;
+  until i >= p_n {
+    out = out ++ p_c;
+    i += 1;
+  }
+  return out;
+}
+
+def @sort_tmp() {
+  local n = tmp_list.length;
+  local i = 2;
+  local j = 0;
+  local v = "";
+  until i > n {
+    v = item(tmp_list, i);
+    j = i - 1;
+    until j < 1 || item(tmp_list, j) <= v {
+      replace(tmp_list, j + 1, item(tmp_list, j));
+      j -= 1;
+    }
+    replace(tmp_list, j + 1, v);
+    i += 1;
+  }
+}
+
+def @copy_list(p_src, p_dst) {
+  local i = 1;
+  local n = p_src.length;
+  clear(p_dst);
+  until i > n {
+    append(p_dst, item(p_src, i));
+    i += 1;
+  }
+}
+
+def @join_list(p_src) {
+  local i = 1;
+  local out = "";
+  until i > p_src.length {
+    if i > 1 { out = out ++ "\n"; }
+    out = out ++ item(p_src, i);
+    i += 1;
+  }
+  return out;
+}
+
+def @split_lines(p_text, p_dst) {
+  local rest = p_text;
+  local nl = 0;
+  clear(p_dst);
+  until rest == "" {
+    nl = @idx(rest, "\n");
+    if nl == 0 {
+      append(p_dst, rest);
+      rest = "";
+    } else {
+      append(p_dst, @substr(rest, 1, nl - 1));
+      rest = @substr(rest, nl + 1, length(rest));
+    }
+  }
+}
+
+def @glob(p_name, p_pat) {
+  local n = p_name;
+  local p = p_pat;
+  local star = @idx(p, "*");
+  local pre = "";
+  local post = "";
+  if star == 0 { return n == p; }
+  pre = @substr(p, 1, star - 1);
+  post = @substr(p, star + 1, length(p));
+  if !@starts(n, pre) { return false; }
+  if post == "" { return true; }
+  return @idx(n, post) > 0;
+}
+
+/* -------------------------------------------------------------------- tty */
+
+def @tty_clear() {
+  clear(tty_log);
+  tty_cur = "";
+  tty_col = 0;
+  tty_scroll = 0;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+def @tty_newline() {
+  append(tty_log, tty_cur);
+  if tty_log.length > 400 { delete(tty_log, 1); }
+  tty_cur = "";
+  tty_col = 0;
+  tty_dirty = 1;
+}
+
+/* Colour markers {0}..{7} take no column, so wrapping counts visible
+   characters only. */
+def @isdig_k(p_ch) {
+  if contains("0123456789", p_ch) { return 1; }
+  return 0;
+}
+
+def @vis_len(p_s) {
+  local s = p_s;
+  local i = 1;
+  local m = length(s);
+  local n = 0;
+  until i > m {
+    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+      i += 3;
+    } else {
+      i += 1;
+    }
+    n += 1;
+  }
+  return n;
+}
+
+def @take_vis(p_s, p_room) {
+  local s = p_s;
+  local i = 1;
+  local m = length(s);
+  local n = 0;
+  local out = "";
+  until i > m || n >= p_room {
+    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+      out = out ++ @substr(s, i, i + 2);
+      i += 3;
+    } else {
+      out = out ++ s.letter(i);
+      i += 1;
+    }
+    n += 1;
+  }
+  return out;
+}
+
+def @tty_put(p_s) {
+  local s = p_s;
+  local room = 0;
+  local take = "";
+  local vl = 0;
+  until s == "" {
+    room = tty_cols - tty_col;
+    if room <= 0 {
+      @tty_newline();
+      room = tty_cols;
+    }
+    vl = @vis_len(s);
+    if vl <= room {
+      tty_cur = tty_cur ++ s;
+      tty_col += vl;
+      s = "";
+    } else {
+      take = @take_vis(s, room);
+      tty_cur = tty_cur ++ take;
+      tty_col += room;
+      s = @substr(s, length(take) + 1, length(s));
+    }
+    tty_dirty = 1;
+  }
+}
+
+def @tty_write(p_text) {
+  local rest = "" ++ p_text;
+  local nl = 0;
+  until rest == "" {
+    nl = @idx(rest, "\n");
+    if nl == 0 {
+      @tty_put(rest);
+      rest = "";
+    } else {
+      if nl > 1 { @tty_put(@substr(rest, 1, nl - 1)); }
+      @tty_newline();
+      rest = @substr(rest, nl + 1, length(rest));
+    }
+  }
+}
+
+def @println(p_s) {
+  @tty_write(p_s);
+  @tty_newline();
+}
+
+def @kstamp() {
+  local t = timer();
+  local w = floor(t);
+  local f = round((t - w) * 1000000);
+  if f > 999999 { f = 999999; }
+  return @padl(w, 6) ++ "." ++ @padl(f, 6);
+}
+
+def @klog(p_msg, p_echo) {
+  local line = "[ " ++ @kstamp() ++ " ] " ++ p_msg;
+  append(dmesg_buf, line);
+  if dmesg_buf.length > 400 { delete(dmesg_buf, 1); }
+  if p_echo == 1 && quiet_boot == 0 {
+    @tty_write(line);
+    @tty_newline();
+  }
+}
+
+/* -------------------------------------------------------------------- vfs */
+
+def @fs_reset() {
+  clear(fs_name);
+  clear(fs_parent);
+  clear(fs_kind);
+  clear(fs_data);
+  clear(fs_mode);
+  fs_next = 1;
+  local root = @fs_add(0, "/", "dir", "", 755);
+  local bin = @fs_add(root, "bin", "dir", "", 755);
+  local etc = @fs_add(root, "etc", "dir", "", 755);
+  local home = @fs_add(root, "home", "dir", "", 755);
+  local tmp = @fs_add(root, "tmp", "dir", "", 1777);
+  local dev = @fs_add(root, "dev", "dir", "", 755);
+  local proc = @fs_add(root, "proc", "dir", "", 555);
+  local varino = @fs_add(root, "var", "dir", "", 755);
+  local rootdir = @fs_add(root, "root", "dir", "", 700);
+  local boot = @fs_add(root, "boot", "dir", "", 755);
+  local varlogs = @fs_add(varino, "log", "dir", "", 755);
+  local usr = @fs_add(root, "usr", "dir", "", 755);
+  local doc = @fs_add(usr, "share", "dir", "", 755);
+  @fs_add(doc, "doc", "dir", "", 755);
+
+  @fs_add(etc, "hostname", "file", hostname ++ "\n", 644);
+  @fs_add(etc, "motd", "file", "{0}ANTKNL 1.0.0 (tty0){1}\n\n * Documentation:  {4}/etc/motd{1}\n * Kernel:         {6}antknl " ++ kernel_version ++ " #1 SMP{1}\n * Shell:          {6}frsh{1}\n * Type {3}help{1} for the builtin list.\n", 644);
+  @fs_add(etc, "os-release", "file", "NAME=\"antknl\"\nVERSION=\"1.0.0 (kernel)\"\nID=antknl\nPRETTY_NAME=\"antknl 1.0.0\"\n", 644);
+  @fs_add(etc, "passwd", "file", "root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/nonexistent:/bin/false\n", 644);
+  @fs_add(etc, "group", "file", "root:x:0:\nnogroup:x:65534:\n", 644);
+  @fs_add(etc, "fstab", "file", "procfs  /proc  proc     defaults  0 0\ndevtmpfs /dev  devtmpfs mode=0755 0 0\ntmpfs   /tmp   tmpfs    size=64k  0 0\n", 644);
+  @fs_add(etc, "profile", "file", "export PATH=/bin\nexport HOME=/root\nexport TERM=antknl\nexport SHELL=/bin/sh\n", 644);
+  @fs_add(etc, "issue", "file", "antknl 1.0.0 \\r (\\n) \\l\n", 644);
+  @fs_add(etc, "logo", "file", "   __\n  /  |\n /   |\n/____|\n", 644);
+  @fs_add(etc, "theme", "file", "name=mint\n", 644);
+  @fs_add(etc, "themes", "dir", "", 755);
+
+  @fs_add(bin, "sh", "file", "echo \"antknl shell script\"\nuname -a\n", 755);
+  @fs_add(bin, "hello", "file", "# /bin/hello\necho \"Hello from a shell script.\"\necho \"pid 1 runs this without forking.\"\n", 755);
+  @fs_add(bin, "sysinfo", "file", "uname -a\nuptime\nfree\ndf\n", 755);
+  @fs_add(bin, "motd", "file", "cat /etc/motd\n", 755);
+
+  @fs_add(rootdir, ".profile", "file", "export HOME=/root\nexport PWD=/root\n", 644);
+  @fs_add(home, "user", "dir", "", 755);
+  @fs_add(@fs_child(home, "user"), "README", "file", "antknl kernel demo.\nTry: uname -a, ls -l /, ps, top, free,\ncat /proc/meminfo, dmesg, fork, kill.\n", 644);
+  @fs_add(tmp, ".keep", "file", "", 644);
+  @fs_add(varlogs, "boot.log", "file", "boot log is kept in dmesg\n", 644);
+
+  @fs_add(dev, "null", "file", "", 666);
+  @fs_add(dev, "zero", "file", "", 666);
+  @fs_add(dev, "tty0", "file", "", 620);
+  @fs_add(dev, "console", "file", "", 600);
+
+  @fs_add(proc, "cpuinfo", "proc", "cpuinfo", 444);
+  @fs_add(proc, "meminfo", "proc", "meminfo", 444);
+  @fs_add(proc, "uptime", "proc", "uptime", 444);
+  @fs_add(proc, "version", "proc", "version", 444);
+  @fs_add(proc, "loadavg", "proc", "loadavg", 444);
+  @fs_add(proc, "mounts", "proc", "mounts", 444);
+  @fs_add(proc, "filesystems", "proc", "filesystems", 444);
+  @fs_add(proc, "cmdline", "proc", "cmdline", 444);
+
+  @fs_add(boot, "config-1.0.0", "file", "CONFIG_SMP=y\nCONFIG_PREEMPT=y\nCONFIG_TTY=y\nCONFIG_PROC_FS=y\n", 644);
+
+  clear(mnt_dev);
+  clear(mnt_dir);
+  clear(mnt_fs);
+  append(mnt_dev, "/dev/vda1");
+  append(mnt_dir, "/");
+  append(mnt_fs, "antknlfs");
+  append(mnt_dev, "proc");
+  append(mnt_dir, "/proc");
+  append(mnt_fs, "procfs");
+  append(mnt_dev, "devtmpfs");
+  append(mnt_dir, "/dev");
+  append(mnt_fs, "devtmpfs");
+  append(mnt_dev, "tmpfs");
+  append(mnt_dir, "/tmp");
+  append(mnt_fs, "tmpfs");
+}
+
+def @fs_add(p_par, p_name, p_kind, p_data, p_mode) {
+  local ino = fs_next;
+  append(fs_name, p_name);
+  append(fs_parent, p_par);
+  append(fs_kind, p_kind);
+  append(fs_data, p_data);
+  append(fs_mode, p_mode);
+  fs_next += 1;
+  return ino;
+}
+
+def @fs_child(p_dir, p_name) {
+  local i = 1;
+  local n = fs_name.length;
+  local nm = "" ++ p_name;
+  if nm == "" { return 0; }
+  until i > n {
+    if item(fs_parent, i) == p_dir && item(fs_name, i) == nm && item(fs_kind, i) != "gone" {
+      return i;
+    }
+    i += 1;
+  }
+  return 0;
+}
+
+def @fs_kindof(p_ino) {
+  if p_ino < 1 || p_ino > fs_name.length { return ""; }
+  return item(fs_kind, p_ino);
+}
+
+def @fs_nameof(p_ino) {
+  if p_ino < 1 || p_ino > fs_name.length { return "?"; }
+  return item(fs_name, p_ino);
+}
+
+def @fs_is_dir(p_ino) {
+  return @fs_kindof(p_ino) == "dir";
+}
+
+def @fs_basename(p_path) {
+  local p = @trim(p_path);
+  local i = 1;
+  local n = length(p);
+  local last = 0;
+  until i > n {
+    if p.letter(i) == "/" { last = i; }
+    i += 1;
+  }
+  if last == 0 { return p; }
+  if last == n { return @substr(p, 1, n - 1); }
+  return @substr(p, last + 1, n);
+}
+
+def @fs_dirname(p_path) {
+  local p = @trim(p_path);
+  local i = 1;
+  local n = length(p);
+  local last = 0;
+  until i > n {
+    if p.letter(i) == "/" { last = i; }
+    i += 1;
+  }
+  if last == 0 { return "."; }
+  if last == 1 { return "/"; }
+  return @substr(p, 1, last - 1);
+}
+
+def @fs_resolve(p_cwd, p_path) {
+  local cur = p_cwd;
+  local path = @trim(p_path);
+  local rest = "";
+  local seg = "";
+  local i = 0;
+  local c = 0;
+  local par = 0;
+  if path == "" { return cur; }
+  if path == "~" { path = "/root"; }
+  if @starts(path, "~/") { path = "/root" ++ @substr(path, 2, length(path)); }
+  if path.letter(1) == "/" { cur = 1; }
+  rest = path;
+  until rest == "" {
+    i = @idx(rest, "/");
+    if i == 0 {
+      seg = rest;
+      rest = "";
+    } else {
+      seg = @substr(rest, 1, i - 1);
+      rest = @substr(rest, i + 1, length(rest));
+    }
+    seg = @trim(seg);
+    if seg != "" && seg != "." {
+      if seg == ".." {
+        par = item(fs_parent, cur);
+        if par > 0 { cur = par; }
+      } else {
+        c = @fs_child(cur, seg);
+        if c == 0 { return 0; }
+        cur = c;
+      }
+    }
+  }
+  return cur;
+}
+
+def @fs_path(p_ino) {
+  local cur = p_ino;
+  local out = "";
+  local guard = 0;
+  until cur <= 1 || guard > 64 {
+    out = "/" ++ item(fs_name, cur) ++ out;
+    cur = item(fs_parent, cur);
+    guard += 1;
+  }
+  if out == "" { return "/"; }
+  return out;
+}
+
+def @fs_triplet(p_n) {
+  local n = p_n;
+  local s = "";
+  if floor(n / 4) >= 1 { s = s ++ "r"; } else { s = s ++ "-"; }
+  if floor((n % 4) / 2) >= 1 { s = s ++ "w"; } else { s = s ++ "-"; }
+  if n % 2 >= 1 { s = s ++ "x"; } else { s = s ++ "-"; }
+  return s;
+}
+
+def @fs_permstr(p_ino) {
+  local m = item(fs_mode, p_ino);
+  local t = "-";
+  if @fs_kindof(p_ino) == "dir" { t = "d"; }
+  return t ++ @fs_triplet(floor(m / 100)) ++ @fs_triplet(floor((m % 100) / 10)) ++ @fs_triplet(m % 10);
+}
+
+def @fs_size(p_ino) {
+  return length(@fs_read(p_ino));
+}
+
+def @fs_read(p_ino) {
+  local k = @fs_kindof(p_ino);
+  @sc("read");
+  if k == "" || k == "dir" || k == "gone" { return ""; }
+  if k == "proc" { return @proc_text(item(fs_data, p_ino)); }
+  return item(fs_data, p_ino);
+}
+
+def @fs_write(p_ino, p_text, p_append) {
+  local k = @fs_kindof(p_ino);
+  @sc("write");
+  if k == "" || k == "dir" || k == "gone" { return; }
+  if p_append == 1 {
+    replace(fs_data, p_ino, item(fs_data, p_ino) ++ p_text);
+  } else {
+    replace(fs_data, p_ino, p_text);
+  }
+}
+
+def @fs_mkdir(p_path) {
+  local path = @trim(p_path);
+  local par = @fs_resolve(sh_cwd, @fs_dirname(path));
+  local name = @fs_basename(path);
+  if par == 0 { return 0; }
+  if @fs_kindof(par) != "dir" { return 0; }
+  if name == "" { return 0; }
+  if @fs_child(par, name) > 0 { return 0; }
+  return @fs_add(par, name, "dir", "", 755);
+}
+
+def @fs_mkfile(p_path) {
+  local path = @trim(p_path);
+  local par = @fs_resolve(sh_cwd, @fs_dirname(path));
+  local name = @fs_basename(path);
+  local ino = 0;
+  if par == 0 || name == "" { return 0; }
+  if @fs_kindof(par) != "dir" { return 0; }
+  ino = @fs_child(par, name);
+  if ino > 0 { return ino; }
+  return @fs_add(par, name, "file", "", 644);
+}
+
+def @fs_first_child(p_dir) {
+  local i = 1;
+  until i > fs_name.length {
+    if item(fs_parent, i) == p_dir && item(fs_kind, i) != "gone" { return i; }
+    i += 1;
+  }
+  return 0;
+}
+
+def @fs_rmtree(p_ino) {
+  local c = 0;
+  local guard = 0;
+  until guard > 2000 {
+    guard += 1;
+    c = @fs_first_child(p_ino);
+    if c == 0 { break; }
+    @fs_rmtree(c);
+  }
+  replace(fs_kind, p_ino, "gone");
+  replace(fs_name, p_ino, "");
+  replace(fs_data, p_ino, "");
+}
+
+def @fs_remove(p_ino) {
+  replace(fs_kind, p_ino, "gone");
+  replace(fs_name, p_ino, "");
+  replace(fs_data, p_ino, "");
+}
+
+def @fs_count_children(p_dir) {
+  local i = 1;
+  local c = 0;
+  until i > fs_name.length {
+    if item(fs_parent, i) == p_dir && item(fs_kind, i) != "gone" { c += 1; }
+    i += 1;
+  }
+  return c;
+}
+
+def @fs_used_bytes() {
+  local i = 1;
+  local total = 0;
+  until i > fs_name.length {
+    if item(fs_kind, i) == "file" { total += length(item(fs_data, i)); }
+    i += 1;
+  }
+  return total;
+}
+
+def @fs_copy_tree(p_src, p_dst_par, p_name) {
+  local k = @fs_kindof(p_src);
+  local dst = 0;
+  local i = 1;
+  if k == "file" || k == "proc" {
+    dst = @fs_add(p_dst_par, p_name, "file", @fs_read(p_src), item(fs_mode, p_src));
+    return dst;
+  }
+  dst = @fs_add(p_dst_par, p_name, "dir", "", item(fs_mode, p_src));
+  until i > fs_name.length {
+    if item(fs_parent, i) == p_src && item(fs_kind, i) != "gone" {
+      @fs_copy_tree(i, dst, item(fs_name, i));
+    }
+    i += 1;
+  }
+  return dst;
+}
+
+/* ---------------------------------------------------------------- memory */
+
+def @mem_reset() {
+  clear(mem_frames);
+  repeat mem_total {
+    append(mem_frames, -1);
+  }
+  local i = 1;
+  until i > 32 {
+    replace(mem_frames, i, 0);
+    i += 1;
+  }
+  mem_used = 32;
+}
+
+def @mem_recount() {
+  local i = 1;
+  local u = 0;
+  until i > mem_total {
+    if item(mem_frames, i) != -1 { u += 1; }
+    i += 1;
+  }
+  mem_used = u;
+}
+
+def @mem_alloc(p_pid, p_n) {
+  local got = 0;
+  local i = 1;
+  until i > mem_total || got >= p_n {
+    if item(mem_frames, i) == -1 {
+      replace(mem_frames, i, p_pid);
+      got += 1;
+    }
+    i += 1;
+  }
+  @mem_recount();
+  return got;
+}
+
+def @mem_release(p_pid) {
+  local i = 1;
+  until i > mem_total {
+    if item(mem_frames, i) == p_pid { replace(mem_frames, i, -1); }
+    i += 1;
+  }
+  @mem_recount();
+}
+
+def @mem_free_kb() {
+  return (mem_total - mem_used) * mem_page_kb;
+}
+
+def @mem_total_kb() {
+  return mem_total * mem_page_kb;
+}
+
+/* --------------------------------------------------------------- /proc fs */
+
+def @proc_text(p_key) {
+  local k = p_key;
+  local out = "";
+  local i = 1;
+  if k == "cpuinfo" {
+    out = "processor       : 0\nvendor_id       : antknlVM\nmodel name      : antknl-vm virtual CPU\ncpu MHz         : 30.000\ncache size      : 64 KB\nflags           : fpu vme de pse tsc msr\n";
+  } else if k == "meminfo" {
+    out = "MemTotal:       " ++ @mem_total_kb() ++ " kB\nMemFree:        " ++ @mem_free_kb() ++ " kB\nMemAvailable:   " ++ @mem_free_kb() ++ " kB\nBuffers:        0 kB\nCached:         0 kB\nSwapTotal:      0 kB\nPageSize:       " ++ mem_page_kb ++ " kB\n";
+  } else if k == "uptime" {
+    out = timer() ++ " " ++ timer() ++ "\n";
+  } else if k == "version" {
+    out = "#1 SMP PREEMPT antknl " ++ kernel_version ++ " (root@antknl) #1\n";
+  } else if k == "loadavg" {
+    out = @proc_load() ++ " 1/" ++ proc_pid.length ++ " " ++ proc_next ++ "\n";
+  } else if k == "mounts" {
+    until i > mnt_dev.length {
+      out = out ++ item(mnt_dev, i) ++ " " ++ item(mnt_dir, i) ++ " " ++ item(mnt_fs, i) ++ " rw,relatime 0 0\n";
+      i += 1;
+    }
+  } else if k == "filesystems" {
+    out = "nodev\tproc\nnodev\tdevtmpfs\nnodev\ttmpfs\n\text4\n\tantknlfs\n";
+  } else if k == "cmdline" {
+    out = "console=tty0 root=/dev/vda1 rw quiet=0\n";
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------- processes */
+
+def @proc_reset() {
+  clear(proc_pid);
+  clear(proc_ppid);
+  clear(proc_name);
+  clear(proc_state);
+  clear(proc_prio);
+  clear(proc_cpu);
+  clear(proc_mem);
+  clear(proc_cwd);
+  clear(proc_cmd);
+  clear(proc_work);
+  clear(proc_wake);
+  clear(proc_exit);
+  proc_next = 1;
+  @proc_spawn(0, "init", "/bin/sh", 0, 0);
+  @proc_spawn(0, "kthreadd", "kernel", 0, 0);
+  @proc_spawn(1, "kworker/0", "kernel", 0, -5);
+  @proc_spawn(1, "rcu_sched", "kernel", 0, -5);
+}
+
+def @proc_spawn(p_ppid, p_name, p_cmd, p_work, p_prio) {
+  local pid = proc_next;
+  local got = 0;
+  append(proc_pid, pid);
+  append(proc_ppid, p_ppid);
+  append(proc_name, p_name);
+  append(proc_state, "running");
+  append(proc_prio, p_prio);
+  append(proc_cpu, 0);
+  append(proc_mem, 0);
+  append(proc_cwd, sh_cwd);
+  append(proc_cmd, p_cmd);
+  append(proc_work, p_work);
+  append(proc_wake, 0);
+  append(proc_exit, 0);
+  proc_next += 1;
+  got = @mem_alloc(pid, 2);
+  replace(proc_mem, @proc_slot(pid), got * mem_page_kb);
+  return pid;
+}
+
+def @proc_slot(p_pid) {
+  return indexOf(proc_pid, p_pid);
+}
+
+def @proc_state_letter(p_state) {
+  local s = p_state;
+  if s == "running" { return "R"; }
+  if s == "sleeping" { return "S"; }
+  if s == "zombie" { return "Z"; }
+  if s == "stopped" { return "T"; }
+  return "?";
+}
+
+def @proc_sched() {
+  local i = 1;
+  local n = proc_pid.length;
+  local st = "";
+  local pid = 0;
+  until i > n {
+    st = item(proc_state, i);
+    if st == "sleeping" && item(proc_wake, i) <= tick {
+      replace(proc_state, i, "running");
+    }
+    if st == "zombie" && item(proc_exit, i) != -1 {
+      pid = item(proc_pid, i);
+      @klog("process " ++ pid ++ " (" ++ item(proc_name, i) ++ ") exited, status=" ++ item(proc_exit, i), 0);
+      @mem_release(pid);
+      replace(proc_exit, i, -1);
+    }
+    i += 1;
+  }
+}
+
+def @proc_reap(p_pid) {
+  local slot = @proc_slot(p_pid);
+  if slot == 0 { return 0; }
+  delete(proc_pid, slot);
+  delete(proc_ppid, slot);
+  delete(proc_name, slot);
+  delete(proc_state, slot);
+  delete(proc_prio, slot);
+  delete(proc_cpu, slot);
+  delete(proc_mem, slot);
+  delete(proc_cwd, slot);
+  delete(proc_cmd, slot);
+  delete(proc_work, slot);
+  delete(proc_wake, slot);
+  delete(proc_exit, slot);
+  @mem_release(p_pid);
+  return 1;
+}
+
+def @proc_uptime() {
+  local s = floor(timer());
+  local h = floor(s / 3600);
+  local m = floor((s % 3600) / 60);
+  local sec = s % 60;
+  return h ++ ":" ++ @padl(m, 2) ++ ":" ++ @padl(sec, 2);
+}
+
+def @proc_load() {
+  local p = proc_pid.length;
+  local a = round((p + proc_mem.length % 3) * 2) / 100;
+  return a ++ " 0.01 0.05";
+}
+
+def @proc_table(p_long) {
+  local i = 1;
+  local n = proc_pid.length;
+  local st = "";
+  local line = "";
+  local pc = 0;
+  @emitln("PID PPID S CPU CMD");
+  until i > n {
+    st = item(proc_state, i);
+    if p_long == 0 || st != "gone" {
+      pc = 0;
+      if tick > 0 { pc = round(item(proc_cpu, i) * 100 / tick); }
+      line = @padl(item(proc_pid, i), 3) ++ " " ++ @padl(item(proc_ppid, i), 4);
+      line = line ++ " " ++ @proc_state_letter(st) ++ " " ++ @padl(pc, 3) ++ " " ++ item(proc_name, i);
+      @emitln(line);
+    }
+    i += 1;
+  }
+}
+
+def @proc_top() {
+  local i = 1;
+  local n = proc_pid.length;
+  local pc = 0;
+  local bars = 0;
+  @emitln("top - up " ++ @proc_uptime() ++ ", " ++ n ++ " tasks");
+  @emitln("PID %CPU  MEM  COMMAND");
+  until i > n {
+    pc = 0;
+    if tick > 0 { pc = round(item(proc_cpu, i) * 100 / tick); }
+    bars = min(8, round(pc / 4));
+    @emitln(@padl(item(proc_pid, i), 3) ++ @padr(" " ++ pc, 5) ++ @padr(" " ++ item(proc_mem, i) ++ "K", 5) ++ item(proc_name, i) ++ " " ++ @rep("#", bars));
+    i += 1;
+  }
+  @emitln("load: " ++ @proc_load());
+}
+
+def @proc_kill(p_pid, p_sig) {
+  local slot = @proc_slot(p_pid);
+  local sig = p_sig;
+  @sc("kill");
+  if slot == 0 { return 0; }
+  if p_pid <= 2 { return -1; }
+  if sig == 0 { sig = 15; }
+  replace(proc_state, slot, "zombie");
+  replace(proc_exit, slot, 128 + sig);
+  return 1;
+}
+
+/* --------------------------------------------------------------- syscalls */
+
+def @sc(p_name) {
+  local line = "";
+  sc_count += 1;
+  if tracing == 0 { return; }
+  line = "[pid 1] " ++ p_name ++ "(...) = 0";
+  append(trace_buf, line);
+  if trace_buf.length > 200 { delete(trace_buf, 1); }
+}
+
+/* -------------------------------------------------------------- utilities */
+
+def @env_reset() {
+  clear(env_key);
+  clear(env_val);
+  @env_set("PATH", "/bin");
+  @env_set("HOME", "/root");
+  @env_set("PWD", "/root");
+  @env_set("SHELL", "/bin/sh");
+  @env_set("TERM", "antknl");
+  @env_set("USER", "root");
+  @env_set("HOSTNAME", hostname);
+  @env_set("KERNEL", kernel_release);
+}
+
+def @env_set(p_k, p_v) {
+  local k = p_k;
+  local i = indexOf(env_key, k);
+  if i == 0 {
+    append(env_key, k);
+    append(env_val, p_v);
+  } else {
+    replace(env_val, i, p_v);
+  }
+}
+
+def @env_get(p_k) {
+  local i = indexOf(env_key, p_k);
+  if i == 0 { return ""; }
+  return item(env_val, i);
+}
+
+/* ------------------------------------------------------------------ shell */
+
+def @emit(p_s) {
+  if sh_capture == 1 {
+    append(sh_out, p_s);
+  } else {
+    @tty_write(p_s);
+  }
+}
+
+def @emitln(p_s) {
+  if sh_capture == 1 {
+    append(sh_out, p_s);
+  } else {
+    @tty_write(p_s);
+    @tty_newline();
+  }
+}
+
+def @errln(p_s) {
+  local m = p_s;
+  if sh_capture == 1 {
+    append(sh_out, "sh: " ++ m);
+  } else {
+    @tty_write("{2}sh: " ++ m);
+    @tty_newline();
+  }
+  sh_status = 1;
+}
+
+def @sh_nargs() {
+  return sh_arg_to - sh_arg_from;
+}
+
+def @sh_arg(p_k) {
+  local i = sh_arg_from + p_k;
+  if i > sh_arg_to { return ""; }
+  if i < sh_arg_from { return ""; }
+  return item(sh_tok, i);
+}
+
+def @sh_args(p_k) {
+  local i = sh_arg_from + p_k;
+  local out = "";
+  until i > sh_arg_to {
+    if out != "" { out = out ++ " "; }
+    out = out ++ item(sh_tok, i);
+    i += 1;
+  }
+  return out;
+}
+
+def @tokenize(p_line) {
+  local line = p_line;
+  local n = length(line);
+  local i = 1;
+  local cur = "";
+  local ch = "";
+  local inq = 0;
+  clear(sh_tok);
+  until i > n {
+    ch = line.letter(i);
+    if ch == "\"" {
+      inq = 1 - inq;
+    } else if inq == 1 {
+      cur = cur ++ ch;
+    } else if ch == " " || ch == "\t" {
+      if cur != "" {
+        append(sh_tok, cur);
+        cur = "";
+      }
+    } else if ch == ">" || ch == "|" || ch == "<" {
+      if cur != "" {
+        append(sh_tok, cur);
+        cur = "";
+      }
+      if ch == ">" && line.letter(i + 1) == ">" {
+        append(sh_tok, ">>");
+        i += 1;
+      } else {
+        append(sh_tok, ch);
+      }
+    } else {
+      cur = cur ++ ch;
+    }
+    i += 1;
+  }
+  if cur != "" { append(sh_tok, cur); }
+}
+
+def @sh_scan() {
+  local k = sh_arg_from;
+  local t = "";
+  local path = "";
+  local ino = 0;
+  until k > sh_arg_to {
+    t = item(sh_tok, k);
+    if t == ">" || t == ">>" || t == "<" {
+      path = item(sh_tok, k + 1);
+      sh_arg_to = k - 1;
+      if path == "" {
+        @errln("syntax error near '" ++ t ++ "'");
+        return;
+      }
+      if t == "<" {
+        ino = @fs_resolve(sh_cwd, path);
+        if ino == 0 {
+          @errln(path ++ ": No such file or directory");
+        } else {
+          @split_lines(@fs_read(ino), sh_in);
+        }
+        return;
+      }
+      ino = @fs_resolve(sh_cwd, path);
+      if ino == 0 { ino = @fs_mkfile(path); }
+      if ino == 0 {
+        @errln(path ++ ": cannot create file");
+        return;
+      }
+      sh_redir = 1;
+      if t == ">>" { sh_redir = 2; }
+      sh_redir_ino = ino;
+      return;
+    }
+    k += 1;
+  }
+}
+
+def @sh_stage(p_from, p_to, p_capture) {
+  local text = "";
+  sh_arg_from = p_from;
+  sh_arg_to = p_to;
+  sh_redir = 0;
+  sh_redir_ino = 0;
+  @sh_scan();
+  sh_capture = 0;
+  if p_capture == 1 || sh_redir > 0 { sh_capture = 1; }
+  clear(sh_out);
+  @sh_dispatch();
+  if sh_redir > 0 {
+    text = @join_list(sh_out);
+    if sh_redir == 1 {
+      @fs_write(sh_redir_ino, text, 0);
+    } else {
+      @fs_write(sh_redir_ino, text ++ "\n", 1);
+    }
+  }
+  if p_capture == 1 { @copy_list(sh_out, sh_pipe); }
+}
+
+def @sh_run(p_line) {
+  local line = @trim(p_line);
+  local n = 0;
+  local start = 1;
+  local i = 1;
+  local pipepos = 0;
+  local guard = 0;
+  if line == "" { return; }
+  append(hist, line);
+  if hist.length > 64 { delete(hist, 1); }
+  sh_status = 0;
+  clear(sh_in);
+  @tokenize(line);
+  n = sh_tok.length;
+  if n == 0 { return; }
+  until start > n || guard > 16 {
+    guard += 1;
+    pipepos = 0;
+    i = start;
+    until i > n {
+      if item(sh_tok, i) == "|" {
+        pipepos = i;
+        break;
+      }
+      i += 1;
+    }
+    if pipepos == 0 {
+      @sh_stage(start, n, 0);
+      start = n + 1;
+    } else {
+      @sh_stage(start, pipepos - 1, 1);
+      @copy_list(sh_pipe, sh_in);
+      start = pipepos + 1;
+    }
+  }
+}
+
+def @sh_prompt() {
+  local p = "";
+  if tty_col > 0 { @tty_newline(); }
+  p = "{0}" ++ sh_user ++ "@" ++ hostname ++ "{1}:" ++ @fs_path(sh_cwd);
+  if sh_uid == 0 { p = p ++ "{0}# "; } else { p = p ++ "{0}$ "; }
+  return p;
+}
+
+def @shell_loop() {
+  local line = "";
+  until shell_running == 0 {
+    @tty_write(@sh_prompt());
+    tty_scroll = 0;
+    kb_want = 1;
+    bar_dirty = 1;
+    until kbd_lines.length > 0 || shell_running == 0 {
+      wait 0.05;
+    }
+    kb_want = 0;
+    if shell_running == 0 { return; }
+    line = item(kbd_lines, 1);
+    delete(kbd_lines, 1);
+    @tty_write(line);
+    @tty_newline();
+    @sh_run(line);
+    @status_update();
+  }
+}
+
+def @is_num(p_s) {
+  local s = "" ++ p_s;
+  local i = 1;
+  if s == "" { return false; }
+  until i > length(s) {
+    if !contains("0123456789.", s.letter(i)) { return false; }
+    i += 1;
+  }
+  return true;
+}
+
+def @sh_load_lines(p_first) {
+  local i = p_first;
+  local ino = 0;
+  local any = 0;
+  local a = "";
+  clear(sh_lines);
+  if sh_in.length > 0 {
+    @copy_list(sh_in, sh_lines);
+    return;
+  }
+  until i > @sh_nargs() {
+    a = @sh_arg(i);
+    if @starts(a, "-") == false && @is_num(a) == false {
+      ino = @fs_resolve(sh_cwd, a);
+      if ino == 0 {
+        @errln(a ++ ": No such file or directory");
+      } else if @fs_kindof(ino) == "dir" {
+        @errln(a ++ ": Is a directory");
+      } else {
+        @split_lines(@fs_read(ino), sh_lines);
+        any = 1;
+      }
+    }
+    i += 1;
+  }
+}
+
+def @sh_script(p_ino) {
+  local body = @fs_read(p_ino);
+  local rest = body;
+  local nl = 0;
+  local line = "";
+  if sh_depth > 8 {
+    @errln("too many nested scripts");
+    return;
+  }
+  sh_depth += 1;
+  until rest == "" {
+    nl = @idx(rest, "\n");
+    if nl == 0 {
+      line = rest;
+      rest = "";
+    } else {
+      line = @substr(rest, 1, nl - 1);
+      rest = @substr(rest, nl + 1, length(rest));
+    }
+    line = @trim(line);
+    if line != "" && !@starts(line, "#") { @sh_run(line); }
+  }
+  sh_depth -= 1;
+}
+
+/* --------------------------------------------------------------- commands */
+
+def @sh_dispatch() {
+  local cmd = @sh_arg(0);
+  if cmd == "" { return; }
+  switch cmd {
+    case "help" { @cmd_help(); }
+    case "man" { @cmd_man(); }
+    case "logo" { @cmd_logo(); }
+    case "clear" { @tty_clear(); }
+    case "history" { @cmd_history(); }
+    case "kbdlog" { @cmd_kbdlog(); }
+    case "exit" { @cmd_exit(); }
+    case "logout" { @cmd_exit(); }
+    case "ls" { @cmd_ls(); }
+    case "dir" { @cmd_ls(); }
+    case "cd" { @cmd_cd(); }
+    case "pwd" { @emitln(@fs_path(sh_cwd)); }
+    case "cat" { @cmd_cat(); }
+    case "echo" { @emitln(@sh_args(1)); }
+    case "touch" { @cmd_touch(); }
+    case "mkdir" { @cmd_mkdir(); }
+    case "rmdir" { @cmd_rmdir(); }
+    case "rm" { @cmd_rm(); }
+    case "cp" { @cmd_cp(); }
+    case "mv" { @cmd_mv(); }
+    case "chmod" { @cmd_chmod(); }
+    case "stat" { @cmd_stat(); }
+    case "find" { @cmd_find(); }
+    case "df" { @cmd_df(); }
+    case "mount" { @cmd_mount(); }
+    case "ps" { @cmd_ps(); }
+    case "top" { @proc_top(); }
+    case "kill" { @cmd_kill(); }
+    case "fork" { @cmd_fork(); }
+    case "wait" { @cmd_wait(); }
+    case "sleep" { @cmd_sleep(); }
+    case "free" { @cmd_free(); }
+    case "grep" { @cmd_grep(); }
+    case "wc" { @cmd_wc(); }
+    case "head" { @cmd_head(); }
+    case "tail" { @cmd_tail(); }
+    case "sort" { @cmd_sort(); }
+    case "uname" { @cmd_uname(); }
+    case "hostname" { @emitln(hostname); }
+    case "whoami" { @emitln(sh_user); }
+    case "id" { @cmd_id(); }
+    case "date" { @cmd_date(); }
+    case "uptime" { @emitln(" up " ++ @proc_uptime() ++ ", 1 user, load: " ++ @proc_load()); }
+    case "dmesg" { @cmd_dmesg(); }
+    case "env" { @cmd_env(); }
+    case "export" { @cmd_export(); }
+    case "trace" { @cmd_trace(); }
+    case "panic" { @cmd_panic(); }
+    case "reboot" { @cmd_reboot(); }
+    case "shutdown" { @cmd_shutdown(); }
+    case "halt" { @cmd_shutdown(); }
+    case "poweroff" { @cmd_shutdown(); }
+    case "sh" { @cmd_sh(); }
+    case "source" { @cmd_sh(); }
+    case "neofetch" { @cmd_neofetch(); }
+    case "pong" { @cmd_pong(); }
+    case "walk" { @cmd_walk(); }
+    case "theme" { @cmd_theme(); }
+    case "dbout" { @cmd_dbout(); }
+    case "dbgout" { @cmd_dbout(); }
+    case "debugout" { @cmd_dbout(); }
+    case "font" { @cmd_font(); }
+    case "fontlist" { @cmd_font(); }
+    case "glyphs" { @cmd_font(); }
+    case "edit" { @cmd_walk(); }
+    case "vi" { @cmd_walk(); }
+    case "nano" { @cmd_walk(); }
+    case "banner" { @cmd_banner(); }
+    case "clock" { @cmd_clock(); }
+    default { @sh_unknown(); }
+  }
+}
+
+def @sh_unknown() {
+  local cmd = @sh_arg(0);
+  local ino = @fs_resolve(1, "/bin/" ++ cmd);
+  if ino > 0 {
+    @sh_script(ino);
+    return;
+  }
+  @errln(cmd ++ ": command not found");
+  sh_status = 127;
+}
+
+def @sh_script_arg(p_k) {
+  local p = @sh_arg(p_k);
+  if p == "" { return 0; }
+  return @fs_resolve(sh_cwd, p);
+}
+
+def @cmd_help() {
+  local i = 1;
+  @emitln("{1}frsh builtins (" ++ help_name.length ++ "):");
+  until i > help_name.length {
+    @emitln(" {3}" ++ @padr(item(help_name, i), 9) ++ "{1}" ++ item(help_desc, i));
+    i += 1;
+  }
+}
+
+def @cmd_man() {
+  local name = @sh_arg(1);
+  local i = 0;
+  if name == "" {
+    @emitln("usage: man <command>");
+    return;
+  }
+  i = indexOf(help_name, name);
+  if i == 0 {
+    @errln("man: no entry for " ++ name);
+    return;
+  }
+  @emitln("NAME");
+  @emitln(" " ++ item(help_name, i) ++ " - " ++ item(help_desc, i));
+  @emitln("");
+  @emitln("SYNOPSIS");
+  @emitln(" " ++ item(help_name, i) ++ " [args]");
+}
+
+def @cmd_history() {
+  local i = 1;
+  until i > hist.length {
+    @emitln(@padl(i, 3) ++ " " ++ item(hist, i));
+    i += 1;
+  }
+}
+
+def @cmd_exit() {
+  @emitln("logout");
+  @emitln("antknl login: " ++ sh_user);
+}
+
+def @cmd_ls() {
+  local long = 0;
+  local all = 0;
+  local path = "";
+  local i = 1;
+  local n = @sh_nargs();
+  local t = "";
+  local ino = 0;
+  local j = 0;
+  local m = 0;
+  local nm = "";
+  local child = 0;
+  local guard = 0;
+  until i > n {
+    t = @sh_arg(i);
+    if t == "-l" {
+      long = 1;
+    } else if t == "-a" {
+      all = 1;
+    } else if t == "-la" || t == "-al" || t == "-l -a" || t == "-a -l" {
+      long = 1;
+      all = 1;
+    } else if !@starts(t, "-") {
+      path = t;
+    }
+    i += 1;
+  }
+  if path == "" { path = "."; }
+  ino = @fs_resolve(sh_cwd, path);
+  if ino == 0 {
+    @errln("ls: cannot access '" ++ path ++ "': No such file or directory");
+    return;
+  }
+  if @fs_kindof(ino) != "dir" {
+    @ls_one(ino, long);
+    return;
+  }
+  clear(tmp_list);
+  j = 1;
+  m = fs_name.length;
+  until j > m {
+    if item(fs_parent, j) == ino && item(fs_kind, j) != "gone" {
+      if all == 1 || !@starts(item(fs_name, j), ".") { append(tmp_list, item(fs_name, j)); }
+    }
+    j += 1;
+  }
+  @sort_tmp();
+  j = 1;
+  until j > tmp_list.length || guard > 512 {
+    guard += 1;
+    nm = item(tmp_list, j);
+    child = @fs_child(ino, nm);
+    if long == 1 && child > 0 {
+      @emitln("{1}" ++ @fs_permstr(child) ++ " " ++ @padr(@fs_size(child), 6) ++ " " ++ @ls_name(child, nm));
+    } else if child > 0 {
+      @emitln(@ls_name(child, nm));
+    } else {
+      @emitln(nm);
+    }
+    j += 1;
+  }
+}
+
+def @cmd_cd() {
+  local path = @sh_arg(1);
+  local ino = 0;
+  if path == "" { path = "/root"; }
+  ino = @fs_resolve(sh_cwd, path);
+  if ino == 0 {
+    @errln("cd: " ++ path ++ ": No such file or directory");
+    return;
+  }
+  if @fs_kindof(ino) != "dir" {
+    @errln("cd: " ++ path ++ ": Not a directory");
+    return;
+  }
+  sh_cwd = ino;
+  @env_set("PWD", @fs_path(ino));
+}
+
+def @cmd_cat() {
+  local i = 1;
+  local ino = 0;
+  local body = "";
+  if @sh_nargs() == 0 || sh_in.length > 0 {
+    i = 1;
+    until i > sh_in.length {
+      @emitln(item(sh_in, i));
+      i += 1;
+    }
+    return;
+  }
+  until i > @sh_nargs() {
+    ino = @fs_resolve(sh_cwd, @sh_arg(i));
+    if ino == 0 {
+      @errln("cat: " ++ @sh_arg(i) ++ ": No such file or directory");
+    } else if @fs_kindof(ino) == "dir" {
+      @errln("cat: " ++ @sh_arg(i) ++ ": Is a directory");
+    } else {
+      body = @fs_read(ino);
+      if body != "" {
+        if @substr(body, length(body), length(body)) == "\n" {
+          @emit(body);
+        } else {
+          @emitln(body);
+        }
+      }
+    }
+    i += 1;
+  }
+}
+
+def @cmd_touch() {
+  local i = 1;
+  local ino = 0;
+  if @sh_nargs() == 0 {
+    @errln("touch: missing file operand");
+    return;
+  }
+  until i > @sh_nargs() {
+    ino = @fs_mkfile(@sh_arg(i));
+    if ino == 0 { @errln("touch: cannot touch '" ++ @sh_arg(i) ++ "'"); }
+    i += 1;
+  }
+}
+
+def @cmd_mkdir() {
+  local i = 1;
+  local ino = 0;
+  if @sh_nargs() == 0 {
+    @errln("mkdir: missing operand");
+    return;
+  }
+  until i > @sh_nargs() {
+    if !@starts(@sh_arg(i), "-") {
+      ino = @fs_mkdir(@sh_arg(i));
+      if ino == 0 { @errln("mkdir: cannot create directory '" ++ @sh_arg(i) ++ "'"); }
+    }
+    i += 1;
+  }
+}
+
+def @cmd_rmdir() {
+  local ino = @sh_script_arg(1);
+  if ino == 0 {
+    @errln("rmdir: " ++ @sh_arg(1) ++ ": No such file or directory");
+    return;
+  }
+  if @fs_kindof(ino) != "dir" {
+    @errln("rmdir: " ++ @sh_arg(1) ++ ": Not a directory");
+    return;
+  }
+  if @fs_count_children(ino) > 0 {
+    @errln("rmdir: " ++ @sh_arg(1) ++ ": Directory not empty");
+    return;
+  }
+  @fs_remove(ino);
+}
+
+def @cmd_rm() {
+  local i = 1;
+  local ino = 0;
+  local rec = 0;
+  local force = 0;
+  until i > @sh_nargs() {
+    if @sh_arg(i) == "-r" || @sh_arg(i) == "-rf" || @sh_arg(i) == "-fr" { rec = 1; }
+    else if @sh_arg(i) == "-f" { force = 1; }
+    else {
+      ino = @fs_resolve(sh_cwd, @sh_arg(i));
+      if ino == 0 {
+        if force == 0 { @errln("rm: cannot remove '" ++ @sh_arg(i) ++ "': No such file or directory"); }
+      } else if @fs_kindof(ino) == "dir" {
+        if rec == 1 { @fs_rmtree(ino); } else { @errln("rm: cannot remove '" ++ @sh_arg(i) ++ "': Is a directory"); }
+      } else {
+        @fs_remove(ino);
+      }
+    }
+    i += 1;
+  }
+}
+
+def @cmd_cp() {
+  local src = @sh_script_arg(1);
+  local dstp = @sh_arg(2);
+  local dst = 0;
+  local name = "";
+  local rec = 0;
+  if src == 0 || dstp == "" {
+    @emitln("usage: cp [-r] <src> <dst>");
+    return;
+  }
+  if hasItem(sh_tok, "-r") { rec = 1; }
+  if @fs_kindof(src) == "dir" && rec == 0 {
+    @errln("cp: -r not specified; omitting directory '" ++ @sh_arg(1) ++ "'");
+    return;
+  }
+  dst = @fs_resolve(sh_cwd, dstp);
+  if dst > 0 && @fs_kindof(dst) == "dir" {
+    name = @fs_nameof(src);
+    if @fs_child(dst, name) > 0 {
+      @errln("cp: cannot overwrite '" ++ @fs_path(dst) ++ "/" ++ name ++ "'");
+      return;
+    }
+    @fs_copy_tree(src, dst, name);
+    return;
+  }
+  name = @fs_basename(dstp);
+  if @fs_copy_tree(src, @fs_resolve(sh_cwd, @fs_dirname(dstp)), name) == 0 {
+    @errln("cp: cannot create '" ++ dstp ++ "'");
+  }
+}
+
+def @cmd_mv() {
+  local src = @sh_script_arg(1);
+  local dstp = @sh_arg(2);
+  local dst = 0;
+  local par = 0;
+  local name = "";
+  if src == 0 || dstp == "" {
+    @emitln("usage: mv <src> <dst>");
+    return;
+  }
+  dst = @fs_resolve(sh_cwd, dstp);
+  if dst > 0 && @fs_kindof(dst) == "dir" {
+    par = dst;
+    name = @fs_nameof(src);
+  } else {
+    par = @fs_resolve(sh_cwd, @fs_dirname(dstp));
+    name = @fs_basename(dstp);
+  }
+  if par == 0 || name == "" {
+    @errln("mv: cannot move '" ++ @sh_arg(1) ++ "'");
+    return;
+  }
+  replace(fs_parent, src, par);
+  replace(fs_name, src, name);
+}
+
+def @cmd_chmod() {
+  local mode = @sh_arg(1);
+  local ino = @sh_script_arg(2);
+  if mode == "" || ino == 0 {
+    @emitln("usage: chmod <mode> <file>");
+    return;
+  }
+  if @fs_kindof(ino) == "" {
+    @errln("chmod: cannot access '" ++ @sh_arg(2) ++ "'");
+    return;
+  }
+  replace(fs_mode, ino, mode);
+}
+
+def @cmd_stat() {
+  local ino = @sh_script_arg(1);
+  local p = @sh_arg(1);
+  if ino == 0 {
+    @errln("stat: cannot stat '" ++ p ++ "': No such file or directory");
+    return;
+  }
+  @emitln("File: " ++ @fs_path(ino));
+  @emitln("Size: " ++ @fs_size(ino) ++ "  Inode: " ++ ino);
+  @emitln("Mode: " ++ @fs_permstr(ino) ++ " (" ++ item(fs_mode, ino) ++ ")");
+  @emitln("Type: " ++ @fs_kindof(ino));
+  @emitln("Links: " ++ @fs_count_children(ino));
+}
+
+def @cmd_find() {
+  local base = sh_cwd;
+  local pat = "";
+  local i = 1;
+  local ino = 0;
+  until i > @sh_nargs() {
+    if @sh_arg(i) == "-name" {
+      pat = @sh_arg(i + 1);
+      i += 1;
+    } else if !@starts(@sh_arg(i), "-") {
+      ino = @fs_resolve(sh_cwd, @sh_arg(i));
+      if ino > 0 { base = ino; }
+    }
+    i += 1;
+  }
+  if pat == "" { pat = "*"; }
+  @fs_find(base, @fs_path(base), pat);
+}
+
+def @fs_find(p_ino, p_base, p_pat) {
+  local i = 1;
+  local nm = "";
+  local full = "";
+  until i > fs_name.length {
+    if item(fs_parent, i) == p_ino && item(fs_kind, i) != "gone" {
+      nm = item(fs_name, i);
+      full = p_base ++ "/" ++ nm;
+      if p_base == "/" { full = "/" ++ nm; }
+      if @glob(nm, p_pat) { @emitln(full); }
+      if item(fs_kind, i) == "dir" { @fs_find(i, full, p_pat); }
+    }
+    i += 1;
+  }
+}
+
+def @cmd_df() {
+  local i = 1;
+  local used = 0;
+  @emitln("FS        1K  Used Free");
+  until i > mnt_dev.length {
+    used = 0;
+    if item(mnt_fs, i) == "antknlfs" { used = @fs_used_bytes() / 1024; }
+    if item(mnt_fs, i) == "tmpfs" { used = 0; }
+    @emitln(@padr(item(mnt_fs, i), 9) ++ " " ++ @padl(1024, 4) ++ " " ++ @padl(round(used), 4) ++ " " ++ @padl(1024 - round(used), 4));
+    i += 1;
+  }
+}
+
+def @cmd_mount() {
+  local i = 1;
+  until i > mnt_dev.length {
+    @emitln(item(mnt_dev, i) ++ " " ++ item(mnt_dir, i) ++ " " ++ item(mnt_fs, i));
+    i += 1;
+  }
+}
+
+def @cmd_ps() {
+  @proc_table(1);
+}
+
+def @cmd_kill() {
+  local sig = 15;
+  local pid = 0;
+  local r = 0;
+  if @sh_nargs() == 0 {
+    @emitln("usage: kill [-9] <pid>");
+    return;
+  }
+  if @sh_arg(1) == "-9" {
+    sig = 9;
+    pid = @sh_arg(2);
+  } else {
+    pid = @sh_arg(1);
+  }
+  r = @proc_kill(pid, sig);
+  if r == 0 {
+    @errln("kill: (" ++ pid ++ ") - No such process");
+  } else if r == -1 {
+    @errln("kill: (" ++ pid ++ ") - Operation not permitted");
+  }
+}
+
+def @cmd_fork() {
+  local n = 1;
+  local i = 1;
+  local pid = 0;
+  local slot = 0;
+  if @sh_nargs() > 0 { n = @sh_arg(1); }
+  until i > n {
+    pid =     @sc("fork");
+    @proc_spawn(1, "worker", "fork", round(random(20, 90)), 0);
+    slot = @proc_slot(pid);
+    spawn_pid = pid;
+    spawn_ppid = 1;
+    spawn_work = item(proc_work, slot);
+    spawn_name = "worker";
+    spawn_cmd = "fork";
+    clone "Process";
+    wait 0;
+    @emitln("[" ++ @padl(pid, 3) ++ "] forked worker, " ++ spawn_work ++ " quanta");
+    i += 1;
+  }
+}
+
+
+def @cmd_wait() {
+  local i = 1;
+  local pid = 0;
+  local reaped = 0;
+  until i > proc_pid.length {
+    if item(proc_state, i) == "zombie" && item(proc_exit, i) == -1 && item(proc_pid, i) > 2 {
+      pid = item(proc_pid, i);
+      @emitln("[" ++ @padl(pid, 3) ++ "] reaped, status 0");
+      @proc_reap(pid);
+      reaped += 1;
+      i = 1;
+    } else {
+      i += 1;
+    }
+  }
+  if reaped == 0 { @emitln("wait: no child processes"); }
+}
+
+def @cmd_sleep() {
+  local n = @sh_arg(1);
+  local slot = @proc_slot(1);
+  if n == "" { n = 1; }
+  @emitln("sleep " ++ n);
+  replace(proc_state, slot, "sleeping");
+  replace(proc_wake, slot, tick + n * 30);
+  wait n;
+  replace(proc_state, slot, "running");
+}
+
+def @cmd_free() {
+  local total = @mem_total_kb();
+  local used = mem_used * mem_page_kb;
+  @emitln("      total  used  free");
+  @emitln("Mem: " ++ @padl(total ++ "K", 7) ++ " " ++ @padl(used ++ "K", 4) ++ " " ++ @padl((total - used) ++ "K", 5));
+  @emitln("Swap:" ++ @padl("0K", 7) ++ " " ++ @padl("0K", 4) ++ " " ++ @padl("0K", 5));
+  @emitln("frames " ++ mem_used ++ "/" ++ mem_total ++ " x " ++ mem_page_kb ++ "K");
+}
+
+def @cmd_grep() {
+  local pat = @sh_arg(1);
+  local i = 1;
+  local no = 0;
+  local line = "";
+  if pat == "" {
+    @emitln("usage: grep <pattern> [file...]");
+    return;
+  }
+  if hasItem(sh_tok, "-n") { no = 1; }
+  @sh_load_lines(2);
+  until i > sh_lines.length {
+    line = item(sh_lines, i);
+    if contains(line, pat) {
+      if no == 1 { @emitln(@padl(i, 3) ++ ":" ++ line); } else { @emitln(line); }
+    }
+    i += 1;
+  }
+}
+
+def @cmd_wc() {
+  local i = 1;
+  local line = "";
+  local total = 0;
+  local words = 0;
+  local chars = 0;
+  @sh_load_lines(1);
+  until i > sh_lines.length {
+    line = item(sh_lines, i);
+    total += 1;
+    chars += length(line);
+    words += @count_words(line);
+    i += 1;
+  }
+  @emitln(@padr(total, 5) ++ @padr(words, 6) ++ @padr(chars, 6));
+}
+
+def @count_words(p_s) {
+  local s = p_s;
+  local i = 1;
+  local n = 0;
+  local inw = 0;
+  until i > length(s) {
+    if s.letter(i) == " " || s.letter(i) == "\t" {
+      inw = 0;
+    } else if inw == 0 {
+      inw = 1;
+      n += 1;
+    }
+    i += 1;
+  }
+  return n;
+}
+
+def @cmd_head() {
+  local n = 5;
+  local i = 1;
+  if @sh_nargs() > 0 && !@starts(@sh_arg(1), "-") { n = @sh_arg(1); }
+  if @sh_arg(1) == "-n" { n = @sh_arg(2); }
+  @sh_load_lines(1);
+  until i > sh_lines.length || i > n {
+    @emitln(item(sh_lines, i));
+    i += 1;
+  }
+}
+
+def @cmd_tail() {
+  local n = 5;
+  local i = 1;
+  if @sh_nargs() > 0 && !@starts(@sh_arg(1), "-") { n = @sh_arg(1); }
+  if @sh_arg(1) == "-n" { n = @sh_arg(2); }
+  @sh_load_lines(1);
+  i = sh_lines.length - n + 1;
+  if i < 1 { i = 1; }
+  until i > sh_lines.length {
+    @emitln(item(sh_lines, i));
+    i += 1;
+  }
+}
+
+def @cmd_sort() {
+  local i = 1;
+  @sh_load_lines(1);
+  clear(tmp_list);
+  until i > sh_lines.length {
+    append(tmp_list, item(sh_lines, i));
+    i += 1;
+  }
+  @sort_tmp();
+  i = 1;
+  until i > tmp_list.length {
+    @emitln(item(tmp_list, i));
+    i += 1;
+  }
+}
+
+/* One entry, long or short. Kept separate so a bad inode can never be used as
+   an index into the fs tables. */
+/* ----------------------------------------------------------------- theme */
+
+/* A theme is eight colours: ink, dim, red, yellow, blue, cyan, grey, black.
+   /etc/theme holds `name=<theme>` plus optional palN=#rrggbb overrides, so the
+   active theme is a file you can edit and reload at runtime. */
+def @theme_index(p_name) {
+  local i = 1;
+  until i > theme_names.length {
+    if item(theme_names, i) == p_name { return i; }
+    i += 1;
+  }
+  return 0;
+}
+
+def @theme_apply(p_i) {
+  local j = 1;
+  local base = (p_i - 1) * 8;
+  until j > 8 {
+    replace(t_pal, j, item(theme_flat, base + j));
+    j += 1;
+  }
+  t_bg = item(t_pal, 8);
+  theme_cur = item(theme_names, p_i);
+}
+
+def @theme_load() {
+  local ino = 0;
+  local i = 1;
+  local ln = "";
+  local val = "";
+  local idx = 0;
+  local ti = 0;
+  local n = 0;
+  /* user themes first, so name= in /etc/theme can pick one up */
+  @theme_user();
+  ino = @fs_child(@fs_child(1, "etc"), "theme");
+  if ino == 0 { return 0; }
+  @split_lines(@fs_read(ino), tmp_list);
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    if @starts(ln, "name=") {
+      ti = @theme_index(@substr(ln, 6, length(ln)));
+      if ti > 0 {
+        @theme_apply(ti);
+        n += 1;
+      }
+    } else if @starts(ln, "pal") && length(ln) >= 13 && ln.letter(5) == "=" && ln.letter(6) == "#" {
+      idx = 1 * ln.letter(4) + 1;
+      val = @substr(ln, 6, 7);
+      if idx >= 1 && idx <= 8 {
+        replace(t_pal, idx, val);
+        n += 1;
+      }
+    }
+    i += 1;
+  }
+  t_bg = item(t_pal, 8);
+  return n;
+}
+
+/* Read 8 palN=#rrggbb lines from a theme file into theme_tmp. Returns 8 when
+   complete; nothing is appended to theme_flat until the file is whole. */
+def @theme_read_file(p_text) {
+  local i = 1;
+  local ln = "";
+  local idx = 0;
+  clear(theme_tmp);
+  i = 1;
+  until i > 8 {
+    append(theme_tmp, "");
+    i += 1;
+  }
+  @split_lines(p_text, tmp_list);
+  i = 1;
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    if @starts(ln, "pal") && length(ln) >= 13 && ln.letter(5) == "=" && ln.letter(6) == "#" {
+      idx = 1 * ln.letter(4) + 1;
+      if idx >= 1 && idx <= 8 { replace(theme_tmp, idx, @substr(ln, 6, 7)); }
+    }
+    i += 1;
+  }
+  i = 1;
+  until i > 8 {
+    if length(item(theme_tmp, i)) != 7 { return i - 1; }
+    i += 1;
+  }
+  i = 1;
+  until i > 8 {
+    append(theme_flat, item(theme_tmp, i));
+    i += 1;
+  }
+  return 8;
+}
+
+/* Pick up every complete theme file in /etc/themes as a named theme. */
+def @theme_user() {
+  local dir = @fs_child(@fs_child(1, "etc"), "themes");
+  local j = 1;
+  local m = fs_name.length;
+  local nm = "";
+  local added = 0;
+  if dir == 0 { return 0; }
+  until j > m {
+    if item(fs_parent, j) == dir && item(fs_kind, j) == "file" {
+      nm = item(fs_name, j);
+      if @theme_index(nm) == 0 {
+        if @theme_read_file(@fs_read(j)) == 8 {
+          append(theme_names, nm);
+          added += 1;
+        }
+      }
+    }
+    j += 1;
+  }
+  return added;
+}
+
+def @theme_write_user(p_name) {
+  local dir = @fs_child(@fs_child(1, "etc"), "themes");
+  local ino = 0;
+  local out = "";
+  local i = 1;
+  if dir == 0 || p_name == "" { return 0; }
+  ino = @fs_child(dir, p_name);
+  if ino == 0 { ino = @fs_add(dir, p_name, "file", "", 644); }
+  if ino == 0 { return 0; }
+  until i > 8 {
+    out = out ++ "pal" ++ (i - 1) ++ "=" ++ item(t_pal, i) ++ "\n";
+    i += 1;
+  }
+  @fs_write(ino, out, 0);
+  return 1;
+}
+
+def @theme_save() {
+  local dir = @fs_child(1, "etc");
+  local ino = 0;
+  local out = "";
+  local i = 1;
+  if dir == 0 { return 0; }
+  ino = @fs_child(dir, "theme");
+  if ino == 0 { ino = @fs_add(dir, "theme", "file", "", 644); }
+  out = "name=" ++ theme_cur ++ "\n";
+  until i > 8 {
+    out = out ++ "pal" ++ (i - 1) ++ "=" ++ item(t_pal, i) ++ "\n";
+    i += 1;
+  }
+  @fs_write(ino, out, 0);
+  return 1;
+}
+
+def @cmd_theme() {
+  local sub = @sh_arg(1);
+  local i = 1;
+  local ti = 0;
+  local idx = 0;
+  local val = "";
+  local mark = "";
+  if sub == "" || sub == "list" {
+    @emitln("{1}antknl themes ({6}/etc/theme{1}):");
+    until i > theme_names.length {
+      mark = "  ";
+      if item(theme_names, i) == theme_cur { mark = "{2}* "; }
+      @emitln("{1}" ++ mark ++ "{6}" ++ item(theme_names, i));
+      i += 1;
+    }
+    @emitln("{1}theme <name> switches, theme set <0-7> <#rrggbb> customises");
+    return;
+  }
+  if sub == "reload" {
+    ti = @theme_load();
+    if ti == 0 { @errln("theme: cannot read /etc/theme"); return; }
+    tty_force = 1;
+    bar_dirty = 1;
+    @emitln("{1}theme: " ++ theme_cur ++ " (" ++ ti ++ " entries)");
+    return;
+  }
+  if sub == "set" {
+    idx = @sh_arg(2);
+    val = @sh_arg(3);
+    if idx == "" || length(val) != 7 || val.letter(1) != "#" {
+      @errln("theme: usage: theme set <0-7> <#rrggbb>");
+      return;
+    }
+    if idx < 0 || idx > 7 { @errln("theme: index must be 0-7"); return; }
+    replace(t_pal, 1 * idx + 1, val);
+    @theme_save();
+    tty_force = 1;
+    bar_dirty = 1;
+    @emitln("{1}theme: pal" ++ idx ++ " = {6}" ++ val);
+    return;
+  }
+  if sub == "new" {
+    val = @sh_arg(2);
+    if val == "" { @errln("theme: usage: theme new <name>"); return; }
+    if @theme_write_user(val) == 0 {
+      @errln("theme: cannot write /etc/themes/" ++ val);
+      return;
+    }
+    @theme_user();
+    tty_force = 1;
+    @emitln("{1}theme: saved /etc/themes/" ++ val);
+    return;
+  }
+  ti = @theme_index(sub);
+  if ti == 0 {
+    @errln("theme: no theme named '" ++ sub ++ "' (run 'theme' to list them)");
+    return;
+  }
+  @theme_apply(ti);
+  @theme_save();
+  tty_force = 1;
+  bar_dirty = 1;
+  @emitln("{1}theme: " ++ theme_cur);
+}
+
+/* ---------------------------------------------------------------- dbout */
+
+/* dbout: one full-screen report of everything the machine knows - build,
+   geometry, theme, keyboard state, mounts, /proc, dmesg - written to
+   /tmp/dbout.txt and copied to the page clipboard through the keylog
+   extension, so it can be pasted somewhere. */
+def @dbout_add(p_text) {
+  append(db_lines, p_text);
+}
+
+def @dbout_proc(p_name) {
+  local ino = @fs_child(@fs_child(1, "proc"), p_name);
+  local i = 1;
+  if ino == 0 {
+    @dbout_add("  <missing>");
+    return;
+  }
+  @split_lines(@fs_read(ino), tmp_list);
+  until i > tmp_list.length {
+    @dbout_add("  " ++ item(tmp_list, i));
+    i += 1;
+  }
+}
+
+def @dbout_draw() {
+  local i = db_top;
+  local last = db_top + tty_rows - 3;
+  @tty_clear();
+  @emitln(@substr("dbout - " ++ db_lines.length ++ " lines - " ++ db_foot, 1, tty_cols));
+  until i > db_lines.length || i > last {
+    @emitln(@substr(item(db_lines, i), 1, tty_cols));
+    i += 1;
+  }
+  @emitln(@substr("[ " ++ db_top ++ "-" ++ last ++ " of " ++ db_lines.length ++ " ]  PgUp/PgDn scroll", 1, tty_cols));
+}
+
+def @pager_run() {
+  local i = 1;
+  local k = "";
+  local rows = tty_rows - 2;
+  if rows < 2 { rows = 2; }
+  clear(walk_held);
+  until i > kbd_names.length {
+    append(walk_held, 0);
+    i += 1;
+  }
+  db_top = 1;
+  db_quit = 0;
+  walk_on = 1;
+  kb_want = 0;
+  kbd_line = "dbout";
+  bar_dirty = 1;
+  @dbout_draw();
+  until db_quit == 1 || shell_running == 0 {
+    k = @walk_key();
+    if k == "q" || k == "Escape" {
+      db_quit = 1;
+    } else if k == "ArrowDown" || k == "PageDown" || k == " " {
+      db_top += rows - 1;
+    } else if k == "ArrowUp" || k == "PageUp" {
+      db_top -= rows - 1;
+    } else if k == "c" {
+      if kbd_ext == 1 {
+        keylog.putText(TEXT: @join_list(db_lines));
+        db_foot = "copied to clipboard   q=quit";
+      } else {
+        db_foot = "no clipboard extension - the text file has it";
+      }
+    }
+    if db_top > db_lines.length - rows + 1 { db_top = db_lines.length - rows + 1; }
+    if db_top < 1 { db_top = 1; }
+    if db_quit == 0 { @dbout_draw(); }
+    wait 0.02;
+  }
+  walk_on = 0;
+  kbd_line = "";
+  bar_dirty = 1;
+  @tty_clear();
+}
+
+/* 1 -> "#", 0 -> "." for the font sheet. */
+def @bits_dots(p_bits) {
+  local out = "";
+  local i = 1;
+  until i > 5 {
+    if p_bits.letter(i) == "1" {
+      out = out ++ "#";
+    } else {
+      out = out ++ ".";
+    }
+    i += 1;
+  }
+  return out;
+}
+
+/* font: the whole 5x7 face as a sheet - codes on one line, then the seven rows
+   of art for each band of glyphs. */
+
+def @cmd_font() {
+  local per = floor(tty_cols / 6);
+  local i = 1;
+  local r = 1;
+  local n = 0;
+  local head = "";
+  local line = "";
+  local ino = 0;
+  if per < 4 { per = 4; }
+  clear(db_lines);
+  @dbout_add("antknl font 5x7 - " ++ font_chars.length ++ " glyphs, px=" ++ t_px ++ ", " ++ per ++ " per band");
+  @dbout_add("");
+  until i > font_chars.length {
+    head = "";
+    n = 0;
+    until n >= per || i + n > font_chars.length {
+      head = head ++ @padr("" ++ (i + n - 1), 6);
+      n += 1;
+    }
+    @dbout_add(head);
+    r = 1;
+    until r > 7 {
+      line = "";
+      n = 0;
+      until n >= per || i + n > font_chars.length {
+        line = line ++ @bits_dots(item(font_rows, (i + n - 1) * 7 + r)) ++ " ";
+        n += 1;
+      }
+      @dbout_add(line);
+      r += 1;
+    }
+    @dbout_add("");
+    i += per;
+  }
+  ino = @fs_mkfile("/tmp/font.txt");
+  if ino != 0 { @fs_write(ino, @join_list(db_lines), 0); }
+  db_foot = "saved /tmp/font.txt   c=copy  q=quit";
+  if kbd_ext == 1 {
+    keylog.putText(TEXT: @join_list(db_lines));
+    db_foot = "copied to clipboard + /tmp/font.txt   q=quit";
+  }
+  @pager_run();
+  @emitln("font: " ++ font_chars.length ++ " glyphs, " ++ db_lines.length ++ " lines, saved /tmp/font.txt");
+}
+
+def @cmd_dbout() {
+  local i = 1;
+  local j = 1;
+  local k = "";
+  local rows = tty_rows - 2;
+  local pal = "";
+  local ino = 0;
+  local report = "";
+  clear(db_lines);
+  @dbout_add("antknl dbout report");
+  @dbout_add("build: " ++ kernel_banner);
+  @dbout_add("release: " ++ kernel_release ++ "   host: " ++ hostname);
+  @dbout_add("cmdline: " ++ boot_cmdline);
+  @dbout_add("boot flags: quiet=" ++ boot_quiet ++ " osk=" ++ boot_osk ++ " font=" ++ font_px);
+  @dbout_add("");
+  @dbout_add("tty: " ++ tty_cols ++ "x" ++ tty_rows ++ "  font_px=" ++ t_px ++ "  stage=" ++ stage_w ++ "x" ++ stage_h);
+  @dbout_add("bar_y=" ++ t_bar ++ " status_y=" ++ t_status ++ " line=" ++ t_line ++ " adv=" ++ t_adv);
+  @dbout_add("theme: " ++ theme_cur ++ "   themes=" ++ theme_names.length);
+  j = 1;
+  until j > 8 {
+    pal = pal ++ item(t_pal, j) ++ " ";
+    j += 1;
+  }
+  @dbout_add("palette: " ++ pal);
+  @dbout_add("");
+  @dbout_add("memory: " ++ @mem_total_kb() ++ "K  frames=" ++ mem_total ++ "  page=" ++ mem_page_kb ++ "K");
+  @dbout_add("ticks: " ++ tick ++ "   boot_tick=" ++ boot_tick);
+  @dbout_add("shell: user=" ++ sh_user ++ " uid=" ++ sh_uid ++ " cwd=" ++ @fs_path(sh_cwd) ++ " hist=" ++ hist.length);
+  @dbout_add("walk: on=" ++ walk_on ++ " wrap=" ++ walk_wrap ++ " hi=" ++ walk_hi_on ++ " file=" ++ walk_path);
+  @dbout_add("kbd: ext=" ++ kbd_ext ++ " dom_ok=" ++ kbd_dom_ok ++ " keys=" ++ kbd_names.length ++ " chars=" ++ kbd_chars.length ++ " tokens=" ++ kbd_tokens.length);
+  @dbout_add("kbd queues: osk=" ++ kbd_osk.length ++ " dom=" ++ kbd_dom.length ++ " kb_want=" ++ kb_want);
+  @dbout_add("kbd_dbg: " ++ kbd_dbg);
+  @dbout_add("");
+  @dbout_add("vfs: nodes=" ++ fs_name.length ++ "   jobs=" ++ proc_pid.length);
+  @dbout_add("mounts:");
+  j = 1;
+  until j > mnt_dev.length {
+    @dbout_add("  " ++ item(mnt_dev, j) ++ " on " ++ item(mnt_dir, j) ++ " type " ++ item(mnt_fs, j));
+    j += 1;
+  }
+  @dbout_add("env:");
+  j = 1;
+  until j > env_key.length {
+    @dbout_add("  " ++ item(env_key, j) ++ "=" ++ item(env_val, j));
+    j += 1;
+  }
+  @dbout_add("");
+  @dbout_add("/proc/uptime:");
+  @dbout_proc("uptime");
+  @dbout_add("/proc/meminfo:");
+  @dbout_proc("meminfo");
+  @dbout_add("/proc/loadavg:");
+  @dbout_proc("loadavg");
+  @dbout_add("/proc/version:");
+  @dbout_proc("version");
+  @dbout_add("/proc/cpuinfo:");
+  @dbout_proc("cpuinfo");
+  @dbout_add("");
+  @dbout_add("dmesg (last 14):");
+  j = dmesg_buf.length - 13;
+  if j < 1 { j = 1; }
+  until j > dmesg_buf.length {
+    @dbout_add("  " ++ item(dmesg_buf, j));
+    j += 1;
+  }
+
+  report = @join_list(db_lines);
+  ino = @fs_mkfile("/tmp/dbout.txt");
+  if ino != 0 { @fs_write(ino, report, 0); }
+  db_foot = "saved /tmp/dbout.txt   c=copy  q=quit";
+  if kbd_ext == 1 {
+    keylog.putText(TEXT: report);
+    db_foot = "copied to clipboard + /tmp/dbout.txt   q=quit";
+  }
+
+  @pager_run();
+  @emitln("dbout: " ++ db_lines.length ++ " lines - text kept in /tmp/dbout.txt");
+}
+
+/* ls paints names by type: blue directory, cyan executable, grey plain file.
+   Inside a capture or pipe the name stays bare so scripts stay parseable. */
+def @ls_name(p_ino, p_nm) {
+  local kind = @fs_kindof(p_ino);
+  if sh_capture == 1 { return p_nm; }
+  if kind == "dir" { return "{4}" ++ p_nm ++ "{1}"; }
+  if contains(@fs_permstr(p_ino), "x") { return "{5}" ++ p_nm ++ "{1}"; }
+  return "{6}" ++ p_nm ++ "{1}";
+}
+
+def @ls_one(p_ino, p_long) {
+  if p_long == 1 {
+    @emitln("{1}" ++ @fs_permstr(p_ino) ++ " " ++ @padr(@fs_size(p_ino), 6) ++ " " ++ @ls_name(p_ino, @fs_nameof(p_ino)));
+  } else {
+    @emitln(@ls_name(p_ino, @fs_nameof(p_ino)));
+  }
+}
+
+/* uname follows the POSIX form: sysname nodename release version machine. */
+def @cmd_uname() {
+  local sys = "antknl";
+  local node = hostname;
+  local rel = kernel_release;
+  local ver = "#1 SMP PREEMPT antknl-vm";
+  local mach = "antknl-vm";
+  local out = "";
+  local any = 0;
+  if hasItem(sh_tok, "-a") || hasItem(sh_tok, "-all") {
+    @emitln(sys ++ " " ++ node ++ " " ++ rel ++ " " ++ ver ++ " " ++ mach);
+    return;
+  }
+  if hasItem(sh_tok, "-s") || hasItem(sh_tok, "-kernel-name") { out = out ++ " " ++ sys; any = 1; }
+  if hasItem(sh_tok, "-n") || hasItem(sh_tok, "-nodename") { out = out ++ " " ++ node; any = 1; }
+  if hasItem(sh_tok, "-r") || hasItem(sh_tok, "-kernel-release") { out = out ++ " " ++ rel; any = 1; }
+  if hasItem(sh_tok, "-v") || hasItem(sh_tok, "-kernel-version") { out = out ++ " " ++ ver; any = 1; }
+  if hasItem(sh_tok, "-m") || hasItem(sh_tok, "-machine") { out = out ++ " " ++ mach; any = 1; }
+  if hasItem(sh_tok, "-o") { out = out ++ " " ++ sys; any = 1; }
+  if any == 0 { out = " " ++ sys; }
+  @emitln(@substr(out, 2, length(out)));
+}
+
+def @cmd_id() {
+  @emitln("uid=" ++ sh_uid ++ "(" ++ sh_user ++ ") gid=0(root) groups=0(root)");
+}
+
+def @cmd_date() {
+  @emitln(@padl(currentYear(), 4) ++ "-" ++ @padl(currentMonth(), 2) ++ "-" ++ @padl(currentDate(), 2) ++ " " ++ @padl(currentHour(), 2) ++ ":" ++ @padl(currentMinute(), 2) ++ ":" ++ @padl(currentSecond(), 2) ++ " UTC");
+}
+
+def @cmd_dmesg() {
+  local i = 1;
+  until i > dmesg_buf.length {
+    if tracing == 1 {
+      @emitln("[ " ++ @padl(i, 4) ++ " ] " ++ item(dmesg_buf, i));
+    } else {
+      @emitln(item(dmesg_buf, i));
+    }
+    i += 1;
+  }
+}
+
+def @cmd_env() {
+  local i = 1;
+  until i > env_key.length {
+    @emitln(item(env_key, i) ++ "=" ++ item(env_val, i));
+    i += 1;
+  }
+}
+
+def @cmd_export() {
+  local a = @sh_arg(1);
+  local eq = 0;
+  if a == "" {
+    @cmd_env();
+    return;
+  }
+  eq = @idx(a, "=");
+  if eq == 0 {
+    @env_set(a, "");
+  } else {
+    @env_set(@substr(a, 1, eq - 1), @substr(a, eq + 1, length(a)));
+  }
+}
+
+def @cmd_trace() {
+  local i = 1;
+  tracing = 1 - tracing;
+  if tracing == 0 {
+    @emitln("syscall tracing off");
+    return;
+  }
+  @emitln("syscall tracing on (" ++ sc_count ++ " calls so far)");
+  until i > trace_buf.length {
+    @emitln(item(trace_buf, i));
+    i += 1;
+  }
+}
+
+def @cmd_sh() {
+  local ino = @sh_script_arg(1);
+  local intro = @sh_arg(1);
+  if ino == 0 {
+    @errln("sh: " ++ intro ++ ": No such file or directory");
+    return;
+  }
+  @sh_script(ino);
+}
+
+/* ------------------------------------------------------------------ demos */
+
+/* Draw text in double-size block letters from the font table. */
+def @big_text(p_text) {
+  local text = p_text;
+  local i = 1;
+  local r = 1;
+  local c = 1;
+  local idx = 0;
+  local bits = "";
+  local out = "";
+  if text == "" { return; }
+  until r > 7 {
+    out = "";
+    i = 1;
+    until i > length(text) {
+      idx = indexOf(font_chars, text.letter(i));
+      bits = "00000";
+      if idx > 0 { bits = item(font_rows, (idx - 1) * 7 + r); }
+      c = 1;
+      until c > 5 {
+        if bits.letter(c) == "1" { out = out ++ "##"; } else { out = out ++ "  "; }
+        c += 1;
+      }
+      out = out ++ " ";
+      i += 1;
+    }
+    @emitln(out);
+    r += 1;
+  }
+}
+
+def @cmd_banner() {
+  local text = @sh_args(1);
+  if text == "" { text = "ANTKNL"; }
+  @big_text(text);
+}
+
+def @cmd_clock() {
+  local t = @padl(currentHour(), 2) ++ ":" ++ @padl(currentMinute(), 2);
+  @big_text(t);
+}
+
+/* pong: keep the paddle under the ball. Reads the on-screen keyboard, the DOM
+   queue and the arrow keys, so it plays however keys are arriving. */
+def @game_keys() {
+  local k = "";
+  until kbd_osk.length == 0 {
+    k = item(kbd_osk, 1);
+    delete(kbd_osk, 1);
+    if k == "w" || k == "ArrowUp" { paddle -= 1; }
+    if k == "s" || k == "ArrowDown" { paddle += 1; }
+    if k == "q" { pong_quit = 1; }
+  }
+  until kbd_dom.length == 0 {
+    k = item(kbd_dom, 1);
+    delete(kbd_dom, 1);
+    if k == "w" || k == "ArrowUp" { paddle -= 1; }
+    if k == "s" || k == "ArrowDown" { paddle += 1; }
+    if k == "q" { pong_quit = 1; }
+  }
+  if sensing.keypressed(KEY_OPTION: "up arrow") { paddle -= 1; }
+  if sensing.keypressed(KEY_OPTION: "down arrow") { paddle += 1; }
+}
+
+def @cmd_pong() {
+  local w = 20;
+  local h = 8;
+  local bx = 6;
+  local by = 4;
+  local dx = 1;
+  local dy = 1;
+  local f = 0;
+  local r = 1;
+  local c = 1;
+  local line = "";
+  local ch = "";
+  paddle = 3;
+  pong_quit = 0;
+  @tty_clear();
+  @emitln("pong - w/s or arrows, q quits");
+  until f > 400 || pong_quit == 1 || shell_running == 0 {
+    @game_keys();
+    if paddle < 1 { paddle = 1; }
+    if paddle > h - 2 { paddle = h - 2; }
+    bx += dx;
+    by += dy;
+    if bx < 2 { bx = 2; dx = 1; }
+    if bx > w { bx = w; dx = 0 - 1; }
+    if by < 1 { by = 1; dy = 1; }
+    if by > h { by = h; dy = 0 - 1; }
+    if bx == 2 && by >= paddle && by <= paddle + 1 { dx = 1; }
+    @tty_clear();
+    r = 1;
+    until r > h {
+      line = "";
+      c = 1;
+      until c > w {
+        ch = " ";
+        if c == 1 && r >= paddle && r <= paddle + 1 { ch = "|"; }
+        if c == bx && r == by { ch = "o"; }
+        line = line ++ ch;
+        c += 1;
+      }
+      @emitln(line);
+      r += 1;
+    }
+    f += 1;
+    wait 0.05;
+  }
+  @tty_clear();
+  @emitln("pong: thanks for playing");
+}
+
+/* ------------------------------------------------------------------ walk */
+
+/* walk - a small full-screen text editor. Keys come from the queues first
+   (DOM events, on-screen keyboard) and then from the polling table, debounced
+   in walk_held so one press is one edit. */
+def @walk_name_of(p_i) {
+  local ch = item(kbd_chars, p_i);
+  local tok = item(kbd_tokens, p_i);
+  if ch != "" { return ch; }
+  if tok == "ENTER" { return "Enter"; }
+  if tok == "BACK" { return "Backspace"; }
+  if tok == "UP" { return "ArrowUp"; }
+  if tok == "DOWN" { return "ArrowDown"; }
+  if tok == "PGUP" { return "PageUp"; }
+  if tok == "PGDN" { return "PageDown"; }
+  return "";
+}
+
+def @walk_key() {
+  local i = 1;
+  local k = "";
+  if kbd_osk.length > 0 { k = item(kbd_osk, 1); delete(kbd_osk, 1); return k; }
+  if kbd_dom.length > 0 { k = item(kbd_dom, 1); delete(kbd_dom, 1); return k; }
+  /* With DOM events flowing the polling table adds nothing, so skip the scan:
+     no "key pressed?" calls per frame while the editor is open. */
+  if kbd_dom_ok == 1 { return ""; }
+  until i > kbd_names.length {
+    if sensing.keypressed(KEY_OPTION: item(kbd_names, i)) {
+      if item(walk_held, i) == 0 {
+        replace(walk_held, i, 1);
+        return @walk_name_of(i);
+      }
+    } else if item(walk_held, i) == 1 {
+      replace(walk_held, i, 0);
+    }
+    i += 1;
+  }
+  return "";
+}
+
+def @walk_clamp() {
+  local n = length(item(walk_lines, walk_r)) + 1;
+  if walk_c > n { walk_c = n; }
+  if walk_c < 1 { walk_c = 1; }
+}
+
+def @walk_save() {
+  local ino = @fs_resolve(sh_cwd, walk_path);
+  if ino == 0 { ino = @fs_mkfile(walk_path); }
+  if ino == 0 { walk_msg = "save failed"; return; }
+  @fs_write(ino, @join_list(walk_lines), 0);
+  walk_dirty = 0;
+  walk_msg = "saved";
+}
+
+/* Lay the buffer out into display rows. With wrap on, a long line breaks after
+   the last space that still fits (hard break inside a longer word); with wrap
+   off each line is one row starting at walk_left. walk_cv records which
+   display row holds the cursor so the view can scroll to it. */
+def @walk_layout() {
+  local w = tty_cols;
+  local r = 1;
+  local line = "";
+  local start = 1;
+  local lim = 0;
+  local seg = "";
+  local k = 0;
+  clear(walk_sw);
+  clear(walk_sx);
+  walk_cv = 1;
+  if w < 4 { w = 4; }
+  /* The horizontal viewport follows the cursor, decided before any row is laid
+     out so every row uses the same first column. */
+  if walk_wrap == 0 {
+    if walk_c < walk_left { walk_left = walk_c; }
+    if walk_c > walk_left + w - 1 { walk_left = walk_c - w + 1; }
+    if walk_left < 1 { walk_left = 1; }
+  }
+  until r > walk_lines.length {
+    line = item(walk_lines, r);
+    lim = length(line);
+    if walk_wrap == 0 {
+      append(walk_sw, @substr(line, walk_left, w));
+      append(walk_sx, walk_left);
+      if r == walk_r { walk_cv = walk_sw.length; }
+    } else if lim == 0 {
+      append(walk_sw, "");
+      append(walk_sx, 1);
+      if r == walk_r { walk_cv = walk_sw.length; }
+    } else {
+      start = 1;
+      until start > lim {
+        if lim - start + 1 <= w {
+          k = lim - start + 1;
+        } else {
+          seg = @substr(line, start, w);
+          k = length(seg);
+          until k < 1 || seg.letter(k) == " " { k -= 1; }
+          if k < 2 { k = length(seg); }
+        }
+        append(walk_sw, @substr(line, start, k));
+        append(walk_sx, start);
+        if r == walk_r && walk_c >= start { walk_cv = walk_sw.length; }
+        start = start + k;
+      }
+    }
+    r += 1;
+  }
+}
+
+/* Syntax colour for walk (.fractch): comments dim, strings yellow, keywords
+   cyan, numbers blue. A block comment is coloured to the end of its line only. */
+def @walk_color(p_text) {
+  local s = p_text;
+  local n = length(s);
+  local i = 1;
+  local out = "";
+  local ch = "";
+  local run = "";
+  local st = 0;
+  local code = 0;
+  local want = 0;
+  local take = 1;
+  local wch = "abcdefghijklmnopqrstuvwxyz0123456789_";
+  local kw = " def if else until repeat local return var case proc set in and or not ";
+  until i > n {
+    ch = s.letter(i);
+    take = 1;
+    if st == 2 {
+      want = 1;
+    } else if st == 1 {
+      want = 3;
+      if ch == "\"" { st = 0; }
+    } else if ch == "/" && i + 1 <= n && (s.letter(i + 1) == "/" || s.letter(i + 1) == "*") {
+      st = 2;
+      want = 1;
+    } else if ch == "\"" {
+      st = 1;
+      want = 3;
+    } else if @isdig_k(ch) == 1 {
+      want = 4;
+    } else if contains("abcdefghijklmnopqrstuvwxyz_", ch) && (i == 1 || !contains(wch, s.letter(i - 1))) {
+      run = "";
+      until i + length(run) > n || !contains(wch, s.letter(i + length(run))) {
+        run = run ++ s.letter(i + length(run));
+      }
+      take = length(run);
+      if contains(kw, " " ++ run ++ " ") { want = 5; } else { want = 0; }
+    } else {
+      want = 0;
+    }
+    if want != code {
+      out = out ++ "{" ++ want ++ "}";
+      code = want;
+    }
+    out = out ++ @substr(s, i, take);
+    i += take;
+  }
+  return "{0}" ++ out;
+}
+
+/* Replace the p_col-th visible character with the cursor, ignoring markers,
+   or append it when the column is past the end. */
+def @walk_cursor(p_marked, p_col) {
+  local s = p_marked;
+  local n = length(s);
+  local i = 1;
+  local out = "";
+  local vis = 1;
+  local done = 0;
+  local ch = "";
+  if p_col < 1 { return s; }
+  until i > n {
+    ch = s.letter(i);
+    if ch == "{" && i + 2 <= n && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+      out = out ++ @substr(s, i, i + 2);
+      i += 3;
+    } else {
+      if vis == p_col && done == 0 {
+        out = out ++ "_";
+        done = 1;
+      } else {
+        out = out ++ ch;
+      }
+      vis += 1;
+      i += 1;
+    }
+  }
+  if done == 0 { out = out ++ "_"; }
+  return out;
+}
+
+def @walk_draw() {
+  local i = 1;
+  local last = 1;
+  local rows = tty_rows - 2;
+  local line = "";
+  local col = 0;
+  local mode = "on";
+  local head = "{1}-- walk: {6}" ++ walk_name;
+  local foot = "";
+  if walk_dirty == 1 { head = head ++ " {2}*"; }
+  head = head ++ " {1}--";
+  if walk_wrap == 0 { mode = "off"; }
+  if rows < 2 { rows = 2; }
+  @walk_layout();
+  if walk_cv < walk_top { walk_top = walk_cv; }
+  if walk_cv > walk_top + rows - 1 { walk_top = walk_cv - rows + 1; }
+  if walk_top < 1 { walk_top = 1; }
+  foot = "{1}Ln " ++ walk_r ++ "," ++ walk_c ++ "  w:" ++ mode ++ "  F2 save  Esc quit  {3}" ++ walk_msg;
+  @tty_clear();
+  @emitln(@substr(head, 1, tty_cols));
+  i = walk_top;
+  last = walk_top + rows - 1;
+  until i > walk_sw.length || i > last {
+    line = item(walk_sw, i);
+    if walk_hi_on == 1 { line = @walk_color(line); }
+    if i == walk_cv {
+      col = walk_c - item(walk_sx, i) + 1;
+      if col < 1 { col = 1; }
+      line = @walk_cursor(line, col);
+    } else if walk_hi_on == 0 {
+      line = @substr(line, 1, tty_cols);
+    }
+    @emitln(line);
+    i += 1;
+  }
+  @emitln(@substr(foot, 1, tty_cols));
+}
+
+def @walk_handle(p_k) {
+  local k = p_k;
+  local line = item(walk_lines, walk_r);
+  local left = "";
+  local right = "";
+  local above = "";
+  if k == "F2" { @walk_save(); return; }
+  if k == "F3" {
+    if walk_wrap == 1 { walk_wrap = 0; } else { walk_wrap = 1; walk_left = 1; }
+    walk_top = 1;
+    walk_msg = "wrap " ++ walk_wrap;
+    return;
+  }
+  if k == "F4" {
+    if walk_hi_on == 1 { walk_hi_on = 0; } else { walk_hi_on = 1; }
+    walk_msg = "syntax " ++ walk_hi_on;
+    return;
+  }
+  if k == "Escape" { walk_quit = 1; return; }
+  if k == "ArrowUp" {
+    if walk_r > 1 { walk_r -= 1; }
+    @walk_clamp();
+    return;
+  }
+  if k == "ArrowDown" {
+    if walk_r < walk_lines.length { walk_r += 1; }
+    @walk_clamp();
+    return;
+  }
+  if k == "ArrowLeft" {
+    if walk_c > 1 { walk_c -= 1; }
+    return;
+  }
+  if k == "ArrowRight" {
+    if walk_c < length(line) + 1 { walk_c += 1; }
+    return;
+  }
+  if k == "Enter" {
+    left = @substr(line, 1, walk_c - 1);
+    right = @substr(line, walk_c, length(line));
+    if left == ":w" { replace(walk_lines, walk_r, ""); walk_c = 1; @walk_save(); return; }
+    if left == ":q" { replace(walk_lines, walk_r, ""); walk_quit = 1; return; }
+    if left == ":wq" { replace(walk_lines, walk_r, ""); @walk_save(); walk_quit = 1; return; }
+    if left == ":wrap" || left == ":set wrap" {
+      replace(walk_lines, walk_r, "");
+      walk_wrap = 1;
+      walk_left = 1;
+      walk_top = 1;
+      walk_c = 1;
+      walk_msg = "wrap on";
+      return;
+    }
+    if left == ":nowrap" || left == ":set nowrap" {
+      replace(walk_lines, walk_r, "");
+      walk_wrap = 0;
+      walk_top = 1;
+      walk_c = 1;
+      walk_msg = "wrap off";
+      return;
+    }
+    replace(walk_lines, walk_r, left);
+    insert(walk_lines, walk_r + 1, right);
+    walk_r += 1;
+    walk_c = 1;
+    walk_dirty = 1;
+    return;
+  }
+  if k == "Backspace" {
+    if walk_c > 1 {
+      left = @substr(line, 1, walk_c - 2);
+      right = @substr(line, walk_c, length(line));
+      replace(walk_lines, walk_r, left ++ right);
+      walk_c -= 1;
+      walk_dirty = 1;
+    } else if walk_r > 1 {
+      above = item(walk_lines, walk_r - 1);
+      replace(walk_lines, walk_r - 1, above ++ line);
+      delete(walk_lines, walk_r);
+      walk_r -= 1;
+      walk_c = length(above) + 1;
+      walk_dirty = 1;
+    }
+    return;
+  }
+  if length(k) == 1 {
+    left = @substr(line, 1, walk_c - 1);
+    right = @substr(line, walk_c, length(line));
+    replace(walk_lines, walk_r, left ++ k ++ right);
+    walk_c += 1;
+    walk_dirty = 1;
+  }
+}
+
+def @cmd_walk() {
+  local path = @sh_arg(1);
+  local ino = 0;
+  local k = "";
+  local j = 1;
+  if path == "" { @errln("walk: usage: walk <file>"); return; }
+  ino = @fs_mkfile(path);
+  if ino == 0 { @errln("walk: cannot open '" ++ path ++ "'"); return; }
+  walk_path = path;
+  walk_name = @fs_basename(path);
+  walk_hi_on = 0;
+  if length(path) > 8 && @substr(path, length(path) - 8, 9) == ".fractch" { walk_hi_on = 1; }
+  if length(path) > 3 && @substr(path, length(path) - 2, 3) == ".sh" { walk_hi_on = 1; }
+  @split_lines(@fs_read(ino), walk_lines);
+  if walk_lines.length == 0 { append(walk_lines, ""); }
+  walk_r = 1;
+  walk_c = 1;
+  walk_top = 1;
+  walk_left = 1;
+  walk_dirty = 0;
+  walk_quit = 0;
+  walk_msg = "";
+  clear(walk_held);
+  until j > kbd_names.length {
+    append(walk_held, 0);
+    j += 1;
+  }
+  kb_want = 0;
+  walk_on = 1;
+  kbd_line = "walk " ++ walk_name;
+  bar_dirty = 1;
+  @walk_draw();
+  until walk_quit == 1 || shell_running == 0 {
+    k = @walk_key();
+    if k != "" {
+      @walk_handle(k);
+      if walk_quit == 0 { @walk_draw(); }
+    }
+    wait 0.02;
+  }
+  walk_on = 0;
+  kbd_line = "";
+  bar_dirty = 1;
+  @tty_clear();
+  if walk_dirty == 1 {
+    @emitln("walk: changes not saved");
+  } else {
+    @emitln("walk: closed " ++ walk_name);
+  }
+}
+
+def @cmd_neofetch() {
+  local l1 = " .--. ";
+  local l2 = "/ oo \\";
+  local l3 = "\\  - /";
+  local l4 = " `--` ";
+  local i = 1;
+  local left = "";
+  clear(scratch_b);
+  append(scratch_b, sh_user ++ "@" ++ hostname);
+  append(scratch_b, "frsh 1.0");
+  append(scratch_b, "antknl 1.0.0");
+  append(scratch_b, "rel " ++ kernel_version);
+  append(scratch_b, "tty0 480x360");
+  append(scratch_b, "cpu antknl-vm");
+  append(scratch_b, "mem " ++ mem_used * mem_page_kb ++ "K/" ++ @mem_total_kb() ++ "K");
+  append(scratch_b, "up " ++ @proc_uptime());
+  append(scratch_b, "tasks " ++ proc_pid.length);
+  until i > scratch_b.length {
+    left = "      ";
+    if i == 1 { left = l1; }
+    if i == 2 { left = l2; }
+    if i == 3 { left = l3; }
+    if i == 4 { left = l4; }
+    @emitln(left ++ item(scratch_b, i));
+    i += 1;
+  }
+}
+
+def @cmd_logo() {
+  local ino = @fs_child(@fs_child(1, "etc"), "logo");
+  if ino == 0 {
+    @errln("logo: /etc/logo is missing");
+    return;
+  }
+  @emit(@fs_read(ino));
+}
+
+def @cmd_panic() {
+  @panic("Kernel panic - not syncing: " ++ @sh_args(1));
+}
+
+def @cmd_reboot() {
+  @emitln("Rebooting...");
+  reboot_flag = 1;
+  shell_running = 0;
+}
+
+def @cmd_shutdown() {
+  @emitln("Shutting down...");
+  powered_off = 1;
+  reboot_flag = 1;
+  shell_running = 0;
+}
+
+def @panic(p_msg) {
+  local m = p_msg;
+  panicked = 1;
+  @tty_clear();
+  @println("");
+  @println("Kernel panic - not syncing");
+  @println("");
+  @println(m);
+  @println("");
+  @println("CPU: 0 PID: 1 Comm: init Tainted: G");
+  @println("Hardware name: antknl-vm");
+  @println("Call Trace:");
+  @println(" dump_stack+0x1c/0x2a");
+  @println(" panic+0x9e/0x1a0");
+  @println(" frsh_exec+0x41/0x90");
+  @println("");
+  @println("Rebooting in 4 seconds...");
+  @klog("Kernel panic: " ++ m, 0);
+  wait 4;
+  reboot_flag = 1;
+  shell_running = 0;
+}
+
+/* ------------------------------------------------------------------- boot */
+
+def @kbd_reset() {
+  local rest = kbd_spec;
+  local rec = "";
+  local nl = 0;
+  local t1 = 0;
+  local t2 = 0;
+  local tail = "";
+  clear(kbd_names);
+  clear(kbd_chars);
+  clear(kbd_tokens);
+  clear(kbd_held);
+  until rest == "" {
+    nl = @idx(rest, "\n");
+    if nl == 0 {
+      rec = rest;
+      rest = "";
+    } else {
+      rec = @substr(rest, 1, nl - 1);
+      rest = @substr(rest, nl + 1, length(rest));
+    }
+    if rec != "" {
+      t1 = @idx(rec, "\t");
+      tail = @substr(rec, t1 + 1, length(rec));
+      t2 = @idx(tail, "\t");
+      append(kbd_names, @substr(rec, 1, t1 - 1));
+      append(kbd_chars, @substr(tail, 1, t2 - 1));
+      append(kbd_tokens, @substr(tail, t2 + 1, length(tail)));
+      append(kbd_held, 0);
+    }
+  }
+  if kbd_names.length == 0 {
+    kbd_dbg = "kbd_spec parsed 0 keys - key table BROKEN";
+  } else {
+    kbd_dbg = "kbd_spec parsed " ++ kbd_names.length ++ " keys, " ++ kbd_chars.length ++ " chars, " ++ kbd_tokens.length ++ " tokens, first=" ++ item(kbd_names, 1) ++ " last=" ++ item(kbd_names, kbd_names.length);
+  }
+}
+
+def @cmd_kbdlog() {
+  @emitln("kbd: " ++ kbd_dbg);
+  if kbd_ext == 0 {
+    @emitln("kbdlog: keylog extension is not loaded - approve it on load, then reload");
+    return;
+  }
+  keylog.dump();
+  @emitln("kbdlog: log copied to the clipboard and saved as kbd-debug.log");
+}
+
+def @help_reset() {
+  clear(help_name);
+  clear(help_desc);
+  @help_add("help", "list builtins");
+  @help_add("man", "manual page for a command");
+  @help_add("logo", "print /etc/logo");
+  @help_add("clear", "clear the screen");
+  @help_add("history", "show command history");
+  @help_add("kbdlog", "dump the keyboard debug log");
+  @help_add("dbout", "full-screen debug report + clipboard copy");
+  @help_add("font", "print the whole 5x7 font sheet");
+  @help_add("theme", "show or change /etc/theme colours");
+  @help_add("walk", "text editor (F2 save, Esc quit, :w/:q/:wq)");
+  @help_add("pong", "ascii pong (w/s or arrows, q quits)");
+  @help_add("banner", "print big block text");
+  @help_add("clock", "print the time as block digits");
+  @help_add("exit", "leave the session");
+  @help_add("ls", "list directory entries");
+  @help_add("cd", "change directory");
+  @help_add("pwd", "print working directory");
+  @help_add("cat", "print file contents");
+  @help_add("echo", "print arguments");
+  @help_add("touch", "create an empty file");
+  @help_add("mkdir", "create a directory");
+  @help_add("rmdir", "remove an empty directory");
+  @help_add("rm", "remove files (-r for dirs)");
+  @help_add("cp", "copy files (-r for dirs)");
+  @help_add("mv", "move or rename");
+  @help_add("chmod", "change file mode bits");
+  @help_add("stat", "show inode details");
+  @help_add("find", "walk a tree, match names");
+  @help_add("df", "filesystem usage");
+  @help_add("mount", "show mounted filesystems");
+  @help_add("ps", "process table");
+  @help_add("top", "snapshot of cpu per process");
+  @help_add("kill", "send a signal (-9)");
+  @help_add("fork", "spawn worker processes");
+  @help_add("wait", "reap exited children");
+  @help_add("sleep", "block for N seconds");
+  @help_add("free", "memory usage");
+  @help_add("grep", "filter lines by pattern");
+  @help_add("wc", "count lines, words, bytes");
+  @help_add("head", "first lines");
+  @help_add("tail", "last lines");
+  @help_add("sort", "sort lines");
+  @help_add("uname", "kernel identity (-a)");
+  @help_add("hostname", "print the host name");
+  @help_add("whoami", "print the current user");
+  @help_add("id", "print uid and gid");
+  @help_add("date", "date and time");
+  @help_add("uptime", "how long the system ran");
+  @help_add("dmesg", "kernel ring buffer");
+  @help_add("env", "environment variables");
+  @help_add("export", "set an env variable");
+  @help_add("trace", "toggle syscall tracing");
+  @help_add("sh", "run a shell script");
+  @help_add("neofetch", "system summary");
+  @help_add("panic", "trigger a kernel panic");
+  @help_add("reboot", "restart the kernel");
+  @help_add("shutdown", "halt the system");
+}
+
+def @help_add(p_name, p_desc) {
+  append(help_name, p_name);
+  append(help_desc, p_desc);
+}
+
+/* Working directory plus the number of runnable processes, shown centred in
+   the status row. Only rewritten when it actually changes. */
+def @status_update() {
+  local p = @fs_path(sh_cwd);
+  local i = 1;
+  local n = 0;
+  local line = "";
+  until i > proc_state.length {
+    if item(proc_state, i) == "running" { n += 1; }
+    i += 1;
+  }
+  proc_running = n;
+  line = p ++ "  " ++ n ++ " tasks";
+  if line != status_line {
+    status_line = line;
+    status_dirty = 1;
+  }
+}
+
+/* Parse the boot command line: quiet suppresses the echoed dmesg lines, osk=1
+   shows the on-screen keyboard, font=1|2|3 picks the console text size. */
+def @boot_parse() {
+  local at = 0;
+  local ch = "";
+  boot_quiet = 0;
+  boot_osk = 0;
+  if @idx(boot_cmdline, "quiet") > 0 { boot_quiet = 1; }
+  if @idx(boot_cmdline, "osk=1") > 0 { boot_osk = 1; }
+  at = @idx(boot_cmdline, "font=");
+  if at > 0 {
+    ch = @substr(boot_cmdline, at + 5, at + 5);
+    if ch == "1" { font_px = 1; }
+    if ch == "2" { font_px = 2; }
+    if ch == "3" { font_px = 3; }
+  }
+}
+
+/* Split the font table into rows once, so drawing a glyph is one item() call
+   per row instead of a chain of substring slices. */
+def @font_row(p_g, p_r) {
+  local rest = p_g;
+  local k = 1;
+  local i = 0;
+  local seg = "";
+  until k > p_r {
+    i = @idx(rest, "/");
+    if i == 0 {
+      seg = rest;
+      rest = "";
+    } else {
+      seg = @substr(rest, 1, i - 1);
+      rest = @substr(rest, i + 1, length(rest));
+    }
+    k += 1;
+  }
+  return seg;
+}
+
+def @font_build() {
+  local i = 1;
+  local r = 1;
+  local g = "";
+  clear(font_rows);
+  until i > font.length {
+    g = item(font, i);
+    r = 1;
+    until r > 7 {
+      append(font_rows, @font_row(g, r));
+      r += 1;
+    }
+    i += 1;
+  }
+}
+
+def @sched_loop() {
+  until reboot_flag == 1 || powered_off == 1 {
+    tick += 1;
+    @proc_sched();
+    if tick - status_tick >= 10 {
+      status_tick = tick;
+      @status_update();
+    }
+    broadcastWait sched_tick;
+    if proc_running > 0 { wait 0.01; } else { wait 0.05; }
+  }
+  shell_running = 0;
+}
+
+def @boot() {
+  local motd = 0;
+  local last = 0;
+  local os = 0;
+  reboot_flag = 0;
+  powered_off = 0;
+  panicked = 0;
+  tracing = 0;
+  tick = 0;
+  boot_tick = 0;
+  sc_count = 0;
+  sh_uid = 0;
+  sh_user = "root";
+  sh_depth = 0;
+  sh_status = 0;
+  kb_want = 0;
+  clear(kbd_lines);
+  clear(hist);
+  clear(trace_buf);
+  clear(dmesg_buf);
+  clear(sh_tok);
+  clear(sh_out);
+  clear(sh_pipe);
+  clear(sh_in);
+  clear(sh_lines);
+  resetTimer;
+  @boot_parse();
+  quiet_boot = boot_quiet;
+  if font_px < 1 { font_px = 1; }
+  if font_px > 3 { font_px = 3; }
+  t_px = font_px;
+  t_top = 168;
+  t_adv = 6 * t_px;
+  t_line = 8 * t_px;
+  t_bar = -152;
+  t_status = 6 * t_px - 137;
+  os = 0;
+  if boot_osk == 1 { os = t_line; }
+  tty_cols = floor(76 / t_px);
+  tty_rows = floor((t_top - (t_status + os + 7)) / t_line) + 1;
+  if tty_rows < 4 { tty_rows = 4; }
+  t_x0 = 0 - (tty_cols * t_adv) / 2;
+  @tty_clear();
+  @kbd_reset();
+  @font_build();
+  kbd_line = "";
+  kbd_hist_i = 0;
+  tty_scroll = 0;
+  bar_dirty = 1;
+  backdrop "bg";
+  @mem_reset();
+  @fs_reset();
+  @env_reset();
+  @help_reset();
+  @proc_reset();
+  sh_cwd = 1;
+  status_tick = 0;
+  @theme_load();
+  @status_update();
+
+  @klog(kernel_banner, 1);
+  @klog("Command line: " ++ boot_cmdline, 1);
+  @klog("antknl-vm: 100Hz timer, 2 cpus, 480x360 tty0", 1);
+  @klog("Memory: " ++ @mem_total_kb() ++ "K/" ++ @mem_total_kb() ++ "K available (" ++ mem_total ++ " frames x " ++ mem_page_kb ++ "K)", 1);
+  @klog("antknlfs: mounted root on / (rw,relatime)", 1);
+  @klog("procfs: mounted on /proc", 1);
+  @klog("devtmpfs: mounted on /dev", 1);
+  @klog("tmpfs: mounted on /tmp (size=64K)", 1);
+  @klog("init: launched /bin/sh as pid 1", 1);
+  wait 0.2;
+  @tty_write("");
+  @tty_newline();
+  @tty_write("antknl 1.0.0 tty0");
+  @tty_newline();
+  wait 0.15;
+  @tty_write(hostname ++ " login: " ++ sh_user);
+  @tty_newline();
+  wait 0.15;
+  @tty_write("Password: ********");
+  @tty_newline();
+  @tty_newline();
+  motd = @fs_child(@fs_child(1, "etc"), "motd");
+  @tty_write("Last login: today on tty0\n\n");
+  wait 0.6;
+  @tty_clear();
+  @tty_write(@fs_read(@fs_child(@fs_child(1, "etc"), "logo")));
+  @tty_newline();
+  @tty_write(@fs_read(motd));
+  wait 0.2;
+}
