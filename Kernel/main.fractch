@@ -1208,11 +1208,13 @@ def @sh_run(p_line) {
   }
 }
 
-/* How many characters fit after whatever is already on the live row. */
+/* The typed line is no longer limited by the prompt width. It used to be, and
+   when the prompt left fewer than eight columns the cap floor silently ate the
+   end of a command ("sleep 30" arrived as "sleep 3"). Input is now allowed to
+   run long and Draw shows the tail of it, scrolling as you type. */
 def @cap_now() {
-  local room = tty_cols - 1 - @vis_len(tty_cur);
-  if room < 8 { room = 8; }
-  kbd_cap = room;
+  kbd_cap = tty_cols * 4;
+  if kbd_cap < 160 { kbd_cap = 160; }
 }
 
 def @sh_prompt() {
@@ -1879,14 +1881,23 @@ def @cmd_wait() {
 def @cmd_sleep() {
   local n = @sh_arg(1);
   local slot = @proc_slot(1);
+  local deadline = 0;
   if n == "" { n = 1; }
+  if @is_num(n) == false {
+    @errln("sleep: invalid time '" ++ n ++ "'");
+    return;
+  }
   @emitln("sleep " ++ n);
+  /* Seconds, not scheduler ticks: the tick counter runs at frame rate, so the
+     old tick + n * 30 made "sleep 30" finish in well under a second. */
+  deadline = timer() + 1 * n;
   replace(proc_state, slot, "sleeping");
-  replace(proc_wake, slot, tick + n * 30);
-  until tick >= item(proc_wake, slot) || sig_int == 1 {
+  replace(proc_wake, slot, 999999999);
+  until timer() >= deadline || sig_int == 1 {
     wait 0.05;
   }
   replace(proc_state, slot, "running");
+  replace(proc_wake, slot, 0);
   if sig_int == 1 { @emitln("sleep: interrupted"); }
 }
 

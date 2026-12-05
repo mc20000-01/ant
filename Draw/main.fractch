@@ -146,6 +146,7 @@ def @draw_all() {
       live = live ++ kbd_line;
     }
   }
+  live = @d_tail(live, tty_cols - 1);
   hi_row = 0;
   if web_on == 1 && web_row > 0 {
     wr = web_row - start + 1;
@@ -217,6 +218,32 @@ def @d_vis(p_s) {
     }
   }
   return n;
+}
+
+/* Last p_n visible characters of a line, markers kept. The prompt row uses it
+   so a command longer than the row scrolls instead of being clipped. */
+def @d_tail(p_s, p_n) {
+  local s = "" ++ p_s;
+  local total = @d_vis(s);
+  local skip = 0;
+  local i = 1;
+  local n = 0;
+  local c = "";
+  local out = "";
+  if total <= p_n { return s; }
+  skip = total - p_n;
+  until i > length(s) {
+    c = s.letter(i);
+    if c == "{" && i + 2 <= length(s) && s.letter(i + 2) == "}" {
+      out = out ++ @substr(s, i, i + 2);
+      i += 3;
+    } else {
+      n += 1;
+      if n > skip { out = out ++ c; }
+      i += 1;
+    }
+  }
+  return out;
 }
 
 /* Character at visible column p_v of a line, skipping {n} markers. */
