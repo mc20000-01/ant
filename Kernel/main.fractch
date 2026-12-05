@@ -4284,6 +4284,10 @@ def @cmd_browse() {
   web_on = 1;
   kbd_raw = 1;
   @web_page(url, 0);
+  if web_ok == 0 {
+    @web_fail(url);
+    return;
+  }
   if boot_tui == 1 {
     kbd_raw = 0;
     @web_unpaint();
@@ -4345,18 +4349,24 @@ def @cmd_browse() {
   bar_dirty = 1;
   tty_scroll = 0;
   @web_unpaint();
-  @top_shell();
-  @emitln("{1}(left the web)");
+  /* A failed follow hands the page to the frame; leave that bar alone. */
+  if render_on == 0 {
+    @top_shell();
+    @emitln("{1}(left the web)");
+  }
 }
 
 /* Follow the selected link. Used by Enter, Space and a click on a link row. */
 def @web_follow() {
+  local href = "";
   if web_links.length == 0 { return; }
   if web_sel < 1 || web_sel > web_links.length { return; }
   @split_ch(item(web_links, web_sel), "|");
   if acct_f.length == 0 { return; }
-  if length(item(acct_f, 1)) == 0 { return; }
-  @web_page(item(acct_f, 1), 0);
+  href = item(acct_f, 1);
+  if length(href) == 0 { return; }
+  @web_page(href, 0);
+  if web_ok == 0 { @web_fail(href); }
 }
 
 /* Print one page: text, then a numbered link list. Nothing is cleared, so the
@@ -4370,6 +4380,7 @@ def @web_page(p_url, p_hist) {
   local href = "";
   local label = "";
   local css_info = "";
+  web_ok = 0;
   web_url = p_url;
   top_app = "browse";
   top_sub = p_url;
@@ -4379,7 +4390,6 @@ def @web_page(p_url, p_hist) {
   body = net.page(URL: p_url);
   if @starts(body, "net:") {
     @errln(body);
-    @emitln("(browse: page could not be read; render URL shows it in a frame)");
     return;
   }
   cut = @idx(body, "[[ANTKNL]]");
@@ -4449,6 +4459,29 @@ def @web_page(p_url, p_hist) {
   top_extra = @top_extra_text();
   top_dirty = 1;
   @web_note();
+  web_ok = 1;
+}
+
+/* The text fetch failed - usually a site with no Access-Control-Allow-Origin,
+   sometimes plain offline. The sandboxed frame is not subject to CORS the way
+   fetch is, so browse hands the URL to it instead of leaving an empty browse
+   session. Without the extension (or in tui) there is nothing to hand it to. */
+def @web_fail(p_url) {
+  web_on = 0;
+  kbd_raw = 0;
+  bar_note = "";
+  bar_dirty = 1;
+  sel_on = 0;
+  sel_drag = 0;
+  @web_unpaint();
+  if boot_tui == 1 || (kbd_ext == 0 && kbd_dom_ok == 0) {
+    @top_shell();
+    @emitln("(browse: page could not be read; render URL shows it in a frame)");
+    return;
+  }
+  @emitln("(browse: text blocked, showing it in the frame)");
+  @render_frame(p_url);
+  @emitln("browse: " ++ p_url ++ " in a sandboxed frame (x closes)");
 }
 
 /* A page can carry its own text and background colours (inline style, body

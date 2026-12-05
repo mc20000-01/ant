@@ -82,6 +82,7 @@ The `.sb3` is a build artifact. The text is the source of truth.
 ```sh
 fractch run .            # pack, open MistWarp, repack on save
 fractch check .          # parse + lint every file
+bash tools/check.sh      # fractch check + the list-parameter regression
 bash tools/pack.sh            # build antknl.sb3 (embeds extensions/, then normalises)
 ```
 
@@ -357,8 +358,11 @@ pinned to 1980-01-01 00:00 (zip stores DOS time, so an unnormalised build
 changes bytes whenever it crosses a two-second boundary). Payload bytes are
 copied untouched, and `fractch` reads the normalised archive as usual.
 Identical sources now give an identical `antknl.sb3`, so a commit only shows a
-new build when the project really changed. The pre-commit hook uses the same
-script, and a failed build aborts the commit.
+new build when the project really changed. The pre-commit hook runs
+`tools/check.sh` first (parse/lint plus `tools/lint_lists.py`, which fails on a
+list operation aimed at a custom-block parameter or a local - Scratch would
+only ever fill a phantom list named after the parameter), then the same pack
+script; either failure aborts the commit.
 
 ### Top bar
 
@@ -583,7 +587,7 @@ Each tool is a command over the same filesystem:
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
 | `js EXPRESSION` | EvalPlus `capturedReporter`: evaluates the code and prints whatever it logged. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
-| `browse URL` | text-mode web page: `net` fetches it, drops scripts, styles, tags and entities, collapses whitespace, prints the title and the readable text. Needs the site to allow CORS. |
+| `browse URL` | text-mode web page: `net` fetches it, drops scripts, styles, tags and entities, collapses whitespace, prints the title and the readable text. A site that blocks CORS is handed to the render frame automatically. |
 | `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
 | `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
 | `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
@@ -685,7 +689,9 @@ cursor; it comes back the moment you leave.
 
 All four parts of a page (title, text, links, colours) come from **one** fetch,
 and the payload is split on a `[[ANTKNL]]` marker, so following links is a
-single request per page. Sites that block CORS still need `render URL`.
+single request per page. A site that blocks CORS (or is simply unreachable)
+falls back on its own: browse says so and loads the URL in the render frame,
+so the page still appears without you reaching for `render`.
 
 - **Links are underlined** in the list (`{~}` … `{^}` markers draw a one-pixel
   underline under each cell), and the selected one is drawn inverted.
