@@ -4092,6 +4092,7 @@ def @web_page(p_url, p_hist) {
     if item(tmp_list, i) != "" { append(web_links, item(tmp_list, i)); }
     i += 1;
   }
+  clear(web_rows);
   @emitln("");
   @emitln("{0}== " ++ title ++ " =={1}");
   @emitln("{1}" ++ p_url);
@@ -4100,7 +4101,7 @@ def @web_page(p_url, p_hist) {
   @tty_newline();
   if web_links.length > 0 {
     @emitln("");
-    @emitln("{0}links{1}  up/down + Enter, b back, q quit");
+    @emitln("{0}links{1}  " ++ web_links.length ++ " found - up/down pick, Enter opens, b back, q quit");
     i = 1;
     until i > web_links.length {
       @split_ch(item(web_links, i), "|");
@@ -4108,10 +4109,13 @@ def @web_page(p_url, p_hist) {
       label = href;
       if acct_f.length >= 2 { label = item(acct_f, 2); }
       @emitln("{5}[" ++ i ++ "]{1} " ++ label);
+      append(web_rows, tty_log.length);
       i += 1;
     }
   }
   web_sel = 1;
+  web_row = 0;
+  if web_rows.length > 0 { web_row = item(web_rows, 1); }
   tty_scroll = 0;
   tty_force = 1;
   tty_dirty = 1;
@@ -4127,9 +4131,12 @@ def @web_note() {
   }
   if web_sel < 1 { web_sel = 1; }
   if web_sel > web_links.length { web_sel = web_links.length; }
+  if web_rows.length > 0 { web_row = item(web_rows, web_sel); }
+  web_dirty = 1;
   @split_ch(item(web_links, web_sel), "|");
   href = item(acct_f, 1);
-  bar_note = "[" ++ web_sel ++ "/" ++ web_links.length ++ "] " ++ href;
+  if acct_f.length >= 2 { href = item(acct_f, 2); }
+  bar_note = "link " ++ web_sel ++ "/" ++ web_links.length ++ " " ++ href;
   if length(bar_note) > tty_cols { bar_note = @substr(bar_note, 1, tty_cols); }
   bar_dirty = 1;
 }

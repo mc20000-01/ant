@@ -49,6 +49,7 @@ when flag {
     }
     if bar_dirty == 1 {
       bar_dirty = 0;
+      tty_dirty = 1;
       status_dirty = 1;
     }
     if status_dirty == 1 {
@@ -108,6 +109,7 @@ def @draw_all() {
   local lr = 0;
   local cc = 0;
   local live_drawn = 0;
+  local wr = 0;
   local m = 1;
   if tty_force == 1 {
     tty_force = 0;
@@ -122,6 +124,15 @@ def @draw_all() {
     }
     @wipe();
   }
+  if web_dirty == 1 {
+    web_dirty = 0;
+    clear(tty_shown);
+    r = 0;
+    until r >= tty_rows {
+      append(tty_shown, "");
+      r += 1;
+    }
+  }
   /* The live row is the prompt plus whatever has been typed on it, drawn
      straight into the console grid instead of a separate input bar. */
   live = tty_cur;
@@ -134,6 +145,11 @@ def @draw_all() {
     } else {
       live = live ++ kbd_line;
     }
+  }
+  hi_row = 0;
+  if web_on == 1 && web_row > 0 {
+    wr = web_row - start + 1;
+    if wr >= 1 && wr <= tty_rows { hi_row = wr; }
   }
   r = 1;
   penUp;
@@ -161,7 +177,7 @@ def @draw_all() {
       cc = @d_vis(live) + 1;
       if cc > tty_cols { cc = tty_cols; }
       if cc != cur_c || lr != cur_r || live_drawn == 1 {
-        @draw_caret(lr, cc);
+        @draw_caret(lr, cc, @d_char(live, cc));
         cur_c = cc;
         cur_r = lr;
       }
@@ -203,18 +219,45 @@ def @d_vis(p_s) {
   return n;
 }
 
-/* One-pixel vertical caret in column p_c of row p_r. */
-def @draw_caret(p_r, p_c) {
+/* Character at visible column p_v of a line, skipping {n} markers. */
+def @d_char(p_s, p_v) {
+  local s = "" ++ p_s;
+  local i = 1;
+  local n = 0;
+  local c = "";
+  until i > length(s) {
+    c = s.letter(i);
+    if c == "{" && i + 2 <= length(s) && s.letter(i + 2) == "}" {
+      i += 3;
+    } else {
+      n += 1;
+      if n == p_v { return c; }
+      i += 1;
+    }
+  }
+  return "";
+}
+
+/* Inverting block cursor: the cell is filled with the ink colour and any
+   character under it is redrawn in the background colour, so the cursor is
+   always visible whatever the theme. */
+def @draw_caret(p_r, p_c, p_ch) {
   local x = t_x0 + (p_c - 1) * t_adv + 1;
-  local y = t_top - (p_r - 1) * t_line;
+  local top = t_top - (p_r - 1) * t_line;
+  local mid = top - 7 * t_px / 2 - 1;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: 1);
-  gotoXY x, y;
+  pen.setPenSizeTo(SIZE: 7 * t_px);
+  gotoXY x, mid;
   penDown;
-  gotoXY x, y - 7 * t_px + 1;
+  gotoXY x + t_adv - t_px, mid;
   penUp;
+  if p_ch != "" && p_ch != " " {
+    @draw_glyph(p_ch, p_c, top, t_bg);
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);
 }
 
@@ -353,6 +396,11 @@ def @draw_text_row(p_text, p_r) {
   local clr = t_ink;
   local sc1 = 0;
   local sc2 = 0;
+  local hi = 0;
+  if hi_row == p_r {
+    hi = 1;
+    @fill_sel(p_r, 1, tty_cols);
+  }
   if sel_on == 1 {
     sc1 = @sel_cmin(p_r);
     sc2 = @sel_cmax(p_r);
@@ -366,7 +414,7 @@ def @draw_text_row(p_text, p_r) {
         clr = item(t_pal, 1 * d + 1);
         i += 3;
       } else {
-        if sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2 {
+        if hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
           @draw_glyph(ch, col, y, item(t_pal, 8));
         } else {
           @draw_glyph(ch, col, y, clr);
@@ -375,7 +423,7 @@ def @draw_text_row(p_text, p_r) {
         col += 1;
       }
     } else {
-      if sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2 {
+      if hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
         @draw_glyph(ch, col, y, item(t_pal, 8));
       } else {
         @draw_glyph(ch, col, y, clr);

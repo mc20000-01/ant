@@ -129,12 +129,14 @@ def @kbd_type(p_ch) {
   if length(kbd_line) >= kbd_cap { return; }
   kbd_line = kbd_line ++ ch;
   bar_dirty = 1;
+  tty_dirty = 1;
 }
 
 def @kbd_back() {
   if length(kbd_line) == 0 { return; }
   kbd_line = @substr(kbd_line, 1, length(kbd_line) - 1);
   bar_dirty = 1;
+  tty_dirty = 1;
 }
 
 /* The line stays in kbd_line until the kernel echoes it, so the prompt row
