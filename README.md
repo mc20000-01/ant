@@ -507,7 +507,7 @@ waiting for a line, so typing feels immediate without a busy loop.
 | Key | Action |
 |---|---|
 | **drag the mouse** over the console | selects text; the selection is drawn inverted (ink block, background-coloured letters) and follows the pointer across rows |
-| **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. Prints `^C copied N line(s)` |
+| **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. The copy is real ANSI: every `{n}` becomes a 24-bit `38;2;r;g;b` colour from the current theme, so it looks in your editor/terminal the way it looks on screen. The result is shown as `^C NL` in the command bar, not as a new console line |
 | **Ctrl+K** | interrupts: clears the pending line and sets the SIGINT flag. `sleep`, `walk` and the shell notice it; the shell prints `Interrupted` and drops the rest of the command |
 | PgUp / PgDn | scroll the console |
 | ↑ / ↓ | command history |
@@ -515,6 +515,13 @@ waiting for a line, so typing feels immediate without a busy loop.
 Ctrl+C and Ctrl+K are real DOM key events, so they arrive through `keylog`
 rather than the "key pressed?" blocks. The selection is cleared by any new
 output, because the text it pointed at has scrolled.
+
+The drag is polled by the **scheduler loop**, not the draw loop: the draw loop
+only wakes on dirty frames, which is why a drag looked dead before. If it still
+feels wrong, `sel` prints the raw numbers it is working from - mouse position,
+the row/column those map to, the selection ends, and the grid geometry
+(`t_x0`, `t_top`, `t_adv`, `t_line`) - which is enough to see whether the
+mapping or the painting is at fault.
 
 ## Shell
 

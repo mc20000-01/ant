@@ -231,8 +231,8 @@ def @vis_len(p_s) {
       i += 3;
     } else {
       i += 1;
+      n += 1;
     }
-    n += 1;
   }
   return n;
 }
@@ -250,8 +250,8 @@ def @take_vis(p_s, p_room) {
     } else {
       out = out ++ s.letter(i);
       i += 1;
+      n += 1;
     }
-    n += 1;
   }
   return out;
 }
@@ -1302,8 +1302,28 @@ def @sh_script(p_ino) {
 
 /* --------------------------------------------------------------- commands */
 
+/* Commands are matched case-insensitively so CLEAR and ls both work; Scratch
+   string comparisons ignore case anyway, this makes the intent explicit. */
+def @lc(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local k = 1;
+  local up = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  local lo = "abcdefghijklmnopqrstuvwxyz";
+  until i > length(s) {
+    k = 1;
+    until k > 26 || s.letter(i) == up.letter(k) {
+      k += 1;
+    }
+    if k <= 26 { out = out ++ lo.letter(k); } else { out = out ++ s.letter(i); }
+    i += 1;
+  }
+  return out;
+}
+
 def @sh_dispatch() {
-  local cmd = @sh_arg(0);
+  local cmd = @lc(@sh_arg(0));
   if cmd == "" { return; }
   switch cmd {
     case "help" { @cmd_help(); }
@@ -1313,6 +1333,7 @@ def @sh_dispatch() {
     case "history" { @cmd_history(); }
     case "kbdlog" { @cmd_kbdlog(); }
     case "keys" { @cmd_keys(); }
+    case "sel" { @cmd_sel(); }
     case "term" { @cmd_term(); }
     case "python" { @cmd_py(); }
     case "py" { @cmd_py(); }
@@ -3122,6 +3143,13 @@ def @kbd_reset() {
   }
 }
 
+def @cmd_sel() {
+  @emitln("mouse " ++ round(mouseX()) ++ "," ++ round(mouseY()) ++ " down " ++ mouseDown());
+  @emitln("hit " ++ @sel_hit() ++ " -> row " ++ @sel_row() ++ " col " ++ @sel_col());
+  @emitln("on " ++ sel_on ++ " drag " ++ sel_drag ++ " r1c1 " ++ sel_r1 ++ "," ++ sel_c1 ++ " r2c2 " ++ sel_r2 ++ "," ++ sel_c2);
+  @emitln("grid " ++ tty_cols ++ "x" ++ tty_rows ++ " x0 " ++ t_x0 ++ " top " ++ t_top ++ " adv " ++ t_adv ++ " line " ++ t_line);
+}
+
 def @cmd_keys() {
   @emitln("last: " ++ MistKeyHistoryExtension_lastKeyPressed());
   @emitln("down: " ++ MistKeyHistoryExtension_getKeysDown());
@@ -3149,6 +3177,7 @@ def @help_reset() {
   @help_add("history", "show command history");
   @help_add("kbdlog", "dump the keyboard debug log");
   @help_add("keys", "key history: last key, keys down, recent keys");
+  @help_add("sel", "selection state and mouse-to-cell mapping");
   @help_add("term", "run a shell command on the host through the terminal bridge");
   @help_add("python", "run a .py file in the embedded Python");
   @help_add("js", "evaluate JavaScript");
@@ -3332,6 +3361,7 @@ def @sched_loop() {
       load_t = timer();
       @load_sample();
     }
+    @sel_poll();
     @proc_sched();
     if clip_want == 1 {
       clip_want = 0;
@@ -4013,6 +4043,87 @@ def @cmd_time() {
 
 /* ------------------------------------------------------------- clipboard */
 
+/* Selection is polled here rather than in the draw loop: the draw loop only
+   wakes when something is dirty, and a drag has to be tracked every tick. */
+def @sel_hit() {
+  local y = round(mouseY());
+  local x = round(mouseX());
+  if y > t_top + t_line / 2 { return 0; }
+  if y < t_top - (tty_rows - 1) * t_line - t_line / 2 { return 0; }
+  if x < t_x0 - t_adv / 2 || x > t_x0 + tty_cols * t_adv { return 0; }
+  return 1;
+}
+
+def @sel_row() {
+  local r = floor((t_top + t_line / 2 - round(mouseY())) / t_line) + 1;
+  return max(1, min(tty_rows, r));
+}
+
+def @sel_col() {
+  local c = floor((round(mouseX()) - t_x0 + t_adv / 2) / t_adv) + 1;
+  return max(1, min(tty_cols, c));
+}
+
+def @sel_poll() {
+  local hit = 0;
+  if mouseDown() == 1 {
+    if sel_drag == 0 {
+      hit = @sel_hit();
+      if hit == 1 {
+        sel_drag = 1;
+        sel_on = 1;
+        sel_r1 = @sel_row();
+        sel_c1 = @sel_col();
+        sel_r2 = sel_r1;
+        sel_c2 = sel_c1;
+        tty_force = 1;
+        tty_dirty = 1;
+      }
+    } else if @sel_row() != sel_r2 || @sel_col() != sel_c2 {
+      sel_r2 = @sel_row();
+      sel_c2 = @sel_col();
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+  } else if sel_drag == 1 {
+    sel_drag = 0;
+    tty_force = 1;
+    tty_dirty = 1;
+  }
+}
+
+/* Visible-column slice that keeps the {n} colour markers, so the clipboard can
+   be rebuilt with ANSI instead of losing colour. */
+def @cut_vis(p_s, p_a, p_b) {
+  local s = "" ++ p_s;
+  local i = 1;
+  local m = length(s);
+  local col = 0;
+  local out = "";
+  until i > m {
+    if s.letter(i) == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @isdig_k(s.letter(i + 1)) == 1 {
+      if col >= p_a - 1 && col < p_b { out = out ++ @substr(s, i, i + 2); }
+      i += 3;
+    } else {
+      col += 1;
+      if col >= p_a && col <= p_b { out = out ++ s.letter(i); }
+      i += 1;
+    }
+  }
+  return out;
+}
+
+def @pal_json() {
+  local i = 1;
+  local out = "[";
+  until i > t_pal.length {
+    if i > 1 { out = out ++ ","; }
+    out = out ++ "\"" ++ item(t_pal, i) ++ "\"";
+    i += 1;
+  }
+  return out ++ "]";
+}
+
 def @screen_row_text(p_r) {
   local total = tty_log.length + 1;
   local ln = total - tty_rows + 1 - tty_scroll + p_r - 1;
@@ -4041,9 +4152,8 @@ def @plain_row(p_s) {
    screen. The selection is cleared afterwards so the highlight does not keep
    lying about what is on the clipboard. */
 def @clip_copy() {
-  local text = "";
+  local raw = "";
   local r = 1;
-  local line = "";
   local rlo = 0;
   local rhi = 0;
   local a = 0;
@@ -4054,30 +4164,30 @@ def @clip_copy() {
     rhi = max(sel_r1, sel_r2);
     until r > tty_rows {
       if r >= rlo && r <= rhi {
-        line = @plain_row(@screen_row_text(r));
         a = @sel_cmin(r);
         b = @sel_cmax(r);
-        if b > length(line) { b = length(line); }
-        if a < 1 { a = 1; }
-        if b >= a { text = text ++ @substr(line, a, b - a + 1); }
-        if r < rhi { text = text ++ "\n"; }
+        raw = raw ++ @cut_vis(@screen_row_text(r), a, b);
+        if r < rhi { raw = raw ++ "\n"; }
       }
       r += 1;
     }
     n = rhi - rlo + 1;
     sel_on = 0;
+    sel_drag = 0;
     tty_force = 1;
     tty_dirty = 1;
   } else {
     until r > tty_rows {
-      text = text ++ @plain_row(@screen_row_text(r));
-      if r < tty_rows { text = text ++ "\n"; }
+      raw = raw ++ @screen_row_text(r);
+      if r < tty_rows { raw = raw ++ "\n"; }
       r += 1;
     }
     n = tty_rows;
   }
-  keylog.putText(TEXT: text);
-  @emitln("^C copied " ++ n ++ " line(s)");
+  keylog.copyAnsi(TEXT: raw, PALETTE: @pal_json());
+  bar_note = "^C " ++ n ++ "L";
+  bar_dirty = 1;
+  tty_dirty = 1;
 }
 
 /* The selection geometry is also needed here to know which columns to cut;

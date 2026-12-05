@@ -363,6 +363,15 @@
             }
           },
           {
+            opcode: 'copyAnsi',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'copy [TEXT] as ANSI, palette [PALETTE]',
+            arguments: {
+              TEXT: { type: Scratch.ArgumentType.STRING, defaultValue: '' },
+              PALETTE: { type: Scratch.ArgumentType.STRING, defaultValue: '[]' }
+            }
+          },
+          {
             opcode: 'getText',
             blockType: Scratch.BlockType.REPORTER,
             text: 'whole log'
@@ -399,6 +408,37 @@
     clear () { this.lines.length = 0; this.add('keylog: cleared'); }
     record (args) { this.recording = String((args && args.ON) || '1') !== '0'; return ''; }
     autocopy (args) { this.autoCopy = String((args && args.ON) || '1') !== '0'; return ''; }
+    /* The console keeps colour as {0}..{7} markers; pasted text needs real
+       ANSI so the copy looks like the screen. */
+    copyAnsi (args) {
+      const text = String((args && args.TEXT) || '');
+      let palette = [];
+      try { palette = JSON.parse(String((args && args.PALETTE) || '[]')); } catch (e) { palette = []; }
+      const rgb = palette.map(hex => {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+        if (!m) return null;
+        const n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      });
+      const ESC = '\u001b';
+      let out = ESC + '[0m';
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        if (ch === '{' && text[i + 2] === '}' && /[0-9]/.test(text[i + 1])) {
+          const c = rgb[Number(text[i + 1])];
+          out += c ? ESC + '[38;2;' + c[0] + ';' + c[1] + ';' + c[2] + 'm' : ESC + '[0m';
+          i += 2;
+        } else if (ch === '\n') {
+          out += ESC + '[0m\n';
+        } else {
+          out += ch;
+        }
+      }
+      out += ESC + '[0m';
+      this.writeClipboardRaw(out);
+      return '';
+    }
+
     getText () { return this.text(); }
     lastKey () { return this.last; }
     lastKeyCode () { return this.lastCode; }

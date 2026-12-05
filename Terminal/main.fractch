@@ -121,6 +121,7 @@ def @kbd_dom_key(p_k) {
 def @kbd_type(p_ch) {
   local ch = p_ch;
   irq_kbd += 1;
+  bar_note = "";
   if length(kbd_line) >= tty_cols - 1 { return; }
   kbd_line = kbd_line ++ ch;
   bar_dirty = 1;
@@ -133,6 +134,7 @@ def @kbd_back() {
 }
 
 def @kbd_enter() {
+  bar_note = "";
   append(kbd_lines, kbd_line);
   kbd_line = "";
   kbd_hist_i = 0;

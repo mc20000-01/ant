@@ -56,19 +56,6 @@ when flag {
       bar_dirty = 0;
       @draw_bar();
     }
-    /* Drag to select console text; the selection is drawn inverted and
-       Ctrl+C copies it. */
-    if mouseDown() == 1 {
-      if sel_drag == 0 {
-        if @sel_hit() == 1 { @sel_start(); }
-      } else {
-        @sel_move();
-      }
-    } else if sel_drag == 1 {
-      sel_drag = 0;
-      tty_force = 1;
-      tty_dirty = 1;
-    }
     if boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
@@ -120,6 +107,10 @@ def @draw_all() {
   local text = "";
   if tty_force == 1 {
     tty_force = 0;
+    /* A forced repaint wipes the whole stage with the pen, chrome included,
+       so both bars have to come back or the screen looks broken. */
+    status_dirty = 1;
+    bar_dirty = 1;
     clear(tty_shown);
     until r >= tty_rows {
       append(tty_shown, "");
@@ -354,6 +345,8 @@ def @draw_bar_text() {
   local line = kbd_line;
   local n = 0;
   local m = 1;
+  local j = 1;
+  local bn = 0;
   if pwd_mask == 1 {
     line = "";
     until m > length(kbd_line) {
@@ -367,6 +360,13 @@ def @draw_bar_text() {
   until c > n {
     @draw_glyph(line.letter(c), c, t_bar, t_ink);
     c += 1;
+  }
+  if bar_note != "" {
+    bn = max(1, tty_cols - length(bar_note) + 1);
+    until j > length(bar_note) || bn + j - 1 > tty_cols {
+      @draw_glyph(bar_note.letter(j), bn + j - 1, t_bar, item(t_pal, 5));
+      j += 1;
+    }
   }
   if kb_want == 1 {
     penUp;
