@@ -9,7 +9,11 @@ carry the antknl identity.
 
 ## Play it
 
-<https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless>
+[antknl in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless)
+
+```
+https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless
+```
 
 Opens the committed build straight from `main` with 1200 fps, turbo and no
 limits, so every push is live. Boot line: `console=tty0 root=/dev/vda1 rw osk=1`
