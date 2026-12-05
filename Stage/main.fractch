@@ -7,6 +7,11 @@
 
 use "pen";
 use "keylog" from "extensions/keylog.js";
+/* Third-party extensions load from their own URL, never from a vendored file.
+   fractch keeps the URL in the project text but does not write it to
+   extensionURLs, so tools/exturls.py injects it from extensions/urls.json at
+   build time; that mapping is what makes MistWarp fetch it. */
+use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 
 stage tempo 30 volume 100 video off transparency 0;
 
@@ -135,6 +140,16 @@ var walk_sx = [];
 /* 1 while walk owns the keyboard, so Terminal leaves the key queues alone. */
 var walk_on = 0;
 var kbd_dom_prev = 0;
+/* Boot flags, settable from the boot command line or the play URL. */
+var boot_morelog = 0;
+var boot_theme = "";
+var boot_user = "";
+var boot_wrap = 1;
+var boot_syntax = 1;
+/* Allocator counters behind /proc/meminfo and /proc/vmstat. */
+var mem_faults = 0;
+var mem_frees = 0;
+var mem_pages = 0;
 var tty_col = 0;
 var tty_dirty = 0;
 var tty_force = 1;

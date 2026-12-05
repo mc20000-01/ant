@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build antknl.sb3 from the source folders and make the archive reproducible.
-# Identical sources now produce identical bytes, so a commit only shows a new
-# .sb3 when the project actually changed.
+# Third-party extensions are referenced by their own URL (extensionURLs);
+# keylog.js lives in this repo and is embedded as a data URL.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

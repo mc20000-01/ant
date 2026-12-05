@@ -9,15 +9,48 @@ carry the antknl identity.
 
 ## Play it
 
-[antknl in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless)
+[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0)
+
+[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1)
 
 ```
-https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless
+all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0
+all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1
 ```
 
 Opens the committed build straight from `main` with 1200 fps, turbo and no
-limits, so every push is live. Boot line: `console=tty0 root=/dev/vda1 rw osk=1`
-(add `font=1|2|3` or `quiet`).
+limits, so every push is live. The link also carries the boot flags as query
+parameters, so one URL configures the whole boot.
+
+### Boot flags
+
+Flags are read from the URL query (Search Params extension) and override the
+boot command line, so a link can flip any of them. A query value of `0`, `off`,
+`no` or `false` means off; anything else means on.
+
+| Flag | Values | Effect |
+|---|---|---|
+| `onscrkey` (also `osk`) | `0`/`1` | show the clickable on-screen keyboard |
+| `font` | `1`/`2`/`3` | console text size (76x37, 38x18, 25x12 cells) |
+| `quiet` | `0`/`1` | suppress the echoed boot log |
+| `morelog` (also `morelogging`) | `0`/`1` | extra boot lines: scheduler, theme, font, inodes |
+| `loginattemptuser` (also `login`) | user name | skip the login prompt and log in as that user |
+| `theme` | `mint`, `indigo`, ..., `butter` | palette to boot with (writes `/etc/theme`) |
+| `wrap` | `0`/`1` | `walk` starts with word wrap |
+| `syntax` | `0`/`1` | `walk` starts with syntax colouring |
+
+The boot command line still works when there is no URL: `console=tty0
+root=/dev/vda1 rw osk=1 font=2 quiet`. URL parameters win over it.
+
+Third-party extensions come from their own URL, never a local copy:
+`use "zxmushroom63searchparams" from
+"https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";` is written to
+`extensionURLs`, so MistWarp fetches Search Params from upstream (it is
+sandboxed, so there is no approval prompt). `pen` is built into the runtime.
+
+The one extension written here is `extensions/keylog.js` (the DOM keyboard
+bridge and `dbout` clipboard), and only that is embedded in the build as a data
+URL, so it works offline with no hosting.
 
 The `.sb3` is a build artifact. The text is the source of truth.
 
@@ -356,7 +389,7 @@ marks a row `gone` instead of shifting indices, so paths and cwd never break.
 
 `/proc` entries are generated on read (`cpuinfo`, `meminfo`, `uptime`,
 `version`, `loadavg`, `mounts`, `filesystems`, `cmdline`, `stat`,
-`interrupts`).
+`interrupts`, `vmstat`).
 
 The accounting behind them is real, not cosmetic:
 
@@ -367,6 +400,15 @@ The accounting behind them is real, not cosmetic:
 - `loadavg` is an exponential average of the runnable count sampled once a
   second with 1, 5 and 15 minute constants, printed as `0.07 0.02 0.01
   1/5 <last pid>` — the same shape Linux uses.
+- `vmstat` counts page allocations, frees and faults straight from the frame
+  allocator (`pgfault`, `pgfree`, `pgalloc`, `nr_free_pages`).
+- `meminfo` reports MemUsed, Slab (the 32 frames the kernel reserves at reset),
+  PageTables/Shmem as 0, an antknl-specific `MemLargestFree` (longest free run,
+  the fragmentation figure) and `PageFaults`.
+- `ps` shows PID/PPID/state/nice/CPU/command; `top` adds a `cpu NN% busy`
+  header, load, context switches and a per-process bar.
+- Priority is real: negative nice (kernel threads) runs two quanta per tick,
+  nice 0 runs one, positive nice runs every other tick.
 - `/proc/uptime` second field is idle ticks / 100.
 
 Ticks are split by kind: a task with negative nice (`kthreadd`, `kworker/0`,

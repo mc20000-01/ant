@@ -372,6 +372,7 @@ def @fs_reset() {
   @fs_add(proc, "version", "proc", "version", 444);
   @fs_add(proc, "loadavg", "proc", "loadavg", 444);
   @fs_add(proc, "stat", "proc", "stat", 444);
+  @fs_add(proc, "vmstat", "proc", "vmstat", 444);
   @fs_add(proc, "interrupts", "proc", "interrupts", 444);
   @fs_add(proc, "mounts", "proc", "mounts", 444);
   @fs_add(proc, "filesystems", "proc", "filesystems", 444);
@@ -678,16 +679,42 @@ def @mem_alloc(p_pid, p_n) {
     i += 1;
   }
   @mem_recount();
+  mem_faults += got;
+  mem_pages += got;
   return got;
 }
 
 def @mem_release(p_pid) {
   local i = 1;
+  local f = 0;
   until i > mem_total {
-    if item(mem_frames, i) == p_pid { replace(mem_frames, i, -1); }
+    if item(mem_frames, i) == p_pid {
+      replace(mem_frames, i, -1);
+      f += 1;
+    }
     i += 1;
   }
+  mem_frees += f;
+  mem_pages -= f;
+  if mem_pages < 0 { mem_pages = 0; }
   @mem_recount();
+}
+
+/* Longest run of free frames, the allocator's fragmentation figure. */
+def @mem_largest() {
+  local i = 1;
+  local run = 0;
+  local best = 0;
+  until i > mem_total {
+    if item(mem_frames, i) == -1 {
+      run += 1;
+      if run > best { best = run; }
+    } else {
+      run = 0;
+    }
+    i += 1;
+  }
+  return best * mem_page_kb;
 }
 
 def @mem_free_kb() {
@@ -707,7 +734,9 @@ def @proc_text(p_key) {
   if k == "cpuinfo" {
     out = "processor       : 0\nvendor_id       : antknlVM\nmodel name      : antknl-vm virtual CPU\ncpu MHz         : 30.000\ncache size      : 64 KB\nflags           : fpu vme de pse tsc msr\n";
   } else if k == "meminfo" {
-    out = "MemTotal:       " ++ @mem_total_kb() ++ " kB\nMemFree:        " ++ @mem_free_kb() ++ " kB\nMemAvailable:   " ++ @mem_free_kb() ++ " kB\nBuffers:        0 kB\nCached:         0 kB\nSwapTotal:      0 kB\nPageSize:       " ++ mem_page_kb ++ " kB\n";
+    out = "MemTotal:       " ++ @mem_total_kb() ++ " kB\nMemFree:        " ++ @mem_free_kb() ++ " kB\nMemAvailable:   " ++ @mem_free_kb() ++ " kB\nMemUsed:        " ++ mem_used * mem_page_kb ++ " kB\nBuffers:        0 kB\nCached:         0 kB\nSlab:           " ++ 32 * mem_page_kb ++ " kB\nPageTables:     0 kB\nShmem:          0 kB\nMemLargestFree: " ++ @mem_largest() ++ " kB\nPageSize:       " ++ mem_page_kb ++ " kB\nPageFaults:     " ++ mem_faults ++ "\nSwapTotal:      0 kB\n";
+  } else if k == "vmstat" {
+    out = "pgfault " ++ mem_faults ++ "\npgfree " ++ mem_frees ++ "\npgalloc " ++ mem_pages ++ "\npgmajfault 0\nnr_free_pages " ++ (mem_total - mem_used) ++ "\n";
   } else if k == "uptime" {
     out = timer() ++ " " ++ cpu_idle / 100 ++ "\n";
   } else if k == "version" {
@@ -884,18 +913,26 @@ def @proc_table(p_long) {
   local st = "";
   local line = "";
   local pc = 0;
-  @emitln("PID PPID S CPU CMD");
+  @emitln("PID PPID S PRI CPU CMD");
   until i > n {
     st = item(proc_state, i);
     if p_long == 0 || st != "gone" {
       pc = 0;
       if tick > 0 { pc = round(item(proc_cpu, i) * 100 / tick); }
       line = @padl(item(proc_pid, i), 3) ++ " " ++ @padl(item(proc_ppid, i), 4);
-      line = line ++ " " ++ @proc_state_letter(st) ++ " " ++ @padl(pc, 3) ++ " " ++ item(proc_name, i);
+      line = line ++ " " ++ @proc_state_letter(st) ++ " " ++ @padl(item(proc_prio, i), 3);
+      line = line ++ " " ++ @padl(pc, 3) ++ " " ++ item(proc_name, i);
       @emitln(line);
     }
     i += 1;
   }
+}
+
+/* Share of CPU ticks that were not idle. */
+def @cpu_pct() {
+  local tot = cpu_user + cpu_sys + cpu_idle;
+  if tot == 0 { return 0; }
+  return round((cpu_user + cpu_sys) * 100 / tot);
 }
 
 def @proc_top() {
@@ -904,15 +941,16 @@ def @proc_top() {
   local pc = 0;
   local bars = 0;
   @emitln("top - up " ++ @proc_uptime() ++ ", " ++ n ++ " tasks");
-  @emitln("PID %CPU  MEM  COMMAND");
+  @emitln("cpu " ++ @cpu_pct() ++ "% busy  load " ++ @proc_load() ++ "  ctxt " ++ ctx_sw);
+  @emitln("PID PRI %CPU  MEM  COMMAND");
   until i > n {
     pc = 0;
     if tick > 0 { pc = round(item(proc_cpu, i) * 100 / tick); }
     bars = min(8, round(pc / 4));
-    @emitln(@padl(item(proc_pid, i), 3) ++ @padr(" " ++ pc, 5) ++ @padr(" " ++ item(proc_mem, i) ++ "K", 5) ++ item(proc_name, i) ++ " " ++ @rep("#", bars));
+    @emitln(@padl(item(proc_pid, i), 3) ++ @padl(item(proc_prio, i), 4) ++ @padr(" " ++ pc, 5) ++ @padr(" " ++ item(proc_mem, i) ++ "K", 5) ++ item(proc_name, i) ++ " " ++ @rep("#", bars));
     i += 1;
   }
-  @emitln("load: " ++ @proc_load());
+  @emitln("user " ++ cpu_user ++ " sys " ++ cpu_sys ++ " idle " ++ cpu_idle);
 }
 
 def @proc_kill(p_pid, p_sig) {
@@ -2888,8 +2926,11 @@ def @cmd_walk() {
   walk_path = path;
   walk_name = @fs_basename(path);
   walk_hi_on = 0;
-  if length(path) > 8 && @substr(path, length(path) - 8, 9) == ".fractch" { walk_hi_on = 1; }
-  if length(path) > 3 && @substr(path, length(path) - 2, 3) == ".sh" { walk_hi_on = 1; }
+  if boot_syntax == 1 {
+    if length(path) > 8 && @substr(path, length(path) - 8, 9) == ".fractch" { walk_hi_on = 1; }
+    if length(path) > 3 && @substr(path, length(path) - 2, 3) == ".sh" { walk_hi_on = 1; }
+  }
+  walk_wrap = boot_wrap;
   @split_lines(@fs_read(ino), walk_lines);
   if walk_lines.length == 0 { append(walk_lines, ""); }
   walk_r = 1;
@@ -3139,6 +3180,7 @@ def @status_update() {
 def @boot_parse() {
   local at = 0;
   local ch = "";
+  local q = "";
   boot_quiet = 0;
   boot_osk = 0;
   if @idx(boot_cmdline, "quiet") > 0 { boot_quiet = 1; }
@@ -3150,6 +3192,40 @@ def @boot_parse() {
     if ch == "2" { font_px = 2; }
     if ch == "3" { font_px = 3; }
   }
+  /* The play URL overrides the command line, so one link can flip any flag. */
+  q = @url_flag("font");
+  if q == "1" { font_px = 1; }
+  if q == "2" { font_px = 2; }
+  if q == "3" { font_px = 3; }
+  q = @url_flag("onscrkey");
+  if q == "" { q = @url_flag("osk"); }
+  if q != "" { boot_osk = @flag_on(q); }
+  q = @url_flag("quiet");
+  if q != "" { boot_quiet = @flag_on(q); }
+  q = @url_flag("morelog");
+  if q == "" { q = @url_flag("morelogging"); }
+  if q != "" { boot_morelog = @flag_on(q); }
+  q = @url_flag("theme");
+  if q != "" { boot_theme = q; }
+  q = @url_flag("loginattemptuser");
+  if q == "" { q = @url_flag("login"); }
+  if q != "" { boot_user = q; }
+  q = @url_flag("wrap");
+  if q != "" { boot_wrap = @flag_on(q); }
+  q = @url_flag("syntax");
+  if q != "" { boot_syntax = @flag_on(q); }
+}
+
+/* URL query value through the Search Params extension, "" when absent. */
+def @url_flag(p_name) {
+  return zxmushroom63searchparams.searchparam(ID: p_name);
+}
+
+/* "0", "off", "no" and "false" are off; anything else counts as on. */
+def @flag_on(p_v) {
+  local v = "" ++ p_v;
+  if v == "0" || v == "off" || v == "false" || v == "no" { return 0; }
+  return 1;
 }
 
 /* Split the font table into rows once, so drawing a glyph is one item() call
@@ -3224,6 +3300,7 @@ def @boot() {
   local motd = 0;
   local last = 0;
   local os = 0;
+  local ti = 0;
   reboot_flag = 0;
   powered_off = 0;
   panicked = 0;
@@ -3291,6 +3368,13 @@ def @boot() {
   sh_cwd = 1;
   status_tick = 0;
   @theme_load();
+  if boot_theme != "" {
+    ti = @theme_index(boot_theme);
+    if ti > 0 {
+      @theme_apply(ti);
+      @theme_save();
+    }
+  }
   @status_update();
 
   @klog(kernel_banner, 1);
@@ -3302,17 +3386,31 @@ def @boot() {
   @klog("devtmpfs: mounted on /dev", 1);
   @klog("tmpfs: mounted on /tmp (size=64K)", 1);
   @klog("init: launched /bin/sh as pid 1", 1);
+  if boot_morelog == 1 {
+    @klog("sched: " ++ proc_pid.length ++ " tasks, runq " ++ proc_running, 0);
+    @klog("theme: " ++ theme_cur ++ " ink=" ++ item(t_pal, 1) ++ " bg=" ++ item(t_pal, 8), 0);
+    @klog("font: 5x7 px=" ++ t_px ++ " tty " ++ tty_cols ++ "x" ++ tty_rows, 0);
+    @klog("antknlfs: " ++ fs_name.length ++ " inodes, " ++ @mem_free_kb() ++ "K free", 0);
+  }
   wait 0.2;
   @tty_write("");
   @tty_newline();
   @tty_write("antknl 1.0.0 tty0");
   @tty_newline();
   wait 0.15;
-  @tty_write(hostname ++ " login: " ++ sh_user);
-  @tty_newline();
-  wait 0.15;
-  @tty_write("Password: ********");
-  @tty_newline();
+  if boot_user != "" {
+    /* loginattemptuser=<name>: skip the prompt and log straight in. */
+    sh_user = boot_user;
+    if sh_user == "root" { sh_uid = 0; } else { sh_uid = 1000; }
+    @tty_write(hostname ++ " auto-login: " ++ sh_user);
+    @tty_newline();
+  } else {
+    @tty_write(hostname ++ " login: " ++ sh_user);
+    @tty_newline();
+    wait 0.15;
+    @tty_write("Password: ********");
+    @tty_newline();
+  }
   @tty_newline();
   motd = @fs_child(@fs_child(1, "etc"), "motd");
   @tty_write("Last login: today on tty0\n\n");
