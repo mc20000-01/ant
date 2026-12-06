@@ -36,6 +36,16 @@
   class KeyLog {
     constructor (runtime) {
       this.runtime = runtime;
+      /* The project asks for the warp timer: a runaway "run without screen
+         refresh" loop pauses instead of freezing the page. TurboWarp only
+         enables it in the editor, and neither the project settings comment nor
+         the Runtime Options extension can reach compiler options, so set it
+         here - at project load, before the green flag compiles a script. */
+      try {
+        if (Scratch.vm && Scratch.vm.setCompilerOptions) {
+          Scratch.vm.setCompilerOptions({ warpTimer: true });
+        }
+      } catch (e) { /* runtime without compiler options */ }
       this.lines = [];
       this.recording = true;
       this.autoCopy = false;
@@ -44,8 +54,12 @@
       this.lastCode = '';
       this.onKeyDown = this.onKeyDown.bind(this);
       this.onKeyUp = this.onKeyUp.bind(this);
+      this.onPaste = this.onPaste.bind(this);
       window.addEventListener('keydown', this.onKeyDown, true);
       window.addEventListener('keyup', this.onKeyUp, true);
+      /* Ctrl+V: the terminal has no text field, so the browser's paste event is
+         turned into ordinary key tokens here. */
+      window.addEventListener('paste', this.onPaste, true);
       /* The top bar shows a clock and the battery; the battery API is async and
          only needs asking once, so cache the last answer and refresh it on the
          usual level events. */
@@ -84,6 +98,42 @@
       queue.value.push(key);
       while (queue.value.length > 64) queue.value.shift();
       this.setStageVar('kbd_dom_ok', 1);
+    }
+
+    /* Paste needs no clipboard permission: the paste event carries the text.
+       One item per character is exactly what the terminal's key scan reads,
+       and a newline becomes Enter so a pasted command runs. */
+    pasteText (text) {
+      const body = String(text == null ? '' : text);
+      if (!body) return 0;
+      const queue = this.stageLookup('kbd_dom', 'list');
+      if (!queue || !Array.isArray(queue.value)) return 0;
+      let added = 0;
+      for (const ch of body) {
+        if (ch === '\r') continue;
+        queue.value.push(ch === '\n' ? 'Enter' : ch);
+        added += 1;
+      }
+      while (queue.value.length > 4096) queue.value.shift();
+      this.setStageVar('kbd_dom_ok', 1);
+      return added;
+    }
+
+    onPaste (e) {
+      const focused = document.activeElement;
+      if (focused && (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA' ||
+          focused.isContentEditable)) return;
+      const data = e.clipboardData || window.clipboardData;
+      if (!data) return;
+      const text = data.getData('text/plain') || data.getData('Text');
+      if (!text) return;
+      e.preventDefault();
+      const n = this.pasteText(text);
+      if (n > 0) {
+        this.events += 1;
+        this.last = 'paste';
+        this.add(this.stamp() + ' paste chars=' + n);
+      }
     }
 
     stamp () {

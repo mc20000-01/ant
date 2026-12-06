@@ -9,7 +9,8 @@ use "pen";
 use "keylog" from "extensions/keylog.js";
 /* Third-party extensions load from their own URL, never from a vendored file:
    fractch writes the https URL straight into extensionURLs, so MistWarp fetches
-   the upstream copy. Only our own keylog.js is embedded (as a data URL). */
+   the    upstream copy. Only our own keylog.js, net.js, jsrun.js and img2bmp.js are
+   embedded (as data URLs), so they work offline with no hosting. */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
 use "MistKeyHistoryExtension" from "https://extensions.mistium.com/featured/KeyHistory.js";
@@ -18,11 +19,12 @@ use "advancedtimers" from "https://marketplace.sdisk.us/api/v1/@sandisk/advanced
 use "iframePlus" from "https://extensions.mistium.com/featured/Iframe+.js";
 use "MistiumPython" from "https://extensions.mistium.com/featured/Python.js";
 use "githubAPI" from "https://extensions.mistium.com/featured/Github.js";
-use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
+use "jsrun" from "extensions/jsrun.js";
 use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
+/* Ensures the console keeps turbo, 1200 fps, high quality pen and no misc
+   limits at boot, even when the URL does not carry them. */
+use "runtimeoptions" from "https://extensions.turbowarp.org/runtime-options.js";
 use "net" from "extensions/net.js";
-/* Our own image converter: any browser-decodable format (and SVG through
-   canvg) to a BMP data URL, usable from blocks and other extensions. */
 use "img2bmp" from "extensions/img2bmp.js";
 
 var pwd_mask = 0;
@@ -76,17 +78,28 @@ var tty_img_cells = [];
    fetch can run inside a caller's own tmp_list loop. */
 var tty_img_tmp = [];
 var tty_img_h = 4;
-/* Pen cells per character cell in each direction. 4 means every character in
-   an image line holds a 4x4 picture tile, so a four-row image is 16 raster rows
-   and stays sharp at any font size. */
-var tty_img_sub = 4;
+/* Image quality, `cfg image 1..4`: 1 puts a 4x4 block of pen cells in every
+   character cell of an image line, 4 (the default) puts a 20x20 block, and 2/3
+   step between them. The kernel lowers it per picture when the source has
+   fewer pixels than the requested raster, so a tiny icon never gets upscaled. */
+var cfg_image = 4;
+var tty_img_steps = [4, 9, 15, 20];
+/* Pen cells per character cell used by the last image, and the width of its
+   raster row. Images can differ (the source resolution caps them), so each
+   one stores its own step and stride for Draw. */
+var tty_img_step = [];
+var tty_img_w = [];
+/* Configured maximum; @tty_img_line replaces it with the per-image step. */
+var tty_img_sub = 20;
 var pv_shown = [];
+var pv_s_shown = [];
 /* Pointer over a link row: last mouse cell, so hover only fires on movement. */
 var web_mx = -999;
 var web_my = -999;
 var web_click = 0;
 var web_hover = 0;
 var web_down = 0;
+var web_sb_down = 0;
 /* One top bar for every app: name, subject, extra data and a close box. */
 var top_on = 1;
 var top_app = "antknl";
@@ -145,11 +158,12 @@ var sc_count = 0;
 
 var tty_rows = 19;
 var tty_cols = 38;
-/* Console text size: 2 = 10x14 glyphs on a 12x16 cell (38x19), 1 = half
-   again (5x7 glyphs on a 6x8 cell, 76x38). Change it and click the green
-   flag; the kernel re-derives the grid and the draw sprite the pitch. */
-var font_px = 2;
-var t_px = 2;
+/* Console text size: 1.5 (the default) is 7.5x10.5 glyphs on a 9x12 cell
+   (50x24), 2 = 10x14 on a 12x16 cell (38x19), 1 = 5x7 on a 6x8 cell (76x38).
+   Change it and click the green flag; the kernel re-derives the grid and the
+   draw sprite the pitch. */
+var font_px = 1.5;
+var t_px = 1.5;
 /* Layout, computed at boot from t_px so the kernel and the draw sprite agree.
    The input line is the live console row now, so only the status row is fixed
    to the floor of the stage. */
@@ -351,6 +365,7 @@ var proc_exit = [];
 var mem_frames = [];
 
 var sh_tok = [];
+var sh_tok_raw = [];
 var sh_out = [];
 var sh_pipe = [];
 var sh_in = [];
@@ -373,4 +388,4 @@ var help_desc = [];
 
 comment """Configuration for https://turbowarp.org/
 You can move, resize, and minimize this comment, but don't edit it by hand. This comment can be deleted to remove the stored settings.
-{"framerate":1200,"runtimeOptions":{"miscLimits":false},"turbo":true} // _twconfig_""" at -240, 180 size 420x110;
+{"framerate":1200,"runtimeOptions":{"miscLimits":false},"turbo":true,"hq":true,"warpTimer":true} // _twconfig_""" at -240, 180 size 420x110;

@@ -9,13 +9,13 @@ carry the antknl identity.
 
 ## Play it
 
-[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
+[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
 
-[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0)
+[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0)
 
 ```
-all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=2&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0
-all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=2&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0
+all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0
+all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0
 ```
 
 Opens the committed build straight from `main` with 1200 fps, turbo and no
@@ -31,7 +31,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | Flag | Values | Effect |
 |---|---|---|
 | `onscrkey` (also `osk`) | `0`/`1` | show the clickable on-screen keyboard |
-| `font` | `1`/`2`/`3` | console text size (76x37, 38x18, 25x12 cells) |
+| `font` | `1`-`3` in 0.5 steps | console text size (76x37 at 1, 50x27 at 1.5, 38x18 at 2, 25x12 at 3; the on-screen keyboard takes three rows) |
 | `quiet` | `0`/`1` | suppress the echoed boot log |
 | `morelog` (also `morelogging`) | `0`/`1` | extra boot lines: scheduler, theme, font, inodes |
 | `loginattemptuser` (also `login`) | user name | pre-fill the login name; the vault password is still required |
@@ -40,13 +40,32 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `syntax` | `0`/`1` | `walk` starts with syntax colouring |
 | `css` | `0`/`1` | page colours in `browse` (default on; `0` = theme only) |
 | `topbar` (also `bar`) | `0`/`1` | show the top bar (default on) |
+| `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20 |
 | `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
 
 The boot command line still works when there is no URL: `console=tty0
 root=/dev/vda1 rw osk=1 font=2 quiet`. URL parameters win over it.
 
-Third-party extensions come from their own URL, never a local copy, and the
-https URL is written to `extensionURLs` so MistWarp fetches it:
+### Runtime settings: high quality pen and warp timer
+
+The Stage carries the `// _twconfig_` comment TurboWarp reads on load. Besides
+1200 fps, turbo and no misc limits it asks for high quality pen (`hq`) and the
+warp timer (`warpTimer`). At boot the kernel also sets turbo, 1200 fps, high
+quality pen and unlimited misc limits through the **Runtime Options**
+extension, so a bare URL cannot leave the console on the wrong renderer.
+
+- [High Quality Pen](https://docs.turbowarp.org/high-quality-pen) renders the
+  pen at the stage's real resolution instead of 480x360. That is what makes a
+  20x20 image cell worth drawing: at 480x360 the picture is scaled back down.
+- [Warp Timer](https://docs.turbowarp.org/warp-timer) pauses a runaway "run
+  without screen refresh" loop instead of freezing the page. TurboWarp only
+  enables it in the editor and its current `_twconfig_` parser ignores the
+  `warpTimer` key, so `extensions/keylog.js` also sets the compiler option as
+  it loads. Every script compiled after that (boot, shell, apps) runs with it.
+
+Extensions are declared in `Stage/main.fractch` with `use`, and fractch writes
+each URL into `extensionURLs` so the runtime fetches the upstream copy. Our own
+four are embedded as data URLs, so they work offline with no hosting:
 
 | Extension | URL |
 |---|---|
@@ -58,14 +77,16 @@ https URL is written to `extensionURLs` so MistWarp fetches it:
 | Iframe Plus | `https://extensions.mistium.com/featured/Iframe+.js` |
 | Python | `https://extensions.mistium.com/featured/Python.js` |
 | GitHub API | `https://extensions.mistium.com/featured/Github.js` |
-| EvalPlus | `https://extensions.mistium.com/featured/EvalPlus.js` |
+| JS (`js` command) | jsrun (this project) at `extensions/jsrun.js`, embedded as a data URL: eval in the page, console capture, and executable script/style tags |
 | Input Manager | `https://extensions.mistium.com/files/InputManager.js` |
+| Runtime Options | `https://extensions.turbowarp.org/runtime-options.js` |
+| keylog (this project) | embedded data URL, `extensions/keylog.js` |
 | net (this project) | embedded data URL, `extensions/net.js` |
 | img2bmp (this project) | embedded data URL, `extensions/img2bmp.js`: any browser-decodable image (and SVG through canvg) to a BMP data URL |
 
-`pen` is built into the runtime. Drives, Key History, Terminal, net and the
-other Mistium tools refuse to run sandboxed, so MistWarp asks once per load,
-exactly like `keylog`.
+`pen` is built into the runtime. Drives, Key History, Terminal, Runtime Options,
+net and the other Mistium tools refuse to run sandboxed, so MistWarp asks once
+per load, exactly like `keylog`.
 
 Not loaded on purpose: **Optimised Blocks**. Its `add blocks to function` takes
 a block stack, and fractch text has no way to hand it one - I tested the
@@ -73,11 +94,6 @@ documented `ext.add(...) { ... }` C-block form, plus `SUBSTACK` and `BLOCKS`
 labels, and every variant is rejected by the parser. Loading it would only add
 a fetch and an approval prompt for something the kernel cannot call. The timer
 half of the idea is used (see `time` and the boot measurement below).
-
-The extensions written here are `extensions/keylog.js` (the DOM keyboard
-bridge and `dbout` clipboard), `extensions/net.js` and `extensions/img2bmp.js`;
-they are embedded in the build as data URLs, so they work offline with no
-hosting.
 
 The `.sb3` is a build artifact. The text is the source of truth.
 
@@ -126,13 +142,13 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
 
 ## Console
 
-- 5x7 bitmap font (95 glyphs, ASCII 32-126, upper and lower case). At the
-  default `font_px = 2` that is a 10x14 character on a 12x16 cell and a 38 x 18
-  grid (17 rows when the on-screen keyboard is on). The font table is data in
+- 5x7 bitmap font (95 glyphs, ASCII 32-126, upper and lower case). The
+  default `font_px = 1.5` draws 7.5x10.5 characters on a 9x12 cell, a 50 x 27
+  grid (24 rows with the on-screen keyboard on). The font table is data in
   `Stage/main.fractch`.
 - Text size is the stage variable `font_px`: `1` gives 5x7 characters on a 6x8
-  cell (76 x 37 grid), `2` is the default, `3` gives 15x21 characters on an 18x24
-  cell (25 x 12 grid). Set it and click the green flag, or pass `font=N` on the
+  cell (76 x 37 grid), `1.5` is the default (50 x 27, 24 with the keyboard), `2` gives 10x14 on a
+  12x16 cell (38 x 18), `3` gives 15x21 on an 18x24 cell (25 x 12). Set it and click the green flag, or pass `font=N` on the
   boot command line: the kernel re-derives the pitch, `tty_cols`/`tty_rows` and
   the pen size. Only the status row is pinned (to the floor of the stage); the
   console and the on-screen keyboard grow upwards from it.
@@ -416,7 +432,7 @@ keyboard - letters on top, `1234567890/ <>` below, where `<` is Backspace and
 |---|---|
 | `quiet` | dmesg lines are recorded but not echoed to the console |
 | `osk=1` / `osk=0` | show the on-screen keyboard band, and reserve two rows for it |
-| `font=1` / `font=2` / `font=3` | console text size, overriding `font_px` |
+| `font=1` … `font=3` | console text size in 0.5 steps, overriding the 1.5 default |
 
 Anything else is ignored, so kernel-style options like `root=` can stay in the
 line for flavour. The parsed line is echoed as `Command line:` in dmesg.
@@ -439,7 +455,7 @@ That makes the kernel testable in a player with no mouse, no pen and no
 keyboard handling: open the browser console, boot with `?tui=1`, answer the
 login prompt, and type commands into the ask box.
 
-[tui mode in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&tui=1&font=2&loginattemptuser=root)
+[tui mode in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/main/antknl.sb3&fps=1200&turbo&limitless&tui=1&font=1.5&loginattemptuser=root)
 
 ### Keyboard
 
@@ -471,8 +487,9 @@ VM accepts are lowercase too**: the polling table must use `enter`,
 `backspace`, `page up`, `page down` exactly, because the VM checks them with a
 case-sensitive set and otherwise falls back to the argument's first character
 (`"Enter"` becomes the letter `E`). The project also carries the TurboWarp settings comment on the
-Stage (`// _twconfig_`, 1200 fps, turbo) - edit that comment, not the block
-values, if you want to change the runtime settings.
+Stage (`// _twconfig_`, 1200 fps, turbo, HQ pen) - edit that comment, not the
+block values, if you want to change the runtime settings; the boot also applies
+them through Runtime Options, and `keylog` turns on the warp timer.
 
 ### Keyboard debugging
 
@@ -593,12 +610,29 @@ Each tool is a command over the same filesystem:
 |---|---|
 | `term CMD...` | a real shell command on **your** machine, through the Terminal extension's local bridge (`http://127.0.0.1:3050` by default). Prints stdout, then the exit code and stderr on failure. When the bridge is down it says so and prints nothing else. |
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
-| `js EXPRESSION` | EvalPlus `capturedReporter`: evaluates the code and prints whatever it logged. |
+| `js EXPRESSION` | jsrun `capture`: evaluates in the page, prints whatever it logged (or the value), and DOM changes take effect. Everything after `js ` is passed through exactly as typed (quotes, `=>`, `<`), and a top-level `await` works. To inject a `<script>`, use the JS extension's `add script` block or set the tag's text before appending it; `innerHTML` scripts do not run. After load, `document.write` appends its HTML (scripts run, stylesheets apply once) instead of replacing the editor page. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
 | `browse URL` | text-mode web page: `net` fetches it, runs its CSS and JavaScript in an offscreen sandboxed frame, then prints the rendered title, text, inline links and image previews. A site that blocks CORS is handed to the render frame automatically. |
 | `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
 | `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
 | `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
+
+The JS extension also puts controls on the page and binds a snippet to each:
+`add button [TEXT] with id [ID] that runs [CODE]` and `add textbox
+[PLACEHOLDER] with id [ID] aligned [ALIGN] that runs [CODE] on Enter` share a
+small bar (bottom-left by default; `align widgets left|center|right` moves it
+and aligns the textbox text). The bound code sees the textbox text as `value`
+(`''` for a button), plus `event` and `key`. `when key [KEY] is pressed run
+[CODE]` binds a snippet to a key (ignored while typing in any field), and
+`clear widgets and key bindings` removes the bar and those keys.
+
+Dynamic content is first-class: `add script [CODE] with id [ID]` runs once per
+id and code, `add script from [SRC] with id [ID] and wait` waits for the file
+(so a loader that appends its own `<script>`/`<link>` is finished before the
+next block), and `add style ... once` / `add stylesheet ... and wait` keep one
+tag per id, so calling them on every tick cannot pile up CSS. `remove tag`
+takes any of them away again. `innerHTML`-inserted scripts still do not run;
+append a real element (as the blocks do) instead.
 
 Timers are also used at boot: with `morelog=1` the log ends with
 `boot: N ms to the prompt`, measured across the whole kernel start.
@@ -613,6 +647,7 @@ waiting for a line, so typing feels immediate without a busy loop.
 | **drag the mouse** over the console | selects text; the selection is drawn inverted (ink block, background-coloured letters) and follows the pointer across rows |
 | **Ctrl+C** | copies the selection to the clipboard; with no selection it copies the whole visible screen. The copy is real ANSI: every `{n}` becomes a 24-bit `38;2;r;g;b` colour from the current theme, so it looks in your editor/terminal the way it looks on screen. The result is shown as `^C NL` in the status row, not as a new console line |
 | **Ctrl+K** | interrupts: clears the pending line and sets the SIGINT flag. `sleep`, `walk` and the shell notice it; the shell prints `Interrupted` and drops the rest of the command |
+| **Ctrl+V** | pastes the clipboard as typed text; a newline in the clipboard runs the command, so a pasted script executes line by line |
 | PgUp / PgDn | scroll the console |
 | ↑ / ↓ | command history |
 
@@ -636,7 +671,7 @@ applies it immediately and writes the file back to the drive.
 | Key | Values | Effect |
 |---|---|---|
 | `theme` | any theme name | recolours the console live and repaints |
-| `font` | 1 to 3 in **0.5 steps** | glyph scale: 1, 1.5, 2, 2.5, 3. `?font=1.5` works too; smaller steps so the jump between sizes is not a cliff |
+| `font` | 1 to 3 in **0.5 steps** | glyph scale: 1, 1.5 (default), 2, 2.5, 3. `?font=2` works too; smaller steps so the jump between sizes is not a cliff |
 | `tight` | 0/1 | removes the inter-character gap (`adv 5px`, `line 7px`) and widens the grid: font 1 + tight 1 is **92x48** instead of 76x40 |
 | `wrap` | 0/1 | default wrap state for `walk` |
 | `syntax` | 0/1 | default syntax colouring for `walk` |
@@ -645,6 +680,7 @@ applies it immediately and writes the file back to the drive.
 | `morelog` | 0/1 | extra boot lines, including the boot timing |
 | `css` | 0/1 | page colours in `browse` (default **1**; `browse --mono` overrides for one session) |
 | `topbar` | 0/1 | top bar on/off (same as `topbar on` / `topbar off`) |
+| `image` | 1 to 4 | image density: 1 = 4x4 pen cells per character cell, 2 = 9x9, 3 = 15x15, 4 (default) = 20x20. `?image=N` works too |
 
 URL flags still win over the file (they are checked before each value is
 applied), so a link carrying `?theme=mint` is not undone by a saved charcoal.
@@ -688,11 +724,17 @@ collide with the last console line at any font size.
 - page images switch that line to **image mode**: the picture gets its own
   line, four text rows tall and as wide as its aspect ratio needs (capped to
   the console), so it stays in proportion at every font size (the first three
-  per page), each with its alt text above or beside it;
+  per page), each with its alt text above or beside it; each character cell of
+  that line is a 20x20 block of pen cells (`cfg image 4`, the default), lowered
+  automatically when the source picture has fewer pixels than that;
 - following a link whose path ends in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`,
   `.webp`, `.avif`, `.bmp` or `.ico` keeps its empty text page in history and
-  opens the pen viewer on the picture automatically;
-- **up/down or left/right** move the link cursor (the status row shows
+  opens the pen viewer on the picture automatically; GIFs decode like any other
+  bitmap and show their first frame (the browser canvas has no animation here);
+- a **scrollbar** lives in the right margin: its thumb shows which slice of
+  the page is on screen, and clicking or dragging it scrolls there directly.
+  It replaces reaching for the arrow keys;
+- **up/down or left/right** still move the link cursor (the status row shows
   `link 3/17 https://…`) and the view scrolls just enough to keep the
   highlighted line on screen; every marker `[n]` ends its own line, so no two
   links ever share a row,
@@ -741,6 +783,29 @@ URL` is the explicit way to show a page in the sandboxed frame.
   the actual page, sized to the console grid, when you want to look at it
   rather than read it.
 
+### Local proxy for framed pages
+
+Sites that send `X-Frame-Options` or a CSP frame rule stay blank in `render`.
+`tools/proxy.js` is a dependency-free Node proxy for those pages:
+
+```bash
+node tools/proxy.js --port 8787
+# then in the shell
+render http://127.0.0.1:8787/https://example.com/
+```
+
+Every proxied response carries `Access-Control-Allow-Origin: *`, and
+`X-Frame-Options`, `Content-Security-Policy` and `Set-Cookie` are dropped. On
+the way out, `href`, `src`, `srcset`, form `action`, CSS `url()` and `@import`
+are rewritten to absolute URLs back through the proxy, so relative links and
+images keep working. The server binds to `127.0.0.1` by default and refuses
+loopback, RFC 1918, link-local, CGNAT and IPv6 local targets; pass
+`--allow-private` only when you are proxying something on your own machine
+(`--host 0.0.0.0` plus `--allow-private` exposes your LAN, so do not do that).
+`--max-mb` (default 10) caps a response and `--timeout` (20 s) caps a fetch.
+`http://127.0.0.1:8787/img?u=<encoded-url>` is a short alias for the same
+lookup, handy as the URL argument of `img2bmp` or `img`.
+
 ## Image viewer
 
 `img URL` (also `image`, `view`) draws an image with the **pen**, full screen:
@@ -760,12 +825,18 @@ it when browse exits.
 the marker `[[IMG:url]]` (or `[[IMG:url|alt]]`), and the terminal switches that
 line to **image mode**: the picture gets its own four text rows and a width
 from its own aspect ratio, so it stays in proportion at every font size. Each
-character cell holds a 4x4 block of pen cells (16 raster rows per image line),
-and Draw paints the slice belonging to each repainted row, so the picture
-scrolls with the text and stays sharp at any font size. `browse` translates its page image numbers into that marker, so
-shell output, `walk` and programs get the same thing - for example
-`img --line URL`, or `echo '[[IMG:https://example.com/logo.svg]]'`. An image
-line that cannot be fetched prints `[image unavailable]` instead.
+character cell holds 20x20 pen cells at the default `cfg image 4` - 80 raster
+rows for a four-row image, four times the detail of the old 4x4 tile - and
+`cfg image 1..3` lowers that to 4x4, 9x9 or 15x15. The kernel also lowers it
+per picture when the source has fewer pixels than the requested raster, so a
+small icon is never upscaled and a big one gets the full grid. Draw paints the
+slice belonging to each repainted row, so the picture scrolls with the text and
+stays sharp at any font size. GIFs work in an image line (same browser decode
+as the viewer, first frame), as do PNG, JPEG, WebP, AVIF, BMP and ICO. `browse`
+translates its page image numbers into that marker, so shell output, `walk` and
+programs get the same thing - for example `img --line URL`, or
+`echo '[[IMG:https://example.com/logo.svg]]'`. An image line that cannot be
+fetched prints `[image unavailable]` instead.
 
 With the on-screen keyboard on, browse puts every page link on its button row
 as `[n]` (seven columns per button, `<`/`>` scroll through pages), and apps can
@@ -775,9 +846,28 @@ add their own with `button LABEL [TOKEN]`; the token is what the press sends.
 
 The `img2bmp` extension turns any format the browser decodes (PNG, JPEG, GIF,
 WebP, AVIF, BMP, ICO) plus SVG (with a canvg fallback) into a
-`data:image/bmp;base64,...` string, either at its own size or a requested one;
-the terminal's rasteriser uses the same canvg + 24-bit BMP path when a browser
-refuses an SVG, so the picture still shows up.
+`data:image/bmp;base64,...` string. The `ALPHA` menu chooses **opaque**
+(32-bit BGRA on black) or **keep alpha** (also 32-bit, with a BITMAPV4 header
+and an alpha mask so transparent pixels stay transparent when decoded).
+`WIDTH` and `HEIGHT` are **maxima**: the picture is scaled down to fit inside
+them, keeps its aspect ratio, is never upscaled, and `0` means 512. The terminal's rasteriser uses the same canvg +
+32-bit BMP path when a browser refuses an SVG, so the picture still shows up.
+
+Animated GIFs are supported too. `BMP strip of URL ... with frame timings`
+loads gifuct-js on demand, composites every frame with its GIF disposal rule,
+scales each frame, and stacks them into one tall BMP. It returns JSON with the
+image and everything a player needs to slice and time it:
+
+```json
+{"bmp":"data:image/bmp;base64,...","width":512,"height":2048,
+ "frameWidth":512,"frameHeight":256,"frames":8,"dropped":0,
+ "delays":[100,100,80,120,100,100,80,120],"alpha":false}
+```
+
+`delays` are milliseconds per frame. A still image comes back as a one-frame
+strip. The strip is capped at 256 frames, 8192 rows and about 4 megapixels;
+`dropped` says how many frames did not fit. `BMP of URL` stays the first-frame
+converter.
 
 ## Shell
 

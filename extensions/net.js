@@ -37,6 +37,12 @@
   const renderJobs = new Map();
   let renderSeq = 0;
 
+  /* Decoded pictures, keyed by URL. An inline image asks for its natural size
+     first (to pick a raster density that does not upscale it) and then for the
+     cells, so both calls must share one fetch and one decode. */
+  const imageCache = new Map();
+  const IMAGE_CACHE_MAX = 24;
+
   window.addEventListener('message', event => {
     const data = event.data;
     if (!data || data.antknl !== 'antknl-page' || typeof data.token !== 'string') return;
@@ -95,6 +101,14 @@
             }
           },
           {
+            opcode: 'imageSize',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'natural size of image [URL]',
+            arguments: {
+              URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/logo.svg' }
+            }
+          },
+          {
             opcode: 'page',
             blockType: Scratch.BlockType.REPORTER,
             text: 'read page [URL] as title|text|links',
@@ -149,6 +163,53 @@
       }
     }
 
+    /* Natural size of a picture, `WxH`, for the kernel's density cap: a small
+       icon should not be resampled up to 20x20 pen cells per character. */
+    async imageSize (args) {
+      try {
+        const pic = await this.decodeImage(args && args.URL);
+        return pic.iw + 'x' + pic.ih;
+      } catch (e) {
+        return 'net: ' + (e && e.message ? e.message : e);
+      }
+    }
+
+    /* Fetch and decode a picture once; callers share the promise. */
+    async decodeImage (url) {
+      const target = String(url || '').trim();
+      if (!target) throw new Error('no URL');
+      const hit = imageCache.get(target);
+      if (hit) return hit;
+      const job = (async () => {
+        const res = await fetch(target, { mode: 'cors', redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        let img = null;
+        try {
+          img = await loadImage(blob);
+        } catch (e) {
+          const text = await blob.text().catch(() => '');
+          if (!/<svg[\s>]/i.test(text)) throw e;
+          img = await svgToBmp(text);
+        }
+        return {
+          img,
+          iw: img.width || img.naturalWidth || 300,
+          ih: img.height || img.naturalHeight || 150
+        };
+      })();
+      imageCache.set(target, job);
+      if (imageCache.size > IMAGE_CACHE_MAX) {
+        imageCache.delete(imageCache.keys().next().value);
+      }
+      try {
+        return await job;
+      } catch (e) {
+        imageCache.delete(target);
+        throw e;
+      }
+    }
+
     /* Rasterise an image URL into pen cells. Everything the browser can decode
        works, but the intended case is an SVG: vector marks stay crisp at the
        console's resolution. COLS = 0 means "pick the width from the picture's
@@ -160,30 +221,22 @@
        then comma, so no marker char can collide. */
     async imageCells (args) {
       try {
-        const url = String((args && args.URL) || '').trim();
-        if (!url) return 'net: no URL';
-        const rows = clamp(Math.round(Number(args && args.ROWS) || 38), 4, 76);
+        const rows = clamp(Math.round(Number(args && args.ROWS) || 38), 4, 512);
         const cellW = Math.max(1, Number(args && args.CELLW) || 1);
         const cellH = Math.max(1, Number(args && args.CELLH) || 1);
-        const cap = clamp(Math.round(Number(args && args.CAP) || 152), 8, 512);
+        /* 20 pen cells per character cell (the sharpest `cfg image` step)
+           needs a wide cap on a 92-column grid. */
+        const cap = clamp(Math.round(Number(args && args.CAP) || 152), 8, 4096);
         const fixed = Math.round(Number(args && args.COLS) || 0);
-        const res = await fetch(url, { mode: 'cors', redirect: 'follow' });
-        if (!res.ok) return 'net: HTTP ' + res.status;
-        const blob = await res.blob();
-        let img = null;
-        try {
-          img = await loadImage(blob);
-        } catch (e) {
-          const text = await blob.text().catch(() => '');
-          if (!/<svg[\s>]/i.test(text)) throw e;
-          img = await svgToBmp(text);
-        }
-        const iw = img.width || img.naturalWidth || 300;
-        const ih = img.height || img.naturalHeight || 150;
-        let cols = fixed > 0 ? clamp(fixed, 8, 512) : 0;
+        const pic = await this.decodeImage(args && args.URL);
+        const img = pic.img;
+        const iw = pic.iw;
+        const ih = pic.ih;
+        let cols = fixed > 0 ? clamp(fixed, 8, 4096) : 0;
         if (cols == 0) {
-          /* One raster cell is half a console cell in each direction, so
-             width in cells = rows * aspect * (cell height / cell width). */
+          /* Width in cells = rows x aspect x (cell height / cell width); ROWS
+             is the whole image-line height, so the result stays proportional
+             at every density. */
           cols = Math.round(rows * (iw / ih) * (cellH / cellW));
           cols = clamp(cols, 8, cap);
           if (cols % 2 == 1) { cols -= 1; }
@@ -756,36 +809,40 @@
     };
   }
 
-  /* Encode RGBA pixels as a bottom-up 24-bit BMP. */
+  /* Encode RGBA pixels as a bottom-up 32-bit BMP. A 32-bit row is exactly
+     width x 4 bytes, so there is no padding and no stride to misalign; this
+     matches the img2bmp encoder. */
   function bmpBlob (image) {
     const w = image.width;
     const h = image.height;
     const data = image.data;
-    const row = Math.ceil((w * 3) / 4) * 4;
-    const size = 54 + row * h;
-    const buf = new Uint8Array(size);
+    const pixels = w * h * 4;
+    const buf = new Uint8Array(54 + pixels);
     const dv = new DataView(buf.buffer);
     buf[0] = 0x42;
     buf[1] = 0x4d;
-    dv.setUint32(2, size, true);
+    dv.setUint32(2, buf.length, true);
     dv.setUint32(10, 54, true);
     dv.setUint32(14, 40, true);
     dv.setInt32(18, w, true);
     dv.setInt32(22, h, true);
     dv.setUint16(26, 1, true);
-    dv.setUint16(28, 24, true);
-    dv.setUint32(34, row * h, true);
+    dv.setUint16(28, 32, true);
+    dv.setUint32(34, pixels, true);
+    dv.setInt32(38, 2835, true);
+    dv.setInt32(42, 2835, true);
     let y = 0;
     while (y < h) {
       const src = (h - 1 - y) * w * 4;
-      let dst = 54 + y * row;
+      let dst = 54 + y * w * 4;
       let x = 0;
       while (x < w) {
         const i = src + x * 4;
         buf[dst] = data[i + 2];
         buf[dst + 1] = data[i + 1];
         buf[dst + 2] = data[i];
-        dst += 3;
+        buf[dst + 3] = 255;
+        dst += 4;
         x += 1;
       }
       y += 1;

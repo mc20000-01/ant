@@ -70,6 +70,7 @@ when flag {
     }
     /* A page under the pointer: moving the mouse over a link row selects it, a
        click on one follows it. The kernel loop reads web_hover / web_click. */
+    if img_on == 0 && web_on == 1 { @web_sb_drag(); }
     if img_on == 0 && web_on == 1 { @web_hover(); }
     if img_on == 0 { @top_click(); }
     if img_on == 0 && boot_osk == 1 {
@@ -136,23 +137,27 @@ def @img_paint() {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
-/* Draw one console row of an inline image: tty_img_sub strips per character
-   cell from the raster, centred on the line. The width is the one
-   @tty_img_line stored for this picture (it keeps the image's aspect ratio),
-   so the picture scales with the font instead of being a fixed thumbnail, and
-   every character position in the row is a full image tile. Runs of the same
-   colour become one pen stroke. */
+/* Draw one console row of an inline image: the picture's own step strips per
+   character cell from the raster, centred on the line. The width and the
+   raster stride are the ones @tty_img_line stored for this picture (it keeps
+   the image's aspect ratio), so the picture scales with the font instead of
+   being a fixed thumbnail, and every character position in the row is a full
+   image tile. Runs of the same colour become one pen stroke. */
 def @pv_row(p_pv, p_slice, p_r) {
   local sub = tty_img_sub;
+  local rw = 0;
   local wc = 14;
   local w = 56;
   local start = item(tty_img_start, p_pv);
   local col0 = 0;
+  if p_pv >= 1 && p_pv <= tty_img_step.length { sub = item(tty_img_step, p_pv); }
+  if p_pv >= 1 && p_pv <= tty_img_w.length { rw = item(tty_img_w, p_pv); }
   if sub < 1 { sub = 1; }
   if p_pv >= 1 && p_pv <= tty_img_cols.length { wc = item(tty_img_cols, p_pv); }
   if wc < 1 { wc = 1; }
   if wc > tty_cols { wc = tty_cols; }
   w = wc * sub;
+  if rw < w { rw = w; }
   col0 = floor((tty_cols - wc) / 2) + 1;
   local x0 = t_x0 + (col0 - 1) * t_adv;
   local cw = t_adv / sub;
@@ -169,11 +174,11 @@ def @pv_row(p_pv, p_slice, p_r) {
   if ch < 1 { ch = 1; }
   penUp;
   pen.setPenSizeTo(SIZE: ch);
-  until cr > sub {
+  until cr >= sub {
     y = top - cr * ch - ch / 2;
     c = 0;
     until c >= w {
-      idx = start + (p_slice * sub + cr) * w + c;
+      idx = start + (p_slice * sub + cr) * rw + c;
       clr = item(tty_img_cells, idx);
       run = 1;
       until c + run >= w || item(tty_img_cells, idx + run) != clr {
@@ -264,9 +269,11 @@ def @draw_all() {
     bar_dirty = 1;
     clear(tty_shown);
     clear(pv_shown);
+    clear(pv_s_shown);
     until r >= tty_rows {
       append(tty_shown, "");
       append(pv_shown, 0);
+      append(pv_s_shown, 0);
       r += 1;
     }
     @wipe();
@@ -275,10 +282,12 @@ def @draw_all() {
     web_dirty = 0;
     clear(tty_shown);
     clear(pv_shown);
+    clear(pv_s_shown);
     r = 0;
     until r >= tty_rows {
       append(tty_shown, "");
       append(pv_shown, 0);
+      append(pv_s_shown, 0);
       r += 1;
     }
   }
@@ -327,12 +336,13 @@ def @draw_all() {
       j += 1;
     }
     pv_old = item(pv_shown, r);
-    if text != item(tty_shown, r) || pv != pv_old {
+    if text != item(tty_shown, r) || pv != pv_old || pv_s != item(pv_s_shown, r) {
       @erase_row(r);
       @draw_text_row(text, r);
       if pv > 0 { @pv_row(pv, pv_s, r); }
       replace(tty_shown, r, text);
       replace(pv_shown, r, pv);
+      replace(pv_s_shown, r, pv_s);
       if ln == total { live_drawn = 1; }
     }
     r += 1;
@@ -367,6 +377,7 @@ def @draw_all() {
     status_dirty = 0;
     @draw_status();
   }
+  @draw_scrollbar();
 }
 
 /* Visible columns in a line: {0}..{7} markers take no space. */
@@ -1001,6 +1012,11 @@ def @web_hover() {
   local sr = 0;
   local i = 1;
   local hit = 0;
+  local maxs = tty_log.length + 1 - tty_rows;
+  local right = t_x0 + tty_cols * t_adv;
+  /* The scrollbar owns the margin to the right of the text: a press there is
+     a scroll, not a link, so do not hover or follow anything under it. */
+  if maxs > 0 && x > right + 1 { web_down = 0; return; }
   if x == web_mx && y == web_my && mouseDown() == 0 && web_down == 0 { return; }
   web_mx = x;
   web_my = y;
@@ -1029,6 +1045,94 @@ def @web_hover() {
   } else {
     web_down = 0;
   }
+}
+
+/* Browse's scrollbar. It sits in the margin right of the text, shows the
+   visible slice of the scrollback, and drags the page: no arrow keys needed.
+   @draw_scrollbar uses the same track and thumb geometry. */
+def @web_sb_drag() {
+  local total = tty_log.length + 1;
+  local maxs = total - tty_rows;
+  local x = round(mouseX());
+  local y = round(mouseY());
+  local right = t_x0 + tty_cols * t_adv;
+  local top = t_top + t_line / 2;
+  local bot = t_top - (tty_rows - 1) * t_line - t_line / 2;
+  local h = top - bot;
+  local thumb = 0;
+  local span = 0;
+  local frac = 0;
+  local ns = 0;
+  if web_on == 0 || maxs <= 0 { web_sb_down = 0; return; }
+  if mouseDown() == 0 { web_sb_down = 0; return; }
+  if x <= right + 1 { web_sb_down = 0; return; }
+  if x > right + 14 { web_sb_down = 0; return; }
+  if y > top + 2 || y < bot - 2 { web_sb_down = 0; return; }
+  if h < 8 { return; }
+  thumb = round(h * tty_rows / total);
+  if thumb < 8 { thumb = 8; }
+  if thumb > h { thumb = h; }
+  span = h - thumb;
+  if span < 1 { span = 1; }
+  frac = (y - bot - thumb / 2) / span;
+  if frac < 0 { frac = 0; }
+  if frac > 1 { frac = 1; }
+  ns = round(maxs * frac);
+  if ns != tty_scroll {
+    tty_scroll = ns;
+    tty_force = 1;
+    tty_dirty = 1;
+  }
+  web_sb_down = 1;
+}
+
+/* The scrollbar itself: a dark track in the right margin and a light thumb.
+   It is repainted with the console, so scrolling, resizing and theme changes
+   all keep it correct. */
+def @draw_scrollbar() {
+  local total = tty_log.length + 1;
+  local maxs = total - tty_rows;
+  local right = t_x0 + tty_cols * t_adv;
+  local x = right + 8;
+  local top = t_top + t_line / 2;
+  local bot = t_top - (tty_rows - 1) * t_line - t_line / 2;
+  local h = top - bot;
+  local thumb = 0;
+  local span = 0;
+  local frac = 0;
+  local by = 0;
+  if web_on == 0 || maxs <= 0 { return; }
+  if x > 234 { x = right + 3; }
+  if h < 8 { return; }
+  thumb = round(h * tty_rows / total);
+  if thumb < 8 { thumb = 8; }
+  if thumb > h { thumb = h; }
+  span = h - thumb;
+  if span < 1 { span = 1; }
+  frac = round((maxs - tty_scroll) / maxs * 1000) / 1000;
+  by = bot + round(frac * span);
+  penUp;
+  pen.setPenColorToColor(COLOR: t_bg);
+  pen.setPenSizeTo(SIZE: 5);
+  gotoXY x, top + 2;
+  penDown;
+  gotoXY x, bot - 2;
+  penUp;
+  pen.setPenColorToColor(COLOR: "#3a3a3a");
+  pen.setPenSizeTo(SIZE: 1);
+  gotoXY x, top;
+  penDown;
+  gotoXY x, bot;
+  penUp;
+  pen.setPenColorToColor(COLOR: "#b0b0b0");
+  pen.setPenSizeTo(SIZE: 4);
+  gotoXY x, by;
+  penDown;
+  gotoXY x, by + thumb;
+  penUp;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
 }
 
 def @idx(p_h, p_n) {

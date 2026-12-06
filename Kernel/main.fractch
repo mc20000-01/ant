@@ -448,10 +448,21 @@ def @tty_img_put(p_s) {
   }
 }
 
-/* Fetch one image and reserve its line. The raster is twice the console grid
-   in each direction; the first row's cell count gives the width, and the
-   extension picks it from the picture's aspect ratio so font size never
-   distorts the image. */
+/* The configured image density: 4x4 pen cells per character cell at
+   cfg image 1, 20x20 at 4. */
+def @img_step() {
+  local n = cfg_image;
+  if n < 1 { n = 1; }
+  if n > 4 { n = 4; }
+  return item(tty_img_steps, n);
+}
+
+/* Fetch one image and reserve its line. The raster is tty_img_h rows of text
+   at the configured density; the first row's cell count gives the width, and
+   the extension picks it from the picture's aspect ratio so font size never
+   distorts the image. `lower if needed`: a picture with fewer pixels than the
+   requested raster gets a coarser step instead of being upscaled, so a 16x16
+   icon costs 16 raster rows, not 80. */
 def @tty_img_line(p_url) {
   local data = "";
   local i = 1;
@@ -459,10 +470,36 @@ def @tty_img_line(p_url) {
   local start = 0;
   local rw = 0;
   local wc = 1;
+  local step = 4;
+  local sz = "";
+  local xi = 0;
+  local iw = 0;
+  local ih = 0;
   if boot_tui == 1 { return; }
   if length(p_url) == 0 { return; }
   if tty_col > 0 { @tty_newline(); }
-  data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * tty_img_sub, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * tty_img_sub);
+  step = @img_step();
+  /* Natural size first (shared fetch with imageCells), so the raster can be
+     capped at the picture's own resolution. */
+  sz = net.imageSize(URL: p_url);
+  if !@starts(sz, "net:") {
+    xi = @idx(sz, "x");
+    if xi > 0 {
+      iw = @num_from(@substr(sz, 1, xi - 1));
+      ih = @num_from(@substr(sz, xi + 1, length(sz)));
+      if iw > 0 && ih > 0 {
+        /* Width in character cells is fixed by the aspect ratio, whatever the
+           density, so use it to see how many raster cells the source has. */
+        wc = round(tty_img_h * t_line * iw / (t_adv * ih));
+        if wc < 1 { wc = 1; }
+        if wc > tty_cols { wc = tty_cols; }
+        if floor(iw / wc) < step { step = floor(iw / wc); }
+        if floor(ih / tty_img_h) < step { step = floor(ih / tty_img_h); }
+        if step < 1 { step = 1; }
+      }
+    }
+  }
+  data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * step, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * step);
   if @starts(data, "net:") {
     @tty_put("{6}[image unavailable]{1}");
     return;
@@ -480,16 +517,18 @@ def @tty_img_line(p_url) {
     i += 1;
   }
   if rw < 2 { rw = 2; }
-  if tty_img_cells.length - start + 1 < rw * tty_img_h * tty_img_sub {
+  if tty_img_cells.length - start + 1 < rw * tty_img_h * step {
     @tty_put("{6}[image unavailable]{1}");
     return;
   }
-  wc = floor(rw / tty_img_sub);
+  wc = floor(rw / step);
   if wc < 1 { wc = 1; }
   if wc > tty_cols { wc = tty_cols; }
   append(tty_img_row, tty_log.length + 1);
   append(tty_img_start, start);
   append(tty_img_cols, wc);
+  append(tty_img_step, step);
+  append(tty_img_w, rw);
   i = 1;
   until i > tty_img_h {
     @tty_newline();
@@ -1324,6 +1363,20 @@ def @sh_args(p_k) {
   return out;
 }
 
+/* The same range with the original quoting left in. `js` is the one command
+   that needs it: JavaScript string literals must reach the evaluator exactly
+   as typed, while every other command still sees the stripped token. */
+def @sh_raw_args(p_k) {
+  local i = sh_arg_from + p_k;
+  local out = "";
+  until i > sh_arg_to {
+    if length(out) > 0 { out = out ++ " "; }
+    if i >= 1 && i <= sh_tok_raw.length { out = out ++ item(sh_tok_raw, i); }
+    i += 1;
+  }
+  return out;
+}
+
 def @tokenize(p_line) {
   local line = p_line;
   local n = length(line);
@@ -1331,35 +1384,48 @@ def @tokenize(p_line) {
   local cur = "";
   local ch = "";
   local inq = 0;
+  local ts = 0;
   clear(sh_tok);
+  clear(sh_tok_raw);
   until i > n {
     ch = line.letter(i);
     if ch == "\"" {
+      if ts == 0 { ts = i; }
       inq = 1 - inq;
     } else if inq == 1 {
       cur = cur ++ ch;
     } else if contains(" \t", ch) && length(ch) == 1 {
       if length(cur) > 0 {
         append(sh_tok, cur);
+        append(sh_tok_raw, @substr(line, ts, i - 1));
         cur = "";
+        ts = 0;
       }
     } else if ch == ">" || ch == "|" || ch == "<" {
       if length(cur) > 0 {
         append(sh_tok, cur);
+        append(sh_tok_raw, @substr(line, ts, i - 1));
         cur = "";
       }
       if ch == ">" && line.letter(i + 1) == ">" {
         append(sh_tok, ">>");
+        append(sh_tok_raw, ">>");
         i += 1;
       } else {
         append(sh_tok, ch);
+        append(sh_tok_raw, ch);
       }
+      ts = 0;
     } else {
+      if ts == 0 { ts = i; }
       cur = cur ++ ch;
     }
     i += 1;
   }
-  if length(cur) > 0 { append(sh_tok, cur); }
+  if length(cur) > 0 {
+    append(sh_tok, cur);
+    append(sh_tok_raw, @substr(line, ts, n));
+  }
 }
 
 def @sh_scan() {
@@ -1438,6 +1504,13 @@ def @sh_run(p_line) {
   @tokenize(line);
   n = sh_tok.length;
   if n == 0 { return; }
+  /* `js` takes the rest of the line raw. Tokenizing first would eat the
+     quotes around JavaScript strings and split on => as if > redirected,
+     so no shell syntax is applied to it. */
+  if item(sh_tok, 1) == "js" {
+    @cmd_js_text(@substr(line, 3, length(line)));
+    return;
+  }
   until start > n || guard > 16 {
     guard += 1;
     pipepos = 0;
@@ -3643,6 +3716,13 @@ def @boot_parse() {
   if length(q) > 0 { boot_wrap = @flag_on(q); }
   q = @url_flag("syntax");
   if length(q) > 0 { boot_syntax = @flag_on(q); }
+  q = @url_flag("image");
+  if length(q) > 0 {
+    cfg_image = @num_from(q);
+    if cfg_image < 1 { cfg_image = 1; }
+    if cfg_image > 4 { cfg_image = 4; }
+    tty_img_sub = item(tty_img_steps, cfg_image);
+  }
 }
 
 /* URL query value through the Search Params extension, "" when absent. */
@@ -3758,6 +3838,13 @@ def @sched_loop() {
 }
 
 def @boot() {
+  /* Ask the Runtime Options extension for the settings the project needs,
+     rather than trusting the URL: turbo, 1200 fps, high quality pen and no
+     misc limits. */
+  runtimeoptions.setEnabled(thing: "turbo mode", enabled: "enabled");
+  runtimeoptions.setFramerate(fps: 1200);
+  runtimeoptions.setEnabled(thing: "high quality pen", enabled: "enabled");
+  runtimeoptions.setEnabled(thing: "remove misc limits", enabled: "enabled");
   advancedtimers.start(NAME: "boot");
   MistKeyHistoryExtension_setMaxHistorySize(LENGTH: 512);
   local motd = 0;
@@ -4326,13 +4413,17 @@ def @cmd_py() {
 }
 
 def @cmd_js() {
-  local c = @sh_args(1);
+  @cmd_js_text(@sh_raw_args(1));
+}
+
+def @cmd_js_text(p_code) {
+  local c = @trim(p_code);
   local r = "";
   if length(c) == 0 {
     @errln("usage: js EXPRESSION");
     return;
   }
-  r = MistiumEval.capturedReporter(CODE: c);
+  r = jsrun.capture(CODE: c);
   if length(r) == 0 { r = "(no console output)"; }
   @emitln(r);
 }
@@ -4532,6 +4623,10 @@ def @cmd_browse() {
   bar_note = "";
   bar_dirty = 1;
   tty_scroll = 0;
+  /* Repaint from scratch so the scrollbar drawn in the right margin goes
+     away with the page. */
+  tty_force = 1;
+  tty_dirty = 1;
   web_hover = 0;
   web_click = 0;
   web_down = 0;
@@ -4849,7 +4944,7 @@ def @web_is_img(p_url) {
   n = length(u);
   if n >= 4 {
     e = @substr(u, n - 3, n);
-    if e == ".svg" || e == ".png" || e == ".gif" || e == ".jpg" || e == ".bmp" || e == ".ico" { return true; }
+    if e == ".svg" || e == ".png" || e == ".gif" || e == ".jpg" || e == ".jpeg" || e == ".webp" || e == ".avif" || e == ".bmp" || e == ".ico" { return true; }
   }
   if n >= 5 {
     e = @substr(u, n - 4, n);
@@ -4875,6 +4970,8 @@ def @web_fail(p_url) {
   kbd_raw = 0;
   bar_note = "";
   bar_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
   sel_on = 0;
   sel_drag = 0;
   @web_unpaint();
@@ -5584,6 +5681,7 @@ def @cfg_save() {
   out = out ++ "morelog=" ++ boot_morelog ++ "\n";
   out = out ++ "css=" ++ web_css ++ "\n";
   out = out ++ "topbar=" ++ top_on ++ "\n";
+  out = out ++ "image=" ++ cfg_image ++ "\n";
   @fs_write(ino, out, 0);
   disk_vfs = "";
   @disk_sync();
@@ -5639,6 +5737,11 @@ def @cfg_load() {
         } else if item(acct_f, 1) == "topbar" && @url_flag("topbar") == "" && @url_flag("bar") == "" {
           top_on = @flag_on(val);
           ap_b = 1;
+        } else if item(acct_f, 1) == "image" && @url_flag("image") == "" {
+          cfg_image = 1 * val;
+          if cfg_image < 1 { cfg_image = 1; }
+          if cfg_image > 4 { cfg_image = 4; }
+          tty_img_sub = item(tty_img_steps, cfg_image);
         }
       }
     }
@@ -5689,6 +5792,7 @@ def @cfg_show() {
   @emitln("wrap     " ++ boot_wrap ++ "   syntax " ++ boot_syntax);
   @emitln("osk      " ++ boot_osk ++ "   quiet " ++ boot_quiet ++ "   morelog " ++ boot_morelog);
   @emitln("css      " ++ web_css ++ "   topbar " ++ top_on ++ "   bar " ++ t_bar_h ++ "px");
+  @emitln("image    " ++ cfg_image ++ "   " ++ @img_step() ++ "x" ++ @img_step() ++ " pen cells per character");
   @emitln("grid     x0 " ++ t_x0 ++ " top " ++ t_top ++ " adv " ++ t_adv ++ " line " ++ t_line);
   @emitln("file     /etc/antknl.conf");
 }
@@ -5745,8 +5849,14 @@ def @cmd_cfg() {
     tty_force = 1;
     tty_dirty = 1;
     top_dirty = 1;
+  } else if k == "image" {
+    cfg_image = round(1 * v);
+    if cfg_image < 1 { cfg_image = 1; }
+    if cfg_image > 4 { cfg_image = 4; }
+    tty_img_sub = item(tty_img_steps, cfg_image);
+    @emitln("image: " ++ cfg_image ++ " = " ++ tty_img_sub ++ "x" ++ tty_img_sub ++ " pen cells per character");
   } else {
-    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar)");
+    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image)");
     return;
   }
   @cfg_save();
