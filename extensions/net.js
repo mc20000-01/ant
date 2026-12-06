@@ -43,6 +43,12 @@
   const imageCache = new Map();
   const IMAGE_CACHE_MAX = 24;
 
+  /* 256 pre-padded hex bytes. Rasterising a picture asks for one #rrggbb per
+     pen cell, which can be tens of thousands of times; a lookup beats
+     padding and slicing a fresh string every pixel. */
+  const HEX2 = new Array(256);
+  for (let i = 0; i < 256; i += 1) HEX2[i] = (i < 16 ? '0' : '') + i.toString(16);
+
   window.addEventListener('message', event => {
     const data = event.data;
     if (!data || data.antknl !== 'antknl-page' || typeof data.token !== 'string') return;
@@ -245,8 +251,14 @@
         const canvas = document.createElement('canvas');
         canvas.width = cols;
         canvas.height = rows;
-        const ctx = canvas.getContext('2d');
+        /* willReadFrequently keeps the canvas on the CPU: getImageData is the
+           whole cost here, and a GPU-backed canvas has to read the pixels back
+           first. Smoothing high gives the downscale a proper filter instead of
+           nearest-neighbour, so a small raster still looks like the picture. */
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) return 'net: no 2d canvas';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         /* A transparent SVG sits on black, matching the console. */
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, cols, rows);
@@ -258,11 +270,11 @@
         const out = [];
         let y = 0;
         while (y < rows) {
-          const line = [];
+          const line = new Array(cols);
           let x = 0;
           while (x < cols) {
             const i = (y * cols + x) * 4;
-            line.push('#' + hex(px[i]) + hex(px[i + 1]) + hex(px[i + 2]));
+            line[x] = '#' + HEX2[px[i]] + HEX2[px[i + 1]] + HEX2[px[i + 2]];
             x += 1;
           }
           out.push(line.join(','));
@@ -755,10 +767,6 @@
     return Math.max(lo, Math.min(hi, n));
   }
 
-  function hex (n) {
-    return ('0' + Math.max(0, Math.min(255, Number(n) || 0)).toString(16)).slice(-2);
-  }
-
   /* SVG to BMP, for the rare SVG the browser's own decoder refuses. canvg
      (MIT, https://canvg.js.org) is imported on demand from a CDN and draws the
      vector into a canvas; bmpBlob() writes those pixels as a 24-bit BMP, which
@@ -775,8 +783,10 @@
     const canvas = document.createElement('canvas');
     canvas.width = box.w;
     canvas.height = box.h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('svg: no 2d canvas');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, box.w, box.h);
     const view = Canvg.fromString(ctx, text, { ignoreDimensions: true });

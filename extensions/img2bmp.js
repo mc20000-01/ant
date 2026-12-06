@@ -169,6 +169,8 @@
       strip.height = base.h * keep;
       const dctx = strip.getContext('2d', { willReadFrequently: true });
       if (!sctx || !dctx) return 'img2bmp: no 2d canvas';
+      dctx.imageSmoothingEnabled = true;
+      dctx.imageSmoothingQuality = 'high';
       if (!alpha) {
         dctx.fillStyle = '#000000';
         dctx.fillRect(0, 0, strip.width, strip.height);
@@ -242,6 +244,8 @@
     canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('no 2d canvas');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     if (!alpha) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, w, h);
@@ -307,8 +311,10 @@
     const canvas = document.createElement('canvas');
     canvas.width = box.w;
     canvas.height = box.h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('svg: no 2d canvas');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const view = Canvg.fromString(ctx, text, { ignoreAnimation: true, ignoreMouse: true });

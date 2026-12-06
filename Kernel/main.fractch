@@ -495,10 +495,16 @@ def @tty_img_line(p_url) {
         if wc > tty_cols { wc = tty_cols; }
         if floor(iw / wc) < step { step = floor(iw / wc); }
         if floor(ih / tty_img_h) < step { step = floor(ih / tty_img_h); }
-        if step < 1 { step = 1; }
       }
     }
   }
+  /* The raster cannot be finer than a stage pixel: Draw places one raster cell
+     every t_adv/step (or t_line/step) pixels, and those are clamped to at least
+     1. Above t_adv the requested density was unrepresentable and the picture
+     was drawn wider than the cells it reserved. Cap the step so the image
+     fills exactly the rows @tty_img_line stores. */
+  if step > t_adv { step = floor(t_adv); }
+  if step < 1 { step = 1; }
   data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * step, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * step);
   if @starts(data, "net:") {
     @tty_put("{6}[image unavailable]{1}");
@@ -3738,36 +3744,18 @@ def @flag_on(p_v) {
 }
 
 /* Split the font table into rows once, so drawing a glyph is one item() call
-   per row instead of a chain of substring slices. */
-def @font_row(p_g, p_r) {
-  local rest = p_g;
-  local k = 1;
-  local i = 0;
-  local seg = "";
-  until k > p_r {
-    i = @idx(rest, "/");
-    if i == 0 {
-      seg = rest;
-      rest = "";
-    } else {
-      seg = @substr(rest, 1, i - 1);
-      rest = @substr(rest, i + 1, length(rest));
-    }
-    k += 1;
-  }
-  return seg;
-}
-
+   per row instead of a chain of substring slices. Each glyph is split in one
+   pass with @split_ch: the old walk fed the same string through @substr once
+   per row, a small quadratic cost per glyph that boot paid 95 times. */
 def @font_build() {
   local i = 1;
   local r = 1;
-  local g = "";
   clear(font_rows);
   until i > font.length {
-    g = item(font, i);
+    @split_ch(item(font, i), "/");
     r = 1;
-    until r > 7 {
-      append(font_rows, @font_row(g, r));
+    until r > acct_f.length {
+      append(font_rows, item(acct_f, r));
       r += 1;
     }
     i += 1;
@@ -4051,18 +4039,26 @@ def @unesc(p_s) {
   return out;
 }
 
+/* Split on a single character in one pass. The old version appended one
+   character at a time to the field being built, so a long comma-separated
+   image row was quadratic; this slices between delimiters instead, which is
+   what every image load (hundreds of cells per row) pays. */
 def @split_ch(p_s, p_ch) {
   local s = "" ++ p_s;
-  local cur = "";
+  local m = length(s);
   local i = 1;
+  local start = 1;
   local ch = "";
   clear(acct_f);
-  until i > length(s) {
+  until i > m {
     ch = s.letter(i);
-    if ch == p_ch { append(acct_f, cur); cur = ""; } else { cur = cur ++ ch; }
+    if length(ch) == 1 && contains(ch, p_ch) {
+      append(acct_f, @substr(s, start, i - 1));
+      start = i + 1;
+    }
     i += 1;
   }
-  append(acct_f, cur);
+  append(acct_f, @substr(s, start, m));
 }
 
 def @disk_exists(p_path) {
@@ -5267,16 +5263,38 @@ def @img_show(p_url) {
   local k = "";
   local want = 0;
   local raw = kbd_raw;
+  local dens = 4;
+  local sz = "";
+  local xi = 0;
+  local iw = 0;
+  local ih = 0;
   if boot_tui == 1 {
     @errln("img: no stage in tui mode");
     return;
   }
-  want = tty_cols * 2 * tty_rows * 2;
+  /* The viewer used to rasterise at 2x2 pen cells per character cell. Four is
+     still cheap for a one-shot full-screen paint and twice as sharp, but a
+     picture with fewer pixels than that is left at its own resolution rather
+     than upscaled. */
+  sz = net.imageSize(URL: p_url);
+  if !@starts(sz, "net:") {
+    xi = @idx(sz, "x");
+    if xi > 0 {
+      iw = @num_from(@substr(sz, 1, xi - 1));
+      ih = @num_from(@substr(sz, xi + 1, length(sz)));
+      if iw > 0 && ih > 0 {
+        until dens <= 1 || (iw >= tty_cols * dens && ih >= tty_rows * dens) { dens -= 1; }
+      }
+    }
+  }
+  img_cols = tty_cols * dens;
+  img_dens = dens;
+  want = img_cols * tty_rows * dens;
   /* The viewer owns the keys while it is open, exactly like browse, so the
      terminal driver does not eat the press that closes it. */
   kbd_raw = 1;
   @emitln("img: reading " ++ p_url);
-  data = net.imageCells(URL: p_url, COLS: tty_cols * 2, ROWS: tty_rows * 2);
+  data = net.imageCells(URL: p_url, COLS: img_cols, ROWS: tty_rows * dens);
   if @starts(data, "net:") {
     kbd_raw = raw;
     @errln(data);
@@ -5298,7 +5316,6 @@ def @img_show(p_url) {
     @errln("img: short image payload");
     return;
   }
-  img_cols = tty_cols * 2;
   img_on = 1;
   img_done = 0;
   img_want = 1;
@@ -5323,7 +5340,7 @@ def @img_show(p_url) {
   tty_dirty = 1;
   status_dirty = 1;
   top_dirty = 1;
-  @emitln("{6}img: " ++ p_url ++ "  " ++ img_cols ++ "x" ++ (tty_rows * 2) ++ " pen cells{1}");
+  @emitln("{6}img: " ++ p_url ++ "  " ++ img_cols ++ "x" ++ (tty_rows * img_dens) ++ " pen cells{1}");
 }
 
 /* Apps add their own on-screen-keyboard buttons: `button LABEL [TOKEN]` puts
@@ -5818,12 +5835,15 @@ def @boot_conf() {
 }
 
 def @cfg_show() {
+  local st = @img_step();
+  if st > t_adv { st = floor(t_adv); }
+  if st < 1 { st = 1; }
   @emitln("theme    " ++ theme_cur ++ "   (" ++ theme_names.length ++ " available)");
   @emitln("font     " ++ font_px ++ "   tight " ++ cfg_tight ++ "   " ++ tty_cols ++ "x" ++ tty_rows);
   @emitln("wrap     " ++ boot_wrap ++ "   syntax " ++ boot_syntax);
   @emitln("osk      " ++ boot_osk ++ "   quiet " ++ boot_quiet ++ "   morelog " ++ boot_morelog);
   @emitln("css      " ++ web_css ++ "   topbar " ++ top_on ++ "   bar " ++ t_bar_h ++ "px");
-  @emitln("image    " ++ cfg_image ++ "   " ++ @img_step() ++ "x" ++ @img_step() ++ " pen cells per character");
+  @emitln("image    " ++ cfg_image ++ "   " ++ st ++ "x" ++ st ++ " pen cells per character");
   @emitln("grid     x0 " ++ t_x0 ++ " top " ++ t_top ++ " adv " ++ t_adv ++ " line " ++ t_line);
   @emitln("file     /etc/antknl.conf");
 }

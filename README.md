@@ -40,7 +40,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `syntax` | `0`/`1` | `walk` starts with syntax colouring |
 | `css` | `0`/`1` | page colours in `browse` (default on; `0` = theme only) |
 | `topbar` (also `bar`) | `0`/`1` | show the top bar (default on) |
-| `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20 |
+| `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20, capped at the character pitch (9x9 at font 1.5) |
 | `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
 
 The boot command line still works when there is no URL: `console=tty0
@@ -56,7 +56,7 @@ extension, so a bare URL cannot leave the console on the wrong renderer.
 
 - [High Quality Pen](https://docs.turbowarp.org/high-quality-pen) renders the
   pen at the stage's real resolution instead of 480x360. That is what makes a
-  20x20 image cell worth drawing: at 480x360 the picture is scaled back down.
+  high-density image cell worth drawing: at 480x360 the picture is scaled back down.
 - [Warp Timer](https://docs.turbowarp.org/warp-timer) pauses a runaway "run
   without screen refresh" loop instead of freezing the page. TurboWarp only
   enables it in the editor and its current `_twconfig_` parser ignores the
@@ -689,7 +689,7 @@ applies it immediately and writes the file back to the drive.
 | `morelog` | 0/1 | extra boot lines, including the boot timing |
 | `css` | 0/1 | page colours in `browse` (default **1**; `browse --mono` overrides for one session) |
 | `topbar` | 0/1 | top bar on/off (same as `topbar on` / `topbar off`) |
-| `image` | 1 to 4 | image density: 1 = 4x4 pen cells per character cell, 2 = 9x9, 3 = 15x15, 4 (default) = 20x20. `?image=N` works too |
+| `image` | 1 to 4 | image density: 1 = 4x4 pen cells per character cell, 2 = 9x9, 3 = 15x15, 4 (default) = 20x20. The raster is capped at the character pitch (a cell cannot be finer than one stage pixel), so at font 1.5 the top three settings all resolve to 9x9. `?image=N` works too |
 
 URL flags still win over the file (they are checked before each value is
 applied), so a link carrying `?theme=mint` is not undone by a saved charcoal.
@@ -734,8 +734,10 @@ collide with the last console line at any font size.
   line, four text rows tall and as wide as its aspect ratio needs (capped to
   the console), so it stays in proportion at every font size (the first three
   per page), each with its alt text above or beside it; each character cell of
-  that line is a 20x20 block of pen cells (`cfg image 4`, the default), lowered
-  automatically when the source picture has fewer pixels than that;
+  that line holds up to a 20x20 block of pen cells (`cfg image 4`, the default),
+  capped at the character pitch and lowered automatically when the source
+  picture has fewer pixels than that, so the picture fills exactly its rows
+  instead of overflowing them;
 - following a link whose path ends in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`,
   `.webp`, `.avif`, `.bmp` or `.ico` keeps its empty text page in history and
   opens the pen viewer on the picture automatically; GIFs decode like any other
@@ -818,13 +820,15 @@ lookup, handy as the URL argument of `img2bmp` or `img`.
 ## Image viewer
 
 `img URL` (also `image`, `view`) draws an image with the **pen**, full screen:
-`net.js` fetches the URL, rasterises it to twice the console grid on a canvas
-and returns one `#rrggbb` per cell; the draw sprite merges runs and paints each
-row with the pen. SVG is the intended format (vector marks survive the low
-resolution), but any image the browser decodes works (PNG, JPEG, GIF, WebP);
-transparent areas sit on black. Any key returns to the console. `v` in browse
-runs the same viewer on the page URL, and following an image-file link opens it
-automatically.
+`net.js` fetches the URL, rasterises it on a canvas at up to four pen cells per
+character cell (four times the detail of the old 2x2 tile, and no upscaling of a
+small source) and returns one `#rrggbb` per cell; the draw sprite merges runs
+and paints each row with the pen. Smoothing is high, so downscaled photos keep
+their shape instead of picking up nearest-neighbour blocks. SVG is the intended
+format (vector marks survive the low resolution), but any image the browser
+decodes works (PNG, JPEG, GIF, WebP); transparent areas sit on black. Any key
+returns to the console. `v` in browse runs the same viewer on the page URL, and
+following an image-file link opens it automatically.
 
 The top bar shows the site's **favicon** (`/favicon.ico`, one text row tall at
 eight pen cells per character) between the clock and the close box, and clears
@@ -834,14 +838,18 @@ it when browse exits.
 the marker `[[IMG:url]]` (or `[[IMG:url|alt]]`), and the terminal switches that
 line to **image mode**: the picture gets its own four text rows and a width
 from its own aspect ratio, so it stays in proportion at every font size. Each
-character cell holds 20x20 pen cells at the default `cfg image 4` - 80 raster
-rows for a four-row image, four times the detail of the old 4x4 tile - and
-`cfg image 1..3` lowers that to 4x4, 9x9 or 15x15. The kernel also lowers it
-per picture when the source has fewer pixels than the requested raster, so a
-small icon is never upscaled and a big one gets the full grid. Draw paints the
-slice belonging to each repainted row, so the picture scrolls with the text and
-stays sharp at any font size. GIFs work in an image line (same browser decode
-as the viewer, first frame), as do PNG, JPEG, WebP, AVIF, BMP and ICO. `browse`
+character cell holds up to 20x20 pen cells at the default `cfg image 4` and
+`cfg image 1..3` lowers that to 4x4, 9x9 or 15x15, but the raster is capped at
+the character pitch (`t_adv`): a cell can never be finer than one stage pixel,
+so at font 1.5 the top three settings resolve to 9x9. That cap is also what
+keeps the picture inside the four rows it reserves - before it, a step above
+the pitch was drawn at 1px per raster cell and overflowed its line. The kernel
+also lowers the step per picture when the source has fewer pixels than the
+requested raster, so a small icon is never upscaled and a big one gets the full
+grid. Draw paints the slice belonging to each repainted row, so the picture
+scrolls with the text and stays sharp at any font size. GIFs work in an image
+line (same browser decode as the viewer, first frame), as do PNG, JPEG, WebP,
+AVIF, BMP and ICO. `browse`
 translates its page image numbers into that marker, so shell output, `walk` and
 programs get the same thing - for example `img --line URL`, or
 `echo '[[IMG:https://example.com/logo.svg]]'`. An image line that cannot be

@@ -96,18 +96,22 @@ def @img_paint() {
   local idx = 0;
   local run = 1;
   local clr = "";
-  local cw = t_adv / 2;
-  local ch = t_line / 2;
+  local sub = img_dens;
+  local cw = 0;
+  local ch = 0;
   local x0 = 0;
   local x1 = 0;
   local y = 0;
+  if sub < 1 { sub = 1; }
+  cw = t_adv / sub;
+  ch = t_line / sub;
   if cw < 1 { cw = 1; }
   if ch < 1 { ch = 1; }
   @wipe();
   tty_dirty = 0;
   tty_force = 0;
   penUp;
-  until r > tty_rows * 2 {
+  until r > tty_rows * sub {
     c = 1;
     until c > img_cols {
       idx = (r - 1) * img_cols + c;

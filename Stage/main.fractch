@@ -66,6 +66,9 @@ var img_on = 0;
 var img_want = 0;
 var img_done = 0;
 var img_cols = 0;
+/* Raster cells per character cell used by the full-screen viewer (set by
+   @img_show; the inline image lines keep their own per-picture step). */
+var img_dens = 2;
 var img_cells = [];
 /* Inline browse previews: net.page returns the page's image URLs, the kernel
    reserves a few blank console rows per preview and fetches a small raster,
@@ -85,9 +88,11 @@ var tty_img_cells = [];
 var tty_img_tmp = [];
 var tty_img_h = 4;
 /* Image quality, `cfg image 1..4`: 1 puts a 4x4 block of pen cells in every
-   character cell of an image line, 4 (the default) puts a 20x20 block, and 2/3
-   step between them. The kernel lowers it per picture when the source has
-   fewer pixels than the requested raster, so a tiny icon never gets upscaled. */
+   character cell of an image line, 4 (the default) asks for 20x20, and 2/3 step
+   between them. The raster can never be finer than one stage pixel per cell, so
+   @tty_img_line caps the step at the character pitch (t_adv); at font 1.5 that
+   is 9x9. It also lowers it per picture when the source has fewer pixels than
+   the requested raster, so a tiny icon never gets upscaled. */
 var cfg_image = 4;
 var tty_img_steps = [4, 9, 15, 20];
 /* Pen cells per character cell used by the last image, and the width of its
