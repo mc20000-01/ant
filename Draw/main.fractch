@@ -29,13 +29,13 @@ var t_bg = "#000000";
 when flag {
   hide;
   setSize 100;
-  /* Measure the stage with fencing: the 2x2 costume stops at the edge, so the
-     clamped position is half the stage minus one pixel. Clamped to sane
-     bounds in case fencing is disabled. */
-  setX 9999;
-  if xPosition() < 0 { stage_w = round((0 - xPosition() + 1) * 2); } else { stage_w = round((xPosition() + 1) * 2); }
-  setY 9999;
-  if yPosition() < 0 { stage_h = round((0 - yPosition() + 1) * 2); } else { stage_h = round((yPosition() + 1) * 2); }
+  /* Ask Runtime Options for the stage size. It is the same extension
+     @boot_size resizes through, so the two always agree; fencing the 2x2
+     costume instead reported 364 for a 360-tall stage (and the layout is now
+     measured from stage_h/2, so that error would shift the console). Clamped
+     to sane bounds in case the extension reports nothing useful. */
+  stage_w = round(runtimeoptions.getDimension(dimension: "width"));
+  stage_h = round(runtimeoptions.getDimension(dimension: "height"));
   if stage_w < 200 || stage_w > 4000 { stage_w = 480; }
   if stage_h < 200 || stage_h > 4000 { stage_h = 360; }
   gotoXY 0, 0;

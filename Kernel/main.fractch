@@ -1053,7 +1053,7 @@ def @proc_text(p_key) {
   } else if k == "version" {
     out = "#1 SMP PREEMPT antknl " ++ kernel_version ++ " (root@antknl) #1\n";
   } else if k == "loadavg" {
-    out = @proc_load() ++ " " ++ proc_running ++ "/" ++ proc_pid.length ++ " " ++ proc_next ++ "\n";
+    out = @proc_load() ++ " " ++ proc_running ++ "/" ++ proc_pid.length ++ " " ++ (proc_next - 1) ++ "\n";
   } else if k == "stat" {
     out = "cpu  " ++ cpu_user ++ " " ++ cpu_sys ++ " " ++ cpu_idle ++ "\nintr " ++ irq_timer ++ "\nctxt " ++ ctx_sw ++ "\nbtime 0\nprocesses " ++ proc_spawned ++ "\nprocs_running " ++ proc_running ++ "\nprocs_blocked 0\n";
   } else if k == "interrupts" {
@@ -1192,8 +1192,9 @@ def @proc_uptime() {
 
 /* Fixed point hundredths, so 137 prints as 1.37. */
 def @fmt_load(p_v) {
-  local w = floor(p_v / 100);
-  local f = p_v - w * 100;
+  local t = round(p_v);
+  local w = floor(t / 100);
+  local f = t - w * 100;
   if f < 0 { f = 0; }
   if f < 10 { return w ++ ".0" ++ f; }
   return w ++ "." ++ f;
@@ -3772,6 +3773,7 @@ def @boot_parse() {
   boot_quiet = 0;
   boot_osk = 0;
   stage_note = "";
+  cfg_size_file = 0;
   if @idx(boot_cmdline, "quiet") > 0 { boot_quiet = 1; }
   if @idx(boot_cmdline, "osk=1") > 0 { boot_osk = 1; }
   at = @idx(boot_cmdline, "font=");
@@ -5859,7 +5861,7 @@ def @cfg_load() {
   local ap_c = 0;
   local ap_b = 0;
   if ino == 0 {
-    cfg_applied = "theme=" ++ theme_cur ++ " (default) font=" ++ font_px ++ " (default) css=" ++ web_css ++ " (default) topbar=" ++ top_on ++ " (default)";
+    cfg_applied = "theme=" ++ theme_cur ++ " (default) font=" ++ font_px ++ " (default) css=" ++ web_css ++ " (default) topbar=" ++ top_on ++ " (default) stage=" ++ stage_w ++ "x" ++ stage_h ++ @stage_src();
     @klog("cfg: no /etc/antknl.conf - " ++ cfg_applied, 0);
     return;
   }
@@ -5902,12 +5904,13 @@ def @cfg_load() {
         } else if item(acct_f, 1) == "size" && @size_q() == "" {
           /* Applied before @cfg_restyle runs, so @layout sees the new stage. */
           @boot_size(val);
+          if length(stage_note) == 0 { cfg_size_file = 1; }
         }
       }
     }
     i += 1;
   }
-  cfg_applied = "theme=" ++ theme_cur ++ @cfg_src(ap_t, "theme") ++ " font=" ++ font_px ++ @cfg_src(ap_f, "font") ++ " css=" ++ web_css ++ @cfg_src(ap_c, "css") ++ " topbar=" ++ top_on ++ @cfg_src(ap_b, "topbar");
+  cfg_applied = "theme=" ++ theme_cur ++ @cfg_src(ap_t, "theme") ++ " font=" ++ font_px ++ @cfg_src(ap_f, "font") ++ " css=" ++ web_css ++ @cfg_src(ap_c, "css") ++ " topbar=" ++ top_on ++ @cfg_src(ap_b, "topbar") ++ " stage=" ++ stage_w ++ "x" ++ stage_h ++ @stage_src();
   @klog("cfg: " ++ cfg_applied ++ " from /etc/antknl.conf", 0);
 }
 
@@ -5920,6 +5923,16 @@ def @cfg_src(p_hit, p_key) {
   }
   if length(u) > 0 { return " (url)"; }
   if p_hit == 1 { return " (file)"; }
+  return " (default)";
+}
+
+/* Where the stage size came from. A URL flag or a boot-line size is applied
+   before the file is even read, so it wins; then the saved size; else the
+   default 480x360. */
+def @stage_src() {
+  if length(@url_flag("size")) > 0 { return " (url)"; }
+  if @idx(boot_cmdline, "size=") > 0 { return " (boot)"; }
+  if cfg_size_file == 1 { return " (file)"; }
   return " (default)";
 }
 

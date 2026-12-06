@@ -199,9 +199,9 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   so one line of shell output costs one row of strokes instead of nineteen.
   `tty_force` requests a full `@wipe` (boot, `clear`, `font_px` change). The
   scheduler paces itself instead of ticking once per frame - `wait 0.01` while
-  processes are runnable, `wait 0.05` when the table is idle - and the draw
-  sprite measures the stage at start, so the wipe covers the whole page at any
-  stage size. Full-screen apps (`walk`, `dbout`, `font`) clear the log with
+  processes are runnable, `wait 0.05` when the table is idle -   and the draw
+  sprite asks Runtime Options for the stage size at start, so the wipe covers
+  the whole page at any stage size. Full-screen apps (`walk`, `dbout`, `font`) clear the log with
   `@tty_clear_soft` instead of `@tty_clear`: no wipe is requested, so a
   keystroke repaints only the rows whose text changed - about 74% fewer glyph
   strokes on a 17-row editor frame and no band wipe at all. `Terminal` also

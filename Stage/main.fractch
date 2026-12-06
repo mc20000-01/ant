@@ -48,6 +48,9 @@ var web_url = "";
 var web_ok = 1;
 /* Values @cfg_load applied at boot, with where each one came from. */
 var cfg_applied = "";
+/* 1 when /etc/antknl.conf supplied the current stage size, so dbout can say
+   where it came from. */
+var cfg_size_file = 0;
 var web_links = [];
 var web_hist = [];
 var web_rows = [];
