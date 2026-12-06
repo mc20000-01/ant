@@ -94,6 +94,12 @@ var top_sub = "";
 var top_extra = "";
 var top_dirty = 1;
 var top_close = 0;
+/* Site favicon for the top bar: the host it belongs to, the raster cells and
+   how many character columns it takes. Browse refreshes it when the host
+   changes, using the same image rasteriser as inline pictures. */
+var fav_host = "";
+var fav_cols = 0;
+var fav_cells = [];
 var top_down = 0;
 var t_bar_h = 16;
 var t_bar_y = 178;

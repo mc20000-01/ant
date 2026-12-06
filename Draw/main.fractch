@@ -848,6 +848,8 @@ def @draw_top() {
   right = clock_s;
   if length(top_extra) > 0 { right = right ++ "  " ++ top_extra; }
   rend = tty_cols - 4;
+  /* The favicon sits between the clock and the close box. */
+  if fav_cols > 0 { rend = rend - fav_cols - 1; }
   rstart = rend - length(right) + 1;
   if length(right) > 0 && rstart > lc {
     @top_str(right, rstart, item(t_pal, 6));
@@ -858,7 +860,61 @@ def @draw_top() {
   sub = top_sub;
   if room > 2 && length(sub) > room { sub = @substr(sub, 1, room); }
   if room > 2 { @top_str(sub, lc, item(t_pal, 2)); }
+  @top_icon();
   @top_box();
+}
+
+/* The site favicon: one text row tall, eight pen cells per row, right of the
+   clock. The cells are #rrggbb strings from net.imageCells, exactly like the
+   console's own images. */
+def @top_icon() {
+  local w = 0;
+  local cw = 0;
+  local ch = 0;
+  local col0 = 0;
+  local x0 = 0;
+  local cr = 0;
+  local c = 0;
+  local idx = 0;
+  local run = 1;
+  local clr = "";
+  local y = 0;
+  if fav_cols < 1 { return; }
+  if fav_cells.length < fav_cols * 8 * 8 { return; }
+  w = fav_cols * 8;
+  cw = t_adv / 8;
+  ch = t_bar_h / 8;
+  if cw < 1 { cw = 1; }
+  if ch < 1 { ch = 1; }
+  col0 = tty_cols - fav_cols - 2;
+  x0 = t_x0 + (col0 - 1) * t_adv;
+  penUp;
+  pen.setPenSizeTo(SIZE: ch);
+  until cr > 7 {
+    y = t_bar_y - 1 - cr * ch;
+    c = 0;
+    until c >= w {
+      idx = cr * w + c;
+      clr = item(fav_cells, idx + 1);
+      run = 1;
+      until c + run >= w || item(fav_cells, idx + run + 1) != clr {
+        run += 1;
+      }
+      if clr != t_pen {
+        t_pen = clr;
+        pen.setPenColorToColor(COLOR: clr);
+      }
+      gotoXY x0 + c * cw, y;
+      penDown;
+      gotoXY x0 + (c + run) * cw - 1, y;
+      penUp;
+      c += run;
+    }
+    cr += 1;
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
 }
 
 def @top_band() {

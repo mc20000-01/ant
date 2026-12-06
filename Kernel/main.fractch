@@ -4539,6 +4539,11 @@ def @cmd_browse() {
   clear(osk_custom);
   osk_off = 0;
   status_dirty = 1;
+  /* The top bar goes back to the shell's, without a site favicon. */
+  fav_host = "";
+  fav_cols = 0;
+  clear(fav_cells);
+  top_dirty = 1;
   @web_unpaint();
   /* browse never opens a frame of its own: a frame opened separately with
      render keeps its bar, otherwise put the shell's bar back. */
@@ -4688,6 +4693,7 @@ def @web_page(p_url, p_hist) {
   top_extra = @top_extra_text();
   top_dirty = 1;
   @web_note();
+  @web_favicon(p_url);
   web_ok = 1;
 }
 
@@ -4978,6 +4984,47 @@ def @web_note() {
   bar_note = "link " ++ web_sel ++ "/" ++ web_links.length ++ " " ++ href;
   if length(bar_note) > tty_cols { bar_note = @substr(bar_note, 1, tty_cols); }
   bar_dirty = 1;
+}
+
+/* Put the site's favicon in the top bar. The raster is one text row tall at
+   eight pen cells per character, so it stays sharp at every font size; a new
+   host clears the old icon and /favicon.ico is fetched once per host. */
+def @web_favicon(p_url) {
+  local u = "" ++ p_url;
+  local cut = @idx(u, "://");
+  local rest = "";
+  local slash = 0;
+  local root = "";
+  local data = "";
+  local rw = 0;
+  local i = 1;
+  local j = 1;
+  if cut == 0 { return; }
+  rest = @substr(u, cut + 3, length(u));
+  slash = @idx(rest, "/");
+  if slash > 0 { root = @substr(u, 1, cut + 2 + slash - 1); } else { root = u; }
+  if root == fav_host { return; }
+  fav_host = root;
+  fav_cols = 0;
+  clear(fav_cells);
+  data = net.imageCells(URL: root ++ "/favicon.ico", COLS: 0, ROWS: 8, CELLW: t_adv, CELLH: t_line, CAP: 64);
+  if @starts(data, "net:") { top_dirty = 1; return; }
+  @split_lines(data, "tty_img_tmp");
+  until i > tty_img_tmp.length {
+    @split_ch(item(tty_img_tmp, i), ",");
+    if i == 1 { rw = acct_f.length; }
+    j = 1;
+    until j > acct_f.length {
+      append(fav_cells, item(acct_f, j));
+      j += 1;
+    }
+    i += 1;
+  }
+  if rw < 8 || fav_cells.length < rw * 8 { top_dirty = 1; return; }
+  fav_cols = floor(rw / 8);
+  if fav_cols < 1 { fav_cols = 1; }
+  if fav_cols > 8 { fav_cols = 8; }
+  top_dirty = 1;
 }
 
 /* Fill the on-screen keyboard's button row with one [n] entry per page link,
