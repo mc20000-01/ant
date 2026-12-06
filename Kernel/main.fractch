@@ -4315,6 +4315,12 @@ def @cmd_browse() {
   clear(web_hist);
   web_on = 1;
   kbd_raw = 1;
+  /* Pointer state from the shell or the last page must not act on this one:
+     a leftover click would follow link 1 and a leftover x would close it. */
+  web_hover = 0;
+  web_click = 0;
+  web_down = 0;
+  top_close = 0;
   @web_page(url, 0);
   if web_ok == 0 {
     @web_fail(url);
@@ -4384,6 +4390,9 @@ def @cmd_browse() {
   bar_note = "";
   bar_dirty = 1;
   tty_scroll = 0;
+  web_hover = 0;
+  web_click = 0;
+  web_down = 0;
   @web_unpaint();
   /* A page that fell back to the frame is still ours: close it on the way
      out. A frame opened some other way (browse --render) keeps its bar. */
@@ -4651,7 +4660,12 @@ def @web_key() {
   if sig_int == 1 { sig_int = 0; return "q"; }
   if kbd_dom.length > 0 { k = item(kbd_dom, 1); delete(kbd_dom, 1); return k; }
   if kbd_osk.length > 0 { k = item(kbd_osk, 1); delete(kbd_osk, 1); return k; }
-  return "q";
+  if powered_off == 1 { return "q"; }
+  /* A pointer move onto a link row, a click on one or the bar's x also wakes
+     this loop, but none of them is a key. Hand back nothing so @cmd_browse
+     reads the flag it woke for; returning "q" here ended browse the moment
+     the pointer touched a link. */
+  return "";
 }
 
 /* dbout text with palette markers, so the clipboard keeps the console colours:
