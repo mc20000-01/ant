@@ -694,7 +694,10 @@ collide with the last console line at any font size.
   opens the pen viewer on the picture automatically;
 - **up/down or left/right** move the link cursor (the status row shows
   `link 3/17 https://…`) and the view scrolls just enough to keep the
-  highlighted line on screen,
+  highlighted line on screen; every marker `[n]` ends its own line, so no two
+  links ever share a row,
+- with the on-screen keyboard on, every link is also a `[n]` button on its own
+  row (the `<` and `>` slots scroll through pages of links),
 - **moving the mouse** over a link's line selects it — the pointer is free, it
   is not captured or hidden — and a **click** follows it,
 - **Enter** or **Space** follows the selected link, a **digit** jumps to that
@@ -749,15 +752,26 @@ transparent areas sit on black. Any key returns to the console. `v` in browse
 runs the same viewer on the page URL, and following an image-file link opens it
 automatically.
 
+The top bar shows the site's **favicon** (`/favicon.ico`, one text row tall at
+eight pen cells per character) between the clock and the close box, and clears
+it when browse exits.
+
 **Images are a terminal feature, not a browse one.** Any output line can carry
 the marker `[[IMG:url]]` (or `[[IMG:url|alt]]`), and the terminal switches that
 line to **image mode**: the picture gets its own four text rows and a width
-from its own aspect ratio, so it stays in proportion at every font size. Draw
-paints the slice belonging to each repainted row, so the picture scrolls with
-the text. `browse` translates its page image numbers into that marker, so
+from its own aspect ratio, so it stays in proportion at every font size. Each
+character cell holds a 4x4 block of pen cells (16 raster rows per image line),
+and Draw paints the slice belonging to each repainted row, so the picture
+scrolls with the text and stays sharp at any font size. `browse` translates its page image numbers into that marker, so
 shell output, `walk` and programs get the same thing - for example
 `img --line URL`, or `echo '[[IMG:https://example.com/logo.svg]]'`. An image
 line that cannot be fetched prints `[image unavailable]` instead.
+
+With the on-screen keyboard on, browse puts every page link on its button row
+as `[n]` (seven columns per button, `<`/`>` scroll through pages), and apps can
+add their own with `button LABEL [TOKEN]`; the token is what the press sends.
+
+### img2bmp
 
 The `img2bmp` extension turns any format the browser decodes (PNG, JPEG, GIF,
 WebP, AVIF, BMP, ICO) plus SVG (with a canvg fallback) into a
@@ -781,7 +795,7 @@ refuses an SVG, so the picture still shows up.
 | session | `help` `man` `logo` `clear` `history` `kbdlog` `exit` `sh` `neofetch` `panic` `reboot` `shutdown` |
 | demos | `pong` (w/s or arrows, `q` quits) `banner <text>` (double-size block letters from `font_rows`) `clock` (the time in block digits) |
 | editor | `walk [file]` (also `edit`, `vi`, `nano`): full-screen text editor over the VFS |
-| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet `img URL` (also `image`, `view`): draw an SVG/PNG/JPEG with the pen, full screen; `img --line URL`: put it inline as an image line |
+| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet `img URL` (also `image`, `view`): draw an SVG/PNG/JPEG with the pen, full screen; `img --line URL`: put it inline as an image line `button LABEL [TOKEN]` (also `button clear`): add a button to the on-screen keyboard row |
 
 Things worth trying:
 
