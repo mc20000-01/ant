@@ -4153,6 +4153,7 @@ def @disk_sync() {
 def @vault_create(p_user) {
   local p1 = "";
   local p2 = "";
+  local auth = "";
   local vdir = "!/home/" ++ p_user;
   until length(p1) > 0 && p1 == p2 {
     p1 = @ask("New password for " ++ p_user ++ ": ", 1);
@@ -4167,7 +4168,7 @@ def @vault_create(p_user) {
   drives.make(TYPE: "file", PATH: vdir ++ "/home.txt", NAME: "");
   drives.edit(PATH: vdir ++ "/home.txt", DATA: @fs_export_home(p_user));
   drives.lock(PATH: vdir, MODE: "full", PASSWORD: p1);
-  if p_user == sh_user { drives.authenticate(PASSWORD: p1); home_auth = 1; }
+  if p_user == sh_user { auth = drives.authenticate(PASSWORD: p1); home_auth = 1; }
   disk_home = @fs_export_home(p_user);
   disk_state = drives.exportDrives();
   @emitln("vault " ++ p_user ++ " created: AES-GCM, PBKDF2-SHA256, locked");
@@ -4403,7 +4404,7 @@ def @cmd_py() {
   }
   code = @fs_read(ino);
   MistiumPython.setvar(NAME: "_ant_src", VALUE: code);
-  MistiumPython.runPyAsync(CODE: "import sys, io as _io\n_ant_buf = _io.StringIO()\n_ant_old = sys.stdout\nsys.stdout = _ant_buf\ntry:\n    exec(compile(_ant_src, '<antknl>', 'exec'), globals())\nfinally:\n    sys.stdout = _ant_old\n__antknl_out = _ant_buf.getvalue()");
+  res = MistiumPython.runPyAsync(CODE: "import sys, io as _io\n_ant_buf = _io.StringIO()\n_ant_old = sys.stdout\nsys.stdout = _ant_buf\ntry:\n    exec(compile(_ant_src, '<antknl>', 'exec'), globals())\nfinally:\n    sys.stdout = _ant_old\n__antknl_out = _ant_buf.getvalue()");
   res = MistiumPython.getvar(NAME: "__antknl_out");
   if length(res) == 0 {
     @emitln("python: ok (no output)");
