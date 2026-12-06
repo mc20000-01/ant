@@ -61,6 +61,7 @@ https URL is written to `extensionURLs` so MistWarp fetches it:
 | EvalPlus | `https://extensions.mistium.com/featured/EvalPlus.js` |
 | Input Manager | `https://extensions.mistium.com/files/InputManager.js` |
 | net (this project) | embedded data URL, `extensions/net.js` |
+| img2bmp (this project) | embedded data URL, `extensions/img2bmp.js`: any browser-decodable image (and SVG through canvg) to a BMP data URL |
 
 `pen` is built into the runtime. Drives, Key History, Terminal, net and the
 other Mistium tools refuse to run sandboxed, so MistWarp asks once per load,
@@ -73,9 +74,10 @@ labels, and every variant is rejected by the parser. Loading it would only add
 a fetch and an approval prompt for something the kernel cannot call. The timer
 half of the idea is used (see `time` and the boot measurement below).
 
-The one extension written here is `extensions/keylog.js` (the DOM keyboard
-bridge and `dbout` clipboard), and only that is embedded in the build as a data
-URL, so it works offline with no hosting.
+The extensions written here are `extensions/keylog.js` (the DOM keyboard
+bridge and `dbout` clipboard), `extensions/net.js` and `extensions/img2bmp.js`;
+they are embedded in the build as data URLs, so they work offline with no
+hosting.
 
 The `.sb3` is a build artifact. The text is the source of truth.
 
@@ -683,20 +685,25 @@ collide with the last console line at any font size.
 - up to 60 links are numbered **where they sit in the text** (`[1]` … `[60]`),
   so the prose and its links stay together; an image wrapped in a link shows
   its `alt` text, or the word `image`, and that text is the link;
-- page images are previewed **inline as small pen-drawn blocks** (the first
-  three per page), each with its alt text above or beside it;
+- page images switch that line to **image mode**: the picture gets its own
+  line, four text rows tall and as wide as its aspect ratio needs (capped to
+  the console), so it stays in proportion at every font size (the first three
+  per page), each with its alt text above or beside it;
 - following a link whose path ends in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`,
   `.webp`, `.avif`, `.bmp` or `.ico` keeps its empty text page in history and
   opens the pen viewer on the picture automatically;
-- **up/down** move the link cursor (the status row shows `link 3/17 https://…`),
+- **up/down or left/right** move the link cursor (the status row shows
+  `link 3/17 https://…`) and the view scrolls just enough to keep the
+  highlighted line on screen,
 - **moving the mouse** over a link's line selects it — the pointer is free, it
   is not captured or hidden — and a **click** follows it,
 - **Enter** or **Space** follows the selected link, a **digit** jumps to that
   link and opens it,
-- **b** (or left) goes back through history, **r** reloads,
+- **b** goes back through history, **r** reloads,
 - **v** draws the current URL as an image with the pen (`img URL` from the
   shell does the same), any key returns,
-- **PgUp/PgDn** scroll the page and its scrollback,
+- **PgUp/PgDn** move the cursor a whole screen of links at a time (on a page
+  with no links they scroll the text),
 - **q**, Ctrl+K or the top bar's **`[x]`** leaves the browser.
 
 Text selection is switched off while browsing so the pointer is purely a link
@@ -740,10 +747,23 @@ row with the pen. SVG is the intended format (vector marks survive the low
 resolution), but any image the browser decodes works (PNG, JPEG, GIF, WebP);
 transparent areas sit on black. Any key returns to the console. `v` in browse
 runs the same viewer on the page URL, and following an image-file link opens it
-automatically. The same rasteriser feeds the **inline previews**: a page image
-reserves four blank console rows, is fetched at twice that size, and Draw
-paints the slice belonging to each repainted row, so the preview scrolls with
-the text.
+automatically.
+
+**Images are a terminal feature, not a browse one.** Any output line can carry
+the marker `[[IMG:url]]` (or `[[IMG:url|alt]]`), and the terminal switches that
+line to **image mode**: the picture gets its own four text rows and a width
+from its own aspect ratio, so it stays in proportion at every font size. Draw
+paints the slice belonging to each repainted row, so the picture scrolls with
+the text. `browse` translates its page image numbers into that marker, so
+shell output, `walk` and programs get the same thing - for example
+`img --line URL`, or `echo '[[IMG:https://example.com/logo.svg]]'`. An image
+line that cannot be fetched prints `[image unavailable]` instead.
+
+The `img2bmp` extension turns any format the browser decodes (PNG, JPEG, GIF,
+WebP, AVIF, BMP, ICO) plus SVG (with a canvg fallback) into a
+`data:image/bmp;base64,...` string, either at its own size or a requested one;
+the terminal's rasteriser uses the same canvg + 24-bit BMP path when a browser
+refuses an SVG, so the picture still shows up.
 
 ## Shell
 
@@ -761,7 +781,7 @@ the text.
 | session | `help` `man` `logo` `clear` `history` `kbdlog` `exit` `sh` `neofetch` `panic` `reboot` `shutdown` |
 | demos | `pong` (w/s or arrows, `q` quits) `banner <text>` (double-size block letters from `font_rows`) `clock` (the time in block digits) |
 | editor | `walk [file]` (also `edit`, `vi`, `nano`): full-screen text editor over the VFS |
-| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet `img URL` (also `image`, `view`): draw an SVG/PNG/JPEG with the pen |
+| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet `img URL` (also `image`, `view`): draw an SVG/PNG/JPEG with the pen, full screen; `img --line URL`: put it inline as an image line |
 
 Things worth trying:
 

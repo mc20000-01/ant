@@ -21,6 +21,9 @@ use "githubAPI" from "https://extensions.mistium.com/featured/Github.js";
 use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
 use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
 use "net" from "extensions/net.js";
+/* Our own image converter: any browser-decodable format (and SVG through
+   canvg) to a BMP data URL, usable from blocks and other extensions. */
+use "img2bmp" from "extensions/img2bmp.js";
 
 var pwd_mask = 0;
 var disk_state = "";
@@ -60,14 +63,19 @@ var img_cells = [];
    reserves a few blank console rows per preview and fetches a small raster,
    and Draw draws the slice that belongs to each repainted row. */
 var web_imgs = [];
-var web_pv_row = [];
-var web_pv_start = [];
-var web_pv_cells = [];
-/* Split rows for one preview; separate from tmp_list because @web_preview runs
-   inside web_page's own line loop over tmp_list. */
-var web_pv_tmp = [];
-var web_pv_w = 14;
-var web_pv_h = 4;
+/* Inline images are a terminal feature, not a browse one. Any output line may
+   carry [[IMG:url]]; the kernel gives that picture a line of its own, four
+   text rows tall, and keeps its raster here. Browse only translates its page
+   image numbers into that marker, so shell commands, walk and programs get
+   the same image mode. */
+var tty_img_row = [];
+var tty_img_start = [];
+var tty_img_cols = [];
+var tty_img_cells = [];
+/* Split rows for one conversion; separate from tmp_list because the image
+   fetch can run inside a caller's own tmp_list loop. */
+var tty_img_tmp = [];
+var tty_img_h = 4;
 var pv_shown = [];
 /* Pointer over a link row: last mouse cell, so hover only fires on movement. */
 var web_mx = -999;

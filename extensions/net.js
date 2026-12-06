@@ -84,11 +84,14 @@
           {
             opcode: 'imageCells',
             blockType: Scratch.BlockType.REPORTER,
-            text: 'page [URL] as [COLS] x [ROWS] pen cells',
+            text: 'page [URL] as [COLS] x [ROWS] pen cells ([CELLW]x[CELLH] cell, max [CAP])',
             arguments: {
               URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/logo.svg' },
               COLS: { type: Scratch.ArgumentType.NUMBER, defaultValue: 76 },
-              ROWS: { type: Scratch.ArgumentType.NUMBER, defaultValue: 38 }
+              ROWS: { type: Scratch.ArgumentType.NUMBER, defaultValue: 38 },
+              CELLW: { type: Scratch.ArgumentType.NUMBER, defaultValue: 1 },
+              CELLH: { type: Scratch.ArgumentType.NUMBER, defaultValue: 1 },
+              CAP: { type: Scratch.ArgumentType.NUMBER, defaultValue: 152 }
             }
           },
           {
@@ -148,18 +151,44 @@
 
     /* Rasterise an image URL into pen cells. Everything the browser can decode
        works, but the intended case is an SVG: vector marks stay crisp at the
-       console's resolution. Each row is comma-separated #rrggbb cells; the
-       kernel splits on newline then comma, so no marker char can collide. */
+       console's resolution. COLS = 0 means "pick the width from the picture's
+       aspect ratio": ROWS raster rows stay fixed and CELLW/CELLH are the
+       console cell's pixel size, so the result keeps its proportions at any
+       font size. CAP limits the width. An SVG the browser refuses to decode is
+       converted to BMP first (canvg + a tiny BMP writer, see svgToBmp).
+       Each row is comma-separated #rrggbb cells; the kernel splits on newline
+       then comma, so no marker char can collide. */
     async imageCells (args) {
       try {
         const url = String((args && args.URL) || '').trim();
         if (!url) return 'net: no URL';
-        const cols = clamp(Math.round(Number(args && args.COLS) || 76), 8, 152);
         const rows = clamp(Math.round(Number(args && args.ROWS) || 38), 4, 76);
+        const cellW = Math.max(1, Number(args && args.CELLW) || 1);
+        const cellH = Math.max(1, Number(args && args.CELLH) || 1);
+        const cap = clamp(Math.round(Number(args && args.CAP) || 152), 8, 240);
+        const fixed = Math.round(Number(args && args.COLS) || 0);
         const res = await fetch(url, { mode: 'cors', redirect: 'follow' });
         if (!res.ok) return 'net: HTTP ' + res.status;
         const blob = await res.blob();
-        const img = await loadImage(blob);
+        let img = null;
+        try {
+          img = await loadImage(blob);
+        } catch (e) {
+          const text = await blob.text().catch(() => '');
+          if (!/<svg[\s>]/i.test(text)) throw e;
+          img = await svgToBmp(text);
+        }
+        const iw = img.width || img.naturalWidth || 300;
+        const ih = img.height || img.naturalHeight || 150;
+        let cols = fixed > 0 ? clamp(fixed, 8, 240) : 0;
+        if (cols == 0) {
+          /* One raster cell is half a console cell in each direction, so
+             width in cells = rows * aspect * (cell height / cell width). */
+          cols = Math.round(rows * (iw / ih) * (cellH / cellW));
+          cols = clamp(cols, 8, cap);
+          if (cols % 2 == 1) { cols -= 1; }
+          if (cols < 8) { cols = 8; }
+        }
         const canvas = document.createElement('canvas');
         canvas.width = cols;
         canvas.height = rows;
@@ -168,8 +197,6 @@
         /* A transparent SVG sits on black, matching the console. */
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, cols, rows);
-        const iw = img.width || img.naturalWidth || 300;
-        const ih = img.height || img.naturalHeight || 150;
         const scale = Math.min(cols / iw, rows / ih);
         const dw = Math.max(1, Math.round(iw * scale));
         const dh = Math.max(1, Math.round(ih * scale));
@@ -677,6 +704,93 @@
 
   function hex (n) {
     return ('0' + Math.max(0, Math.min(255, Number(n) || 0)).toString(16)).slice(-2);
+  }
+
+  /* SVG to BMP, for the rare SVG the browser's own decoder refuses. canvg
+     (MIT, https://canvg.js.org) is imported on demand from a CDN and draws the
+     vector into a canvas; bmpBlob() writes those pixels as a 24-bit BMP, which
+     Image always decodes. Keeping the conversion inside the extension means a
+     page never needs a second request or an external converter service. */
+  async function svgToBmp (text) {
+    const mod = await Promise.race([
+      import('https://cdn.jsdelivr.net/npm/canvg@4.0.3/+esm'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('svg: converter timeout')), 9000))
+    ]);
+    const Canvg = mod.Canvg || (mod.default && (mod.default.Canvg || mod.default));
+    if (!Canvg) throw new Error('svg: no converter');
+    const box = svgBox(text);
+    const canvas = document.createElement('canvas');
+    canvas.width = box.w;
+    canvas.height = box.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('svg: no 2d canvas');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, box.w, box.h);
+    const view = Canvg.fromString(ctx, text, { ignoreDimensions: true });
+    await view.render();
+    if (!canvas.width || !canvas.height) throw new Error('svg: empty canvas');
+    return loadImage(bmpBlob(ctx.getImageData(0, 0, canvas.width, canvas.height)));
+  }
+
+  /* Width and height from an <svg> tag (attributes first, then viewBox). */
+  function svgBox (text) {
+    const tag = /<svg\b[^>]*>/i.exec(String(text || ''));
+    const attrs = tag ? tag[0] : '';
+    const attr = (name) => {
+      const m = new RegExp("\\b" + name + "\\s*=\\s*[\"']([^\"']*)", 'i').exec(attrs);
+      return m ? parseFloat(m[1]) : 0;
+    };
+    let w = attr('width');
+    let h = attr('height');
+    const vb = /viewBox\s*=\s*["']([^"']+)["']/i.exec(attrs);
+    if ((!w || !h) && vb) {
+      const p = vb[1].trim().split(/[\s,]+/).map(Number);
+      if (p.length == 4) {
+        if (!w) w = p[2];
+        if (!h) h = p[3];
+      }
+    }
+    return {
+      w: clamp(Math.round(w || 300), 8, 2048),
+      h: clamp(Math.round(h || 150), 8, 2048)
+    };
+  }
+
+  /* Encode RGBA pixels as a bottom-up 24-bit BMP. */
+  function bmpBlob (image) {
+    const w = image.width;
+    const h = image.height;
+    const data = image.data;
+    const row = Math.ceil((w * 3) / 4) * 4;
+    const size = 54 + row * h;
+    const buf = new Uint8Array(size);
+    const dv = new DataView(buf.buffer);
+    buf[0] = 0x42;
+    buf[1] = 0x4d;
+    dv.setUint32(2, size, true);
+    dv.setUint32(10, 54, true);
+    dv.setUint32(14, 40, true);
+    dv.setInt32(18, w, true);
+    dv.setInt32(22, h, true);
+    dv.setUint16(26, 1, true);
+    dv.setUint16(28, 24, true);
+    dv.setUint32(34, row * h, true);
+    let y = 0;
+    while (y < h) {
+      const src = (h - 1 - y) * w * 4;
+      let dst = 54 + y * row;
+      let x = 0;
+      while (x < w) {
+        const i = src + x * 4;
+        buf[dst] = data[i + 2];
+        buf[dst + 1] = data[i + 1];
+        buf[dst + 2] = data[i];
+        dst += 3;
+        x += 1;
+      }
+      y += 1;
+    }
+    return new Blob([buf], { type: 'image/bmp' });
   }
 
   /* Load a fetched blob as a decoded image. The object URL is same-origin, so

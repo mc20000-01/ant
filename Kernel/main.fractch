@@ -157,7 +157,7 @@ def @list_len(p_which) {
   if p_which == "db_lines" { return db_lines.length; }
   if p_which == "walk_lines" { return walk_lines.length; }
   if p_which == "acct_lines" { return acct_lines.length; }
-  if p_which == "web_pv_tmp" { return web_pv_tmp.length; }
+  if p_which == "tty_img_tmp" { return tty_img_tmp.length; }
   return 0;
 }
 
@@ -170,7 +170,7 @@ def @list_get(p_which, p_i) {
   if p_which == "db_lines" { return item(db_lines, p_i); }
   if p_which == "walk_lines" { return item(walk_lines, p_i); }
   if p_which == "acct_lines" { return item(acct_lines, p_i); }
-  if p_which == "web_pv_tmp" { return item(web_pv_tmp, p_i); }
+  if p_which == "tty_img_tmp" { return item(tty_img_tmp, p_i); }
   return "";
 }
 
@@ -181,7 +181,7 @@ def @list_clear(p_which) {
   if p_which == "sh_lines" { clear(sh_lines); }
   if p_which == "walk_lines" { clear(walk_lines); }
   if p_which == "acct_lines" { clear(acct_lines); }
-  if p_which == "web_pv_tmp" { clear(web_pv_tmp); }
+  if p_which == "tty_img_tmp" { clear(tty_img_tmp); }
 }
 
 def @list_push(p_which, p_v) {
@@ -191,7 +191,7 @@ def @list_push(p_which, p_v) {
   if p_which == "sh_lines" { append(sh_lines, p_v); }
   if p_which == "walk_lines" { append(walk_lines, p_v); }
   if p_which == "acct_lines" { append(acct_lines, p_v); }
-  if p_which == "web_pv_tmp" { append(web_pv_tmp, p_v); }
+  if p_which == "tty_img_tmp" { append(tty_img_tmp, p_v); }
 }
 
 def @copy_list(p_src, p_dst) {
@@ -305,14 +305,14 @@ def @tty_newline() {
         rj += 1;
       }
     }
-    /* Preview rows move with the scrollback the same way. */
-    if web_pv_row.length > 0 {
+    /* Image lines move with the scrollback the same way. */
+    if tty_img_row.length > 0 {
       rj = 1;
-      until rj > web_pv_row.length {
-        if item(web_pv_row, rj) > 1 {
-          replace(web_pv_row, rj, item(web_pv_row, rj) - 1);
+      until rj > tty_img_row.length {
+        if item(tty_img_row, rj) > 1 {
+          replace(tty_img_row, rj, item(tty_img_row, rj) - 1);
         } else {
-          replace(web_pv_row, rj, 0);
+          replace(tty_img_row, rj, 0);
         }
         rj += 1;
       }
@@ -352,6 +352,8 @@ def @isdig_k(p_ch) {
 def @tty_put(p_s) {
   local s = p_s;
   local m = length(s);
+  /* Any output can ask for an image line, not just browse. */
+  if @idx(p_s, "[[IMG:") > 0 { @tty_img_put(p_s); return; }
   local i = 1;
   local start = 1;
   local n = 0;
@@ -395,6 +397,93 @@ def @tty_put(p_s) {
     tty_col += n;
     tty_dirty = 1;
   }
+}
+
+/* An output line can put a picture on a line of its own: [[IMG:url]] or
+   [[IMG:url|alt]]. This is the terminal's image mode (four text rows tall, as
+   wide as the picture's aspect ratio needs), so browse, echo, walk and any
+   program all use one path. Text before the marker is finished first and the
+   marker never reaches the screen. */
+def @tty_img_put(p_s) {
+  local rest = "" ++ p_s;
+  local at = 0;
+  local tail = "";
+  local c2 = 0;
+  local spec = "";
+  local url = "";
+  local bar = 0;
+  until length(rest) == 0 {
+    at = @idx(rest, "[[IMG:");
+    if at == 0 {
+      @tty_put(rest);
+      rest = "";
+    } else {
+      if at > 1 { @tty_put(@substr(rest, 1, at - 1)); }
+      tail = @substr(rest, at + 6, length(rest));
+      c2 = @idx(tail, "]]");
+      if c2 == 0 {
+        @tty_put(@substr(rest, at, length(rest)));
+        rest = "";
+      } else {
+        spec = @substr(rest, at + 6, at + 6 + c2 - 2);
+        url = spec;
+        bar = @idx(spec, "|");
+        if bar > 0 { url = @substr(spec, 1, bar - 1); }
+        @tty_img_line(url);
+        rest = @substr(rest, at + 6 + c2 + 1, length(rest));
+      }
+    }
+  }
+}
+
+/* Fetch one image and reserve its line. The raster is twice the console grid
+   in each direction; the first row's cell count gives the width, and the
+   extension picks it from the picture's aspect ratio so font size never
+   distorts the image. */
+def @tty_img_line(p_url) {
+  local data = "";
+  local i = 1;
+  local j = 1;
+  local start = 0;
+  local rw = 0;
+  local wc = 1;
+  if boot_tui == 1 { return; }
+  if length(p_url) == 0 { return; }
+  if tty_col > 0 { @tty_newline(); }
+  data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * 2, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * 2);
+  if @starts(data, "net:") {
+    @tty_put("{6}[image unavailable]{1}");
+    return;
+  }
+  start = tty_img_cells.length + 1;
+  @split_lines(data, "tty_img_tmp");
+  until i > tty_img_tmp.length {
+    @split_ch(item(tty_img_tmp, i), ",");
+    if i == 1 { rw = acct_f.length; }
+    j = 1;
+    until j > acct_f.length {
+      append(tty_img_cells, item(acct_f, j));
+      j += 1;
+    }
+    i += 1;
+  }
+  if rw < 2 { rw = 2; }
+  if tty_img_cells.length - start + 1 < rw * tty_img_h * 2 {
+    @tty_put("{6}[image unavailable]{1}");
+    return;
+  }
+  wc = floor(rw / 2);
+  if wc < 1 { wc = 1; }
+  if wc > tty_cols { wc = tty_cols; }
+  append(tty_img_row, tty_log.length + 1);
+  append(tty_img_start, start);
+  append(tty_img_cols, wc);
+  i = 1;
+  until i > tty_img_h {
+    @tty_newline();
+    i += 1;
+  }
+  tty_dirty = 1;
 }
 
 /* Split on newlines in one pass and hand each line to the wrapping code; no
@@ -3393,7 +3482,7 @@ def @help_reset() {
   @help_add("js", "evaluate JavaScript");
   @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
   @help_add("browse", "text-mode web page: browse URL (v draws the page as an image)");
-  @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns)");
+  @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns); img --line URL puts it inline");
   @help_add("render", "real page in an iframe: render URL, render off");
   @help_add("inputs", "state of DOM inputs (Input Manager)");
   @help_add("time", "time a command in milliseconds");
@@ -4303,7 +4392,8 @@ def @cmd_browse() {
   local k = "";
   if length(url) == 0 {
     @errln("usage: browse [--mono] URL | browse --render URL");
-    @emitln("move the mouse over a link to pick it, click or Enter/Space follows it");
+    @emitln("up/down or left/right pick a link, PgUp/PgDn jump a screen of links");
+    @emitln("hover picks a link, click or Enter/Space follows it, digits jump+open");
     @emitln("b back, r reload, v draws the URL as an image, q quits, x closes");
     @emitln("--mono ignores the page's colours; --render runs it in a frame");
     return;
@@ -4368,24 +4458,17 @@ def @cmd_browse() {
     }
     if k == "q" || k == "Q" || k == "Escape" || k == "^K" {
       web_on = 0;
-    } else if k == "ArrowDown" {
-      if web_sel < web_links.length { web_sel += 1; }
-      @web_note();
-    } else if k == "ArrowUp" {
-      if web_sel > 1 { web_sel -= 1; }
-      @web_note();
+    } else if k == "ArrowUp" || k == "ArrowLeft" {
+      @web_sel_step(-1);
+    } else if k == "ArrowDown" || k == "ArrowRight" {
+      @web_sel_step(1);
     } else if k == "PageUp" {
-      tty_scroll += 4;
-      tty_force = 1;
-      tty_dirty = 1;
+      @web_sel_page(-1);
     } else if k == "PageDown" {
-      tty_scroll = tty_scroll - 4;
-      if tty_scroll < 0 { tty_scroll = 0; }
-      tty_force = 1;
-      tty_dirty = 1;
+      @web_sel_page(1);
     } else if k == "Enter" || (length(k) == 1 && contains(" ", k)) {
       @web_follow();
-    } else if k == "b" || k == "B" || k == "ArrowLeft" {
+    } else if k == "b" || k == "B" {
       if web_hist.length >= 2 {
         delete(web_hist, web_hist.length);
         @web_page(item(web_hist, web_hist.length), 1);
@@ -4499,20 +4582,13 @@ def @web_page(p_url, p_hist) {
     append(web_rows, 0);
     i += 1;
   }
-  /* Image list from the same fetch; each entry is url|alt. The preview
-     metadata is parallel, with 0 meaning "not drawn/fetched yet". */
+  /* Image list from the same fetch; each entry is url|alt. The terminal's
+     image mode fetches the URL itself when the body line is written. */
   clear(web_imgs);
-  clear(web_pv_row);
-  clear(web_pv_start);
-  clear(web_pv_cells);
   @split_lines(imgs, "tmp_list");
   i = 1;
   until i > tmp_list.length {
-    if length(item(tmp_list, i)) > 0 {
-      append(web_imgs, item(tmp_list, i));
-      append(web_pv_row, 0);
-      append(web_pv_start, 0);
-    }
+    if length(item(tmp_list, i)) > 0 { append(web_imgs, item(tmp_list, i)); }
     i += 1;
   }
   sel_on = 0;
@@ -4546,7 +4622,7 @@ def @web_page(p_url, p_hist) {
     if tmp_list.length == 0 { @tty_newline(); }
   }
   if web_links.length > 0 {
-    @emitln("{6}" ++ web_links.length ++ " links numbered where they sit - hover/click or up/down+Enter{1}");
+    @emitln("{6}" ++ web_links.length ++ " links numbered where they sit - hover/click or arrows+Enter{1}");
   }
   if length(@trim(body)) == 0 {
     @emitln("{6}(no text - v draws this URL with the pen){1}");
@@ -4631,9 +4707,10 @@ def @web_put_line(p_s) {
   if web_links.length > 0 { @web_map_rows(row_from); }
 }
 
-/* One reduced page line. An image placeholder splits the line: text before
-   it stays on its own line, the preview takes its reserved rows, and text
-   after it continues on the next line. */
+/* One reduced page line. A page image splits the line: text before it stays on
+   its own line, the terminal's image mode ([[IMG:url]]) takes its four rows,
+   and text after it continues on the next line. The image list is only used
+   to turn the page's [[IMG:n]] number into the real URL here. */
 def @web_body_line(p_line) {
   local rest = "" ++ p_line;
   local at = 0;
@@ -4641,6 +4718,8 @@ def @web_body_line(p_line) {
   local c2 = 0;
   local num = "";
   local n = 0;
+  local url = "";
+  local bar = 0;
   until length(rest) == 0 {
     at = @idx(rest, "[[IMG:");
     if at == 0 {
@@ -4656,52 +4735,15 @@ def @web_body_line(p_line) {
       } else {
         num = @substr(rest, at + 6, at + 6 + c2 - 2);
         n = 1 * num;
-        if n >= 1 && n <= web_imgs.length { @web_preview(n); }
+        if n >= 1 && n <= web_imgs.length {
+          url = item(web_imgs, n);
+          bar = @idx(url, "|");
+          if bar > 0 { url = @substr(url, 1, bar - 1); }
+          if length(url) > 0 { @tty_put("[[IMG:" ++ url ++ "]]"); }
+        }
         rest = @substr(rest, at + 6 + c2 + 1, length(rest));
       }
     }
-  }
-}
-
-/* Fetch one page image as a small cell grid and reserve the console rows it
-   will be drawn on. The image is fetched once per page even if its placeholder
-   appears again. */
-def @web_preview(p_n) {
-  local line = item(web_imgs, p_n);
-  local url = line;
-  local at = @idx(line, "|");
-  local data = "";
-  local i = 1;
-  local j = 1;
-  local start = 0;
-  if at > 0 { url = @substr(line, 1, at - 1); }
-  if item(web_pv_start, p_n) > 0 { return; }
-  data = net.imageCells(URL: url, COLS: web_pv_w * 2, ROWS: web_pv_h * 2);
-  if @starts(data, "net:") {
-    @web_put_line("{6}[image unavailable]{1}");
-    return;
-  }
-  start = web_pv_cells.length + 1;
-  @split_lines(data, "web_pv_tmp");
-  until i > web_pv_tmp.length {
-    @split_ch(item(web_pv_tmp, i), ",");
-    j = 1;
-    until j > acct_f.length {
-      append(web_pv_cells, item(acct_f, j));
-      j += 1;
-    }
-    i += 1;
-  }
-  if web_pv_cells.length - start + 1 < web_pv_w * 2 * web_pv_h * 2 {
-    @web_put_line("{6}[image unavailable]{1}");
-    return;
-  }
-  replace(web_pv_start, p_n, start);
-  replace(web_pv_row, p_n, tty_log.length + 1);
-  i = 1;
-  until i > web_pv_h {
-    @tty_newline();
-    i += 1;
   }
 }
 
@@ -4855,6 +4897,77 @@ def @web_note() {
   bar_dirty = 1;
 }
 
+/* Move the link cursor one link. The arrows always move the cursor; when a
+   page has no links at all there is nothing to pick, so they scroll the text
+   one row instead and long link-less pages stay readable. */
+def @web_sel_step(p_d) {
+  if web_links.length == 0 { @web_scroll(p_d); return; }
+  web_sel += p_d;
+  if web_sel < 1 { web_sel = 1; }
+  if web_sel > web_links.length { web_sel = web_links.length; }
+  @web_note();
+  @web_keep();
+}
+
+/* PageUp/PageDown move the cursor by the number of links that fit on one
+   screen (at least two, or eight when nothing is visible). */
+def @web_sel_page(p_d) {
+  local n = 0;
+  if web_links.length == 0 { @web_scroll(p_d * 4); return; }
+  n = @web_links_page();
+  web_sel += p_d * n;
+  if web_sel < 1 { web_sel = 1; }
+  if web_sel > web_links.length { web_sel = web_links.length; }
+  @web_note();
+  @web_keep();
+}
+
+/* How many links are on screen right now: one page's worth of cursor travel. */
+def @web_links_page() {
+  local total = tty_log.length + 1;
+  local start = total - tty_rows + 1 - tty_scroll;
+  local i = 1;
+  local n = 0;
+  until i > web_rows.length {
+    if item(web_rows, i) >= start && item(web_rows, i) < start + tty_rows { n += 1; }
+    i += 1;
+  }
+  if n < 2 { n = 8; }
+  return n;
+}
+
+/* Scroll just enough that the selected link is on screen with a row of text
+   above and below it, so arrow keys never move an invisible cursor. */
+def @web_keep() {
+  local total = tty_log.length + 1;
+  local start = 0;
+  local sc = 0;
+  if web_row < 1 { return; }
+  if tty_rows < 3 { return; }
+  start = total - tty_rows + 1 - tty_scroll;
+  if web_row >= start && web_row <= start + tty_rows - 1 { return; }
+  if web_row < start {
+    sc = total - tty_rows - web_row + 2;
+  } else {
+    sc = total - web_row - 1;
+  }
+  if sc < 0 { sc = 0; }
+  tty_scroll = sc;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+/* Scroll the scrollback by p_lines; positive goes back in time. */
+def @web_scroll(p_lines) {
+  local max = tty_log.length + 1 - tty_rows;
+  if max < 0 { max = 0; }
+  tty_scroll += p_lines;
+  if tty_scroll < 0 { tty_scroll = 0; }
+  if tty_scroll > max { tty_scroll = max; }
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
 def @web_key() {
   local k = "";
   until kbd_dom.length > 0 || kbd_osk.length > 0 || sig_int == 1 || powered_off == 1 || web_hover == 1 || web_click == 1 || top_close == 1 {
@@ -4942,12 +5055,25 @@ def @img_show(p_url) {
 
 def @cmd_img() {
   local url = @sh_arg(1);
+  local line = 0;
+  if url == "-l" || url == "--line" {
+    line = 1;
+    url = @sh_arg(2);
+  }
   if length(url) == 0 {
-    @errln("usage: img URL");
+    @errln("usage: img URL | img --line URL");
     @emitln("draws an SVG (or a PNG/JPEG) with the pen, full screen; any key returns");
+    @emitln("img --line URL puts the picture inline, four text rows tall; any output");
+    @emitln("line can do the same with the marker [[IMG:url]]");
     return;
   }
   if @starts(url, "http") == false { url = "https://" ++ url; }
+  if line == 1 {
+    /* The terminal owns image lines now: it fetches this marker, keeps the
+       picture's aspect ratio and paints it over the next four rows. */
+    @emit("[[IMG:" ++ url ++ "]]");
+    return;
+  }
   @img_show(url);
 }
 

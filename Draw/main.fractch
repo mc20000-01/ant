@@ -137,12 +137,20 @@ def @img_paint() {
 }
 
 /* Draw one console row of an inline preview: two half-cell rows from the
-   raster, centred under the page text. Runs of the same colour become one
-   pen stroke. */
+   raster, centred on the line. The width is the one @tty_img_line stored for
+   this picture (it keeps the image's aspect ratio), so the picture scales with
+   the font instead of being a fixed thumbnail. Runs of the same colour become
+   one pen stroke. */
 def @pv_row(p_pv, p_slice, p_r) {
-  local w = web_pv_w * 2;
-  local start = item(web_pv_start, p_pv);
-  local col0 = floor((tty_cols - web_pv_w) / 2) + 1;
+  local wc = 14;
+  local w = 28;
+  local start = item(tty_img_start, p_pv);
+  local col0 = 0;
+  if p_pv >= 1 && p_pv <= tty_img_cols.length { wc = item(tty_img_cols, p_pv); }
+  if wc < 1 { wc = 1; }
+  if wc > tty_cols { wc = tty_cols; }
+  w = wc * 2;
+  col0 = floor((tty_cols - wc) / 2) + 1;
   local x0 = t_x0 + (col0 - 1) * t_adv;
   local cw = t_adv / 2;
   local ch = t_line / 2;
@@ -163,9 +171,9 @@ def @pv_row(p_pv, p_slice, p_r) {
     c = 0;
     until c >= w {
       idx = start + (p_slice * 2 + cr) * w + c;
-      clr = item(web_pv_cells, idx);
+      clr = item(tty_img_cells, idx);
       run = 1;
-      until c + run >= w || item(web_pv_cells, idx + run) != clr {
+      until c + run >= w || item(tty_img_cells, idx + run) != clr {
         run += 1;
       }
       if clr != t_pen {
@@ -306,11 +314,11 @@ def @draw_all() {
     pv = 0;
     pv_s = 0;
     j = 1;
-    until j > web_imgs.length {
-      if item(web_pv_start, j) > 0 && item(web_pv_row, j) > 0 {
-        if ln >= item(web_pv_row, j) && ln < item(web_pv_row, j) + web_pv_h {
+    until j > tty_img_row.length {
+      if item(tty_img_row, j) > 0 && item(tty_img_start, j) > 0 {
+        if ln >= item(tty_img_row, j) && ln < item(tty_img_row, j) + tty_img_h {
           pv = j;
-          pv_s = ln - item(web_pv_row, j);
+          pv_s = ln - item(tty_img_row, j);
         }
       }
       j += 1;
