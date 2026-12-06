@@ -136,24 +136,27 @@ def @img_paint() {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
-/* Draw one console row of an inline preview: two half-cell rows from the
-   raster, centred on the line. The width is the one @tty_img_line stored for
-   this picture (it keeps the image's aspect ratio), so the picture scales with
-   the font instead of being a fixed thumbnail. Runs of the same colour become
-   one pen stroke. */
+/* Draw one console row of an inline image: tty_img_sub strips per character
+   cell from the raster, centred on the line. The width is the one
+   @tty_img_line stored for this picture (it keeps the image's aspect ratio),
+   so the picture scales with the font instead of being a fixed thumbnail, and
+   every character position in the row is a full image tile. Runs of the same
+   colour become one pen stroke. */
 def @pv_row(p_pv, p_slice, p_r) {
+  local sub = tty_img_sub;
   local wc = 14;
-  local w = 28;
+  local w = 56;
   local start = item(tty_img_start, p_pv);
   local col0 = 0;
+  if sub < 1 { sub = 1; }
   if p_pv >= 1 && p_pv <= tty_img_cols.length { wc = item(tty_img_cols, p_pv); }
   if wc < 1 { wc = 1; }
   if wc > tty_cols { wc = tty_cols; }
-  w = wc * 2;
+  w = wc * sub;
   col0 = floor((tty_cols - wc) / 2) + 1;
   local x0 = t_x0 + (col0 - 1) * t_adv;
-  local cw = t_adv / 2;
-  local ch = t_line / 2;
+  local cw = t_adv / sub;
+  local ch = t_line / sub;
   local top = t_top - (p_r - 1) * t_line;
   local cr = 0;
   local c = 0;
@@ -166,11 +169,11 @@ def @pv_row(p_pv, p_slice, p_r) {
   if ch < 1 { ch = 1; }
   penUp;
   pen.setPenSizeTo(SIZE: ch);
-  until cr > 1 {
+  until cr > sub {
     y = top - cr * ch - ch / 2;
     c = 0;
     until c >= w {
-      idx = start + (p_slice * 2 + cr) * w + c;
+      idx = start + (p_slice * sub + cr) * w + c;
       clr = item(tty_img_cells, idx);
       run = 1;
       until c + run >= w || item(tty_img_cells, idx + run) != clr {
@@ -489,8 +492,59 @@ def @erase_at(p_y) {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
+/* The third on-screen-keyboard row: app buttons from osk_custom, seven columns
+   each. More buttons than fit scroll with the < and > slots. Each entry is
+   label|token; the label is drawn, the token is what a press sends. */
+def @osk_buttons() {
+  local per = floor(tty_cols / 7);
+  local total = osk_custom.length;
+  local more = 0;
+  local first = 0;
+  local last = 0;
+  local slot = 0;
+  local i = 0;
+  local ent = "";
+  local bar = 0;
+  local label = "";
+  local c = 1;
+  local col = 0;
+  local y = t_status + 2 * t_line;
+  if per < 3 { per = 3; }
+  @erase_at(y);
+  if total == 0 { return; }
+  if total > per { more = 1; }
+  first = osk_off + 1;
+  last = first + per - 1;
+  if more == 1 { last = osk_off + per - 2; }
+  if last > total { last = total; }
+  if more == 1 {
+    @draw_glyph("<", 1, y, item(t_pal, 6));
+    @draw_glyph(">", (per - 1) * 7 + 1, y, item(t_pal, 6));
+  }
+  slot = 1;
+  if more == 1 { slot = 2; }
+  i = first;
+  until i > last {
+    ent = item(osk_custom, i);
+    bar = @idx(ent, "|");
+    label = ent;
+    if bar > 0 { label = @substr(ent, 1, bar - 1); }
+    col = (slot - 1) * 7 + 1;
+    c = 1;
+    until c > length(label) || c > 6 {
+      @draw_glyph(label.letter(c), col + c - 1, y, t_ink);
+      c += 1;
+    }
+    slot += 1;
+    i += 1;
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
 /* Two rows of clickable keys when osk=1 is on the boot line: letters on top,
-   digits and the three control keys below. */
+   digits and the three control keys below, app buttons on the third row. */
 def @draw_osk() {
   local keys1 = "qwertyuiopasdfghjklzxcvbnm";
   local keys2 = "1234567890/ <>";
@@ -509,6 +563,7 @@ def @draw_osk() {
     @draw_glyph(keys2.letter(c), col + c - 1, t_status, t_ink);
     c += 1;
   }
+  @osk_buttons();
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);
@@ -563,8 +618,50 @@ def @osk_click() {
   local x = round(mouseX());
   local col = 0;
   local ch = "";
+  local per = 0;
+  local total = 0;
+  local more = 0;
+  local slot = 0;
+  local i = 0;
+  local ent = "";
+  local bar = 0;
+  local key = "";
   if boot_osk != 1 { return; }
-  if y > t_status + t_line || y < t_status - t_line / 2 { return; }
+  if y > t_status + 2 * t_line + t_line / 2 || y < t_status - t_line / 2 { return; }
+  /* The app button row sits below the digits. */
+  if y > t_status + 3 * t_line / 2 {
+    per = floor(tty_cols / 7);
+    if per < 3 { per = 3; }
+    total = osk_custom.length;
+    if total == 0 { return; }
+    if total > per { more = 1; }
+    col = floor((x - t_x0) / t_adv) + 1;
+    if col < 1 || col > per * 7 { return; }
+    slot = floor((col - 1) / 7) + 1;
+    if more == 1 && slot == 1 {
+      osk_off = osk_off - (per - 2);
+      if osk_off < 0 { osk_off = 0; }
+      status_dirty = 1;
+      return;
+    }
+    if more == 1 && slot == per {
+      if osk_off + (per - 2) < total { osk_off = osk_off + (per - 2); }
+      status_dirty = 1;
+      return;
+    }
+    if more == 1 {
+      i = osk_off + slot - 1;
+    } else {
+      i = osk_off + slot;
+    }
+    if i < 1 || i > total { return; }
+    ent = item(osk_custom, i);
+    bar = @idx(ent, "|");
+    key = ent;
+    if bar > 0 { key = @substr(ent, bar + 1, length(ent)); }
+    append(kbd_osk, key);
+    return;
+  }
   if y > t_status + t_line / 2 {
     keys = keys1;
   } else {

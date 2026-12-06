@@ -165,7 +165,7 @@
         const rows = clamp(Math.round(Number(args && args.ROWS) || 38), 4, 76);
         const cellW = Math.max(1, Number(args && args.CELLW) || 1);
         const cellH = Math.max(1, Number(args && args.CELLH) || 1);
-        const cap = clamp(Math.round(Number(args && args.CAP) || 152), 8, 240);
+        const cap = clamp(Math.round(Number(args && args.CAP) || 152), 8, 512);
         const fixed = Math.round(Number(args && args.COLS) || 0);
         const res = await fetch(url, { mode: 'cors', redirect: 'follow' });
         if (!res.ok) return 'net: HTTP ' + res.status;
@@ -180,7 +180,7 @@
         }
         const iw = img.width || img.naturalWidth || 300;
         const ih = img.height || img.naturalHeight || 150;
-        let cols = fixed > 0 ? clamp(fixed, 8, 240) : 0;
+        let cols = fixed > 0 ? clamp(fixed, 8, 512) : 0;
         if (cols == 0) {
           /* One raster cell is half a console cell in each direction, so
              width in cells = rows * aspect * (cell height / cell width). */

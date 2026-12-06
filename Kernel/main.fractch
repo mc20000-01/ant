@@ -462,7 +462,7 @@ def @tty_img_line(p_url) {
   if boot_tui == 1 { return; }
   if length(p_url) == 0 { return; }
   if tty_col > 0 { @tty_newline(); }
-  data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * 2, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * 2);
+  data = net.imageCells(URL: p_url, COLS: 0, ROWS: tty_img_h * tty_img_sub, CELLW: t_adv, CELLH: t_line, CAP: tty_cols * tty_img_sub);
   if @starts(data, "net:") {
     @tty_put("{6}[image unavailable]{1}");
     return;
@@ -480,11 +480,11 @@ def @tty_img_line(p_url) {
     i += 1;
   }
   if rw < 2 { rw = 2; }
-  if tty_img_cells.length - start + 1 < rw * tty_img_h * 2 {
+  if tty_img_cells.length - start + 1 < rw * tty_img_h * tty_img_sub {
     @tty_put("{6}[image unavailable]{1}");
     return;
   }
-  wc = floor(rw / 2);
+  wc = floor(rw / tty_img_sub);
   if wc < 1 { wc = 1; }
   if wc > tty_cols { wc = tty_cols; }
   append(tty_img_row, tty_log.length + 1);
@@ -1629,6 +1629,7 @@ def @sh_dispatch() {
     case "git" { @cmd_git(); }
     case "browse" { @cmd_browse(); }
     case "img" { @cmd_img(); }
+    case "button" { @cmd_button(); }
     case "image" { @cmd_img(); }
     case "view" { @cmd_img(); }
     case "render" { @cmd_render(); }
@@ -3516,6 +3517,7 @@ def @help_reset() {
   @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
   @help_add("browse", "text-mode web page: browse URL (v draws the page as an image)");
   @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns); img --line URL puts it inline");
+  @help_add("button", "add a custom on-screen-keyboard button: button LABEL [TOKEN] | button clear");
   @help_add("render", "real page in an iframe: render URL, render off");
   @help_add("inputs", "state of DOM inputs (Input Manager)");
   @help_add("time", "time a command in milliseconds");
@@ -4512,6 +4514,12 @@ def @cmd_browse() {
       @web_page(web_url, 1);
     } else if k == "^C" {
       clip_want = 1;
+    } else if @starts(k, "LK") == true {
+      /* A custom on-screen-keyboard button: LK12 follows link 12. */
+      if length(k) > 2 {
+        web_sel = 1 * @substr(k, 3, length(k));
+        @web_follow();
+      }
     } else if @is_num(k) == true && length(k) == 1 {
       /* a typed number jumps straight to that link and opens it */
       if 1 * k >= 1 && 1 * k <= web_links.length {
@@ -4527,6 +4535,10 @@ def @cmd_browse() {
   web_hover = 0;
   web_click = 0;
   web_down = 0;
+  /* The link buttons belong to browse: take them off the on-screen keyboard. */
+  clear(osk_custom);
+  osk_off = 0;
+  status_dirty = 1;
   @web_unpaint();
   /* browse never opens a frame of its own: a frame opened separately with
      render keeps its bar, otherwise put the shell's bar back. */
@@ -4669,6 +4681,7 @@ def @web_page(p_url, p_hist) {
   i = 1;
   until i > web_rows.length || item(web_rows, i) > 0 { i += 1; }
   if i <= web_rows.length { web_row = item(web_rows, i); }
+  if boot_osk == 1 { @web_osk(); }
   tty_scroll = 0;
   tty_force = 1;
   tty_dirty = 1;
@@ -4967,6 +4980,21 @@ def @web_note() {
   bar_dirty = 1;
 }
 
+/* Fill the on-screen keyboard's button row with one [n] entry per page link,
+   in page order. Only browse does this today, but the list is the same one any
+   app can add to with `button LABEL TOKEN`. */
+def @web_osk() {
+  local i = 1;
+  clear(osk_custom);
+  osk_off = 0;
+  until i > web_links.length {
+    append(osk_custom, "[" ++ i ++ "]|LK" ++ i);
+    i += 1;
+  }
+  status_dirty = 1;
+  tty_dirty = 1;
+}
+
 /* Move the link cursor one link. The arrows always move the cursor; when a
    page has no links at all there is nothing to pick, so they scroll the text
    one row instead and long link-less pages stay readable. */
@@ -5121,6 +5149,32 @@ def @img_show(p_url) {
   status_dirty = 1;
   top_dirty = 1;
   @emitln("{6}img: " ++ p_url ++ "  " ++ img_cols ++ "x" ++ (tty_rows * 2) ++ " pen cells{1}");
+}
+
+/* Apps add their own on-screen-keyboard buttons: `button LABEL [TOKEN]` puts
+   LABEL on the button row and sends TOKEN through kbd_osk when it is pressed
+   (TOKEN defaults to LABEL). `button clear` empties the row. Browse uses the
+   same list for its [link n] buttons. */
+def @cmd_button() {
+  local label = @sh_arg(1);
+  local key = @sh_arg(2);
+  if label == "clear" && length(key) == 0 {
+    clear(osk_custom);
+    osk_off = 0;
+    status_dirty = 1;
+    @emitln("button: cleared");
+    return;
+  }
+  if length(label) == 0 {
+    @errln("usage: button LABEL [TOKEN] | button clear");
+    @emitln("adds a button to the on-screen keyboard row; TOKEN defaults to LABEL");
+    return;
+  }
+  if length(key) == 0 { key = label; }
+  append(osk_custom, label ++ "|" ++ key);
+  status_dirty = 1;
+  tty_dirty = 1;
+  @emitln("button: [" ++ label ++ "] -> " ++ key);
 }
 
 def @cmd_img() {
@@ -5434,7 +5488,9 @@ def @layout() {
   t_bar_y = 180 - t_px;
   if top_on == 1 { t_top = 180 - t_bar_h; } else { t_top = 168; }
   t_status = 7 * t_px - 178;
-  if boot_osk == 1 { os = 2 * t_line; }
+  /* The on-screen keyboard owns the letter and digit rows plus one row for
+     buttons apps add (browse puts its links there). */
+  if boot_osk == 1 { os = 3 * t_line; }
   if cfg_tight == 1 {
     tty_cols = floor(92 / t_px);
   } else {

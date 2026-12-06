@@ -76,6 +76,10 @@ var tty_img_cells = [];
    fetch can run inside a caller's own tmp_list loop. */
 var tty_img_tmp = [];
 var tty_img_h = 4;
+/* Pen cells per character cell in each direction. 4 means every character in
+   an image line holds a 4x4 picture tile, so a four-row image is 16 raster rows
+   and stays sharp at any font size. */
+var tty_img_sub = 4;
 var pv_shown = [];
 /* Pointer over a link row: last mouse cell, so hover only fires on movement. */
 var web_mx = -999;
@@ -211,6 +215,11 @@ var theme_flat = [
 var theme_tmp = [];
 var theme_cur = "mint";
 var osk_down = 0;
+/* On-screen keyboard buttons added by apps: each entry is label|token. Browse
+   fills this with one [link n] button per link while it is open; clicking a
+   button appends its token to kbd_osk. */
+var osk_custom = [];
+var osk_off = 0;
 
 /* pong: paddle row and quit flag. */
 var paddle = 3;
