@@ -63,6 +63,9 @@ var web_imgs = [];
 var web_pv_row = [];
 var web_pv_start = [];
 var web_pv_cells = [];
+/* Split rows for one preview; separate from tmp_list because @web_preview runs
+   inside web_page's own line loop over tmp_list. */
+var web_pv_tmp = [];
 var web_pv_w = 14;
 var web_pv_h = 4;
 var pv_shown = [];

@@ -593,7 +593,7 @@ Each tool is a command over the same filesystem:
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
 | `js EXPRESSION` | EvalPlus `capturedReporter`: evaluates the code and prints whatever it logged. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
-| `browse URL` | text-mode web page: `net` fetches it, drops scripts, styles, tags and entities, collapses whitespace, prints the title and the readable text. A site that blocks CORS is handed to the render frame automatically. |
+| `browse URL` | text-mode web page: `net` fetches it, runs its CSS and JavaScript in an offscreen sandboxed frame, then prints the rendered title, text, inline links and image previews. A site that blocks CORS is handed to the render frame automatically. |
 | `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
 | `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
 | `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
@@ -702,34 +702,34 @@ collide with the last console line at any font size.
 Text selection is switched off while browsing so the pointer is purely a link
 cursor; it comes back the moment you leave.
 
-All four parts of a page (title, text, links, colours) come from **one** fetch,
-and the payload is split on a `[[ANTKNL]]` marker, so following links is a
-single request per page. A site that blocks CORS (or is simply unreachable)
-**stays in text mode**: browse says so and leaves the page you were reading in
-front. It never opens a frame on its own; `browse --render URL` is the
-explicit way to show a page in the sandboxed frame.
+All five parts of a page (title, text, links, colours, image URLs) come from
+**one** fetch, and the payload is split on a `[[ANTKNL]]` marker, so following
+links is a single request per page. The fetched HTML is first loaded into an
+offscreen, sandboxed iframe (`allow-scripts` only) so its own CSS and
+JavaScript run in document order; the rendered DOM is then walked for prose,
+links and images. A page whose scripts never settle falls back to the static
+HTML pass after a few seconds. A site that blocks CORS (or is simply
+unreachable) **stays in text mode**: browse says so and leaves the page you
+were reading in front. It never opens a frame on its own; `browse --render
+URL` is the explicit way to show a page in the sandboxed frame.
 
 - **Links are numbered inline**, and the line holding the selected link is
   drawn inverted; the pointer picks whichever numbered line it is over.
-- **Page colours (on by default):** a page's declared text and background
-  colour are applied to the console for that page - inline `style` on
-  `<body>`, `bgcolor`/`text` attributes, or
-  `body { color: …; background: … }` in a `<style>` block or in up to two
-  linked stylesheets (`#rgb`, `#rrggbb`, `rgb(...)` and the common names). The
+- **Page colours (on by default):** the rendered page's effective text and
+  background colours are applied to the console for that page. Only a real
+  background is trusted, so a browser-default black does not repaint the
+  console on a dark theme; if no background is painted, the theme stays. The
   page header prints what was found (`css on  text #ffffff  bg #000000`).
-  A page that declares **no** colour gets the theme back instead of the last
-  page's tint, and only a real `#rrggbb` is ever used. `browse --mono URL` (or
-  `cfg css 0`, `?css=0`) keeps the theme; the theme is restored when you leave
-  browse either way.
-- **Pages that need JavaScript** (`##.##` placeholders, template sites) cannot
-  work in text mode - there is no DOM to run against. Use
-  `browse --render URL` or `render URL`: the real page is loaded in an iframe,
-  sandboxed with `allow-scripts allow-forms` only, so its script runs but links
-  can only navigate the frame itself - no new tabs, no popups, no navigating
-  the editor away. The frame is sized from the **stage's own box**, 8% in on
-  each side and starting just below the top bar, so it keeps the stage's shape
-  and never covers the bar; it follows a resize. `render off`, or the bar's
-  `[x]`, closes it.
+  `browse --mono URL` (or `cfg css 0`, `?css=0`) keeps the theme; the theme is
+  restored when you leave browse either way.
+- **Pages that need JavaScript** run: inline and external scripts execute in
+  order inside the offscreen sandboxed iframe, CSS is applied, and the text is
+  read **after** the DOM settles, so `##.##` placeholders and template sites
+  render their filled-in values. The iframe has no same-origin access and can
+  only `postMessage` a snapshot back, so a page cannot reach the editor, open
+  tabs or navigate the project. `browse --render URL` / `render URL` still show
+  the actual page, sized to the console grid, when you want to look at it
+  rather than read it.
 
 ## Image viewer
 

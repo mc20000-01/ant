@@ -4678,9 +4678,9 @@ def @web_preview(p_n) {
     return;
   }
   start = web_pv_cells.length + 1;
-  @split_lines(data, "tmp_list");
-  until i > tmp_list.length {
-    @split_ch(item(tmp_list, i), ",");
+  @split_lines(data, "web_pv_tmp");
+  until i > web_pv_tmp.length {
+    @split_ch(item(web_pv_tmp, i), ",");
     j = 1;
     until j > acct_f.length {
       append(web_pv_cells, item(acct_f, j));

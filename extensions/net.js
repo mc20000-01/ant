@@ -1,9 +1,11 @@
 /* net.js - network helpers for antknl.
  *
  * The kernel's `browse` builtin needs the *text* of a page, not pixels, so this
- * extension fetches a URL and reduces the HTML to something a 38-column console
- * can show: tags gone, scripts and styles removed, whitespace collapsed, and
- * each link left in place as its visible text plus a [n] marker.
+ * extension fetches a URL, lets the page's own CSS and JavaScript run in a
+ * throwaway sandboxed frame, and then reduces the rendered DOM to something a
+ * 38-column console can show: tags gone, styles applied, scripts run, and each
+ * link left in place as its visible text plus a [n] marker. A page that never
+ * answers (or has no readable text) falls back to the static HTML pass.
  *
  * `imageCells` is the one block that does return pixels: it draws the URL into
  * a small canvas and hands the kernel one hex colour per pen cell, so the draw
@@ -26,6 +28,26 @@
   /* A page gets at most this many inline previews; the rest keep their alt
      text but cost no extra image fetch. */
   const MAX_IMAGES = 3;
+  /* A pathological page should not be copied into srcdoc forever; the static
+     pass still sees the whole document if rendering is skipped. */
+  const MAX_HTML = 1500000;
+
+  /* Rendered-page jobs, keyed by the random token the sandboxed frame sends
+     back. The frame cannot touch the editor, so postMessage is the only bridge. */
+  const renderJobs = new Map();
+  let renderSeq = 0;
+
+  window.addEventListener('message', event => {
+    const data = event.data;
+    if (!data || data.antknl !== 'antknl-page' || typeof data.token !== 'string') return;
+    const job = renderJobs.get(data.token);
+    if (!job) return;
+    renderJobs.delete(data.token);
+    clearTimeout(job.timer);
+    if (job.frame.parentNode) job.frame.parentNode.removeChild(job.frame);
+    if (data.ok && data.page) job.resolve(data.page);
+    else job.reject(new Error(data.error || 'page render failed'));
+  });
 
   class Net {
     getInfo () {
@@ -172,16 +194,36 @@
       }
     }
 
-    /* Title, readable text, links and the page's own fg|bg colours, in one
-       fetch plus at most two stylesheet fetches. The kernel splits on the
-       marker, so one page costs one round trip for the HTML. */
+    /* Title, readable text, links, fg|bg colours and image list. The page is
+       first loaded into an offscreen sandboxed frame so its CSS and JavaScript
+       run in document order; the rendered DOM is then walked for prose. If the
+       frame times out or produces nothing, the static reduce() pass is used. */
     async page (args) {
       try {
         const url = String((args && args.URL) || '').trim();
         const { res, body } = await this.get(url);
         if (!res.ok) return 'net: HTTP ' + res.status;
-        const page = await this.parse(url, body);
         const SEP = '[[ANTKNL]]';
+        let rendered = null;
+        try {
+          rendered = await renderPage(url, body.length > MAX_HTML ? body.slice(0, MAX_HTML) : body);
+        } catch (e) { rendered = null; }
+        if (rendered && (String(rendered.text || '').trim() || String(rendered.links || '') || String(rendered.images || ''))) {
+          /* Computed colours are only trusted when the page actually paints a
+             background; otherwise a browser-default black would repaint the
+             whole console on a dark theme. */
+          const bg = this.cssColor(rendered.bg);
+          const fg = this.cssColor(rendered.fg);
+          const colors = bg ? fg + '|' + bg : '|';
+          let title = String(rendered.title || '');
+          if (!title) {
+            const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(body);
+            if (match) title = decode(match[1]).replace(/\s+/g, ' ').trim();
+          }
+          return title.split('[[ANTKNL]]').join(' ') + SEP + rendered.text + SEP +
+            rendered.links + SEP + colors + SEP + rendered.images;
+        }
+        const page = await this.parse(url, body);
         return page.title + SEP + page.text + SEP + page.links + SEP + page.colors + SEP + page.images;
       } catch (e) {
         return 'net: ' + e.message;
@@ -192,8 +234,8 @@
       const v = String(value || '').trim().toLowerCase();
       if (/^#[0-9a-f]{6}$/.test(v)) return v;
       if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
-      const m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
-      if (m) {
+      const m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/);
+      if (m && (m[4] === undefined || Number(m[4]) > 0)) {
         return '#' + [m[1], m[2], m[3]]
           .map(n => ('0' + Math.min(255, Number(n)).toString(16)).slice(-2))
           .join('');
@@ -375,6 +417,227 @@
       } catch (e) {
         return 0;
       }
+    }
+  }
+
+  /* Load fetched HTML in an offscreen frame with scripts enabled and no
+     same-origin access, so CSS and JavaScript run in document order and the
+     frame can only talk back through postMessage. */
+  function renderPage (url, html) {
+    return new Promise((resolve, reject) => {
+      const token = 'antknl' + (++renderSeq) + '_' + Math.random().toString(36).slice(2);
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.setAttribute('tabindex', '-1');
+      frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:1024px;height:768px;border:0;opacity:0;pointer-events:none;';
+      const timer = setTimeout(() => {
+        if (!renderJobs.has(token)) return;
+        renderJobs.delete(token);
+        if (frame.parentNode) frame.parentNode.removeChild(frame);
+        reject(new Error('page render timed out'));
+      }, 6000);
+      renderJobs.set(token, { frame, timer, resolve, reject });
+      frame.srcdoc = instrument(html, url, token);
+      (document.body || document.documentElement).appendChild(frame);
+    });
+  }
+
+  /* Keep the page's head, but pin relative URLs to the fetched page and take
+     out CSP/refresh metas that would block the renderer or navigate the frame.
+     The snapshot script sits at the end of body, after the page's own scripts. */
+  function instrument (html, url, token) {
+    let out = String(html || '');
+    out = out.replace(/<base\b[^>]*>/gi, '');
+    out = out.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*(content-security-policy|refresh)\b[^>]*>/gi, '');
+    const base = '<base href="' + String(url)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '">';
+    if (/<head\b[^>]*>/i.test(out)) {
+      out = out.replace(/<head\b[^>]*>/i, m => m + base);
+    } else if (/<html\b[^>]*>/i.test(out)) {
+      out = out.replace(/<html\b[^>]*>/i, m => m + base);
+    } else {
+      const doctype = /<!doctype[^>]*>/i.exec(out);
+      if (doctype) {
+        const at = doctype.index + doctype[0].length;
+        out = out.slice(0, at) + base + out.slice(at);
+      } else {
+        out = base + out;
+      }
+    }
+    const boot = '<script>(' + pageBoot.toString() + ')(' + JSON.stringify(token) + ');</script>';
+    if (/<\/body\s*>/i.test(out)) return out.replace(/<\/body\s*>/i, boot + '</body>');
+    return out + boot;
+  }
+
+  /* Runs inside the sandboxed frame. It waits for the parser's scripts and a
+     short quiet period, then walks the rendered DOM: prose stays in reading
+     order, links keep their [n] where they sit, images become [[IMG:n]]
+     placeholders, and hidden/CSS-only nodes are skipped. */
+  function pageBoot (token) {
+    'use strict';
+    const MAX_LINKS = 60;
+    const MAX_IMAGES = 3;
+    const MAX_TEXT = 120000;
+    const MAX_NODES = 12000;
+    const BLOCKS = /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+    const SKIPS = /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|META|LINK|TITLE|SVG)$/;
+
+    function clean (value) {
+      return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+    }
+
+    function absolute (value) {
+      try { return new URL(value, document.baseURI).href; } catch (e) { return ''; }
+    }
+
+    function send (data) {
+      data.antknl = 'antknl-page';
+      data.token = token;
+      try { parent.postMessage(data, '*'); } catch (e) { /* frame already gone */ }
+    }
+
+    function snapshot () {
+      const links = [];
+      const images = [];
+      const byHref = Object.create(null);
+      let out = '';
+      let nodes = 0;
+
+      function add (text) {
+        if (!text) return;
+        out += text;
+        if (out.length > MAX_TEXT * 2) out = out.slice(0, MAX_TEXT * 2);
+      }
+
+      function newline () {
+        if (out && out.charAt(out.length - 1) !== '\n') out += '\n';
+      }
+
+      function hidden (el) {
+        try {
+          const cs = getComputedStyle(el);
+          return cs.display === 'none' || cs.visibility === 'hidden';
+        } catch (e) { return false; }
+      }
+
+      function label (a) {
+        let text = clean(a.textContent);
+        if (text) return text;
+        const img = a.querySelector('img');
+        if (img) {
+          text = clean(img.getAttribute('alt'));
+          if (text) return text;
+        }
+        return clean(a.getAttribute('aria-label')) || clean(a.getAttribute('title')) || 'image';
+      }
+
+      function linkIndex (a) {
+        let href = a.getAttribute('href') || '';
+        if (!href || href.charAt(0) === '#' || /^javascript:/i.test(href)) return 0;
+        href = absolute(href);
+        if (!href) return 0;
+        if (byHref[href]) return byHref[href];
+        if (links.length >= MAX_LINKS) return 0;
+        byHref[href] = links.length + 1;
+        links.push(href + '|' + label(a).replace(/\|/g, '%7C'));
+        return byHref[href];
+      }
+
+      function addImage (el) {
+        let src = el.currentSrc || el.getAttribute('src') || '';
+        const alt = clean(el.getAttribute('alt')) || 'image';
+        if (!src || /^data:/i.test(src) || images.length >= MAX_IMAGES) { add(alt); return; }
+        src = absolute(src);
+        if (!src) { add(alt); return; }
+        for (const line of images) {
+          if (line.slice(0, line.indexOf('|')) === src) { add(alt); return; }
+        }
+        images.push(src + '|' + alt.replace(/\|/g, '%7C'));
+        add(alt + '\n[[IMG:' + images.length + ']]\n');
+      }
+
+      function walk (node) {
+        if (!node || nodes > MAX_NODES) return;
+        if (node.nodeType === 3) {
+          add(String(node.nodeValue).replace(/\s+/g, ' '));
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        nodes += 1;
+        const el = node;
+        const tag = el.tagName;
+        if (SKIPS.test(tag) || hidden(el)) return;
+        if (tag === 'BR' || tag === 'HR') { newline(); return; }
+        if (tag === 'IMG') { addImage(el); return; }
+        const block = BLOCKS.test(tag);
+        if (block) newline();
+        if (tag === 'A') {
+          const n = linkIndex(el);
+          for (let c = el.firstChild; c; c = c.nextSibling) walk(c);
+          if (n) add('[' + n + ']');
+        } else if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
+          const value = clean(el.value || el.getAttribute('aria-label') ||
+            el.getAttribute('placeholder') || el.textContent);
+          if (value) add(value);
+        } else {
+          for (let c = el.firstChild; c; c = c.nextSibling) walk(c);
+        }
+        if (block) newline();
+      }
+
+      try { if (document.body) walk(document.body); } catch (e) { /* partial tree */ }
+      let text = out.replace(/[ \t\f\v\u00a0]+/g, ' ')
+        .replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT);
+
+      let fg = '';
+      let bg = '';
+      try {
+        const bodyStyle = getComputedStyle(document.body || document.documentElement);
+        fg = bodyStyle.color || '';
+        bg = bodyStyle.backgroundColor || '';
+        if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') {
+          const rootStyle = getComputedStyle(document.documentElement);
+          bg = rootStyle.backgroundColor || '';
+          if (!fg) fg = rootStyle.color || '';
+        }
+      } catch (e) { /* no layout */ }
+
+      send({ ok: true, page: {
+        title: clean(document.title).split('[[ANTKNL]]').join(' '),
+        text: text.split('[[ANTKNL]]').join(' '),
+        links: links.join('\n').split('[[ANTKNL]]').join(' '),
+        images: images.join('\n').split('[[ANTKNL]]').join(' '),
+        fg: fg,
+        bg: bg
+      } });
+    }
+
+    function settle () {
+      let last = Date.now();
+      const start = Date.now();
+      let observer = null;
+      try {
+        observer = new MutationObserver(() => { last = Date.now(); });
+        observer.observe(document.documentElement, {
+          subtree: true, childList: true, characterData: true
+        });
+      } catch (e) { /* no observer, fixed wait */ }
+      (function check () {
+        if (Date.now() - last >= 350 || Date.now() - start >= 3000) {
+          if (observer) { try { observer.disconnect(); } catch (e) { /* gone */ } }
+          try { snapshot(); } catch (e) { send({ ok: false, error: String(e) }); }
+        } else {
+          setTimeout(check, 100);
+        }
+      })();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', settle);
+    } else {
+      settle();
     }
   }
 
