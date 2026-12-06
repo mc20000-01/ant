@@ -157,6 +157,7 @@ def @list_len(p_which) {
   if p_which == "db_lines" { return db_lines.length; }
   if p_which == "walk_lines" { return walk_lines.length; }
   if p_which == "acct_lines" { return acct_lines.length; }
+  if p_which == "web_pv_tmp" { return web_pv_tmp.length; }
   return 0;
 }
 
@@ -169,6 +170,7 @@ def @list_get(p_which, p_i) {
   if p_which == "db_lines" { return item(db_lines, p_i); }
   if p_which == "walk_lines" { return item(walk_lines, p_i); }
   if p_which == "acct_lines" { return item(acct_lines, p_i); }
+  if p_which == "web_pv_tmp" { return item(web_pv_tmp, p_i); }
   return "";
 }
 
@@ -179,6 +181,7 @@ def @list_clear(p_which) {
   if p_which == "sh_lines" { clear(sh_lines); }
   if p_which == "walk_lines" { clear(walk_lines); }
   if p_which == "acct_lines" { clear(acct_lines); }
+  if p_which == "web_pv_tmp" { clear(web_pv_tmp); }
 }
 
 def @list_push(p_which, p_v) {
@@ -188,6 +191,7 @@ def @list_push(p_which, p_v) {
   if p_which == "sh_lines" { append(sh_lines, p_v); }
   if p_which == "walk_lines" { append(walk_lines, p_v); }
   if p_which == "acct_lines" { append(acct_lines, p_v); }
+  if p_which == "web_pv_tmp" { append(web_pv_tmp, p_v); }
 }
 
 def @copy_list(p_src, p_dst) {
