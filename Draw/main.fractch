@@ -209,6 +209,18 @@ def @wipe() {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
+/* The pen colours are locals of this sprite; a page's colours are kernel
+   globals. Copy them in before a repaint and fall back to the console default
+   once the page is left, so browse's CSS result is actually painted. */
+def @page_colors() {
+  t_ink = "#3fdd78";
+  t_bg = "#000000";
+  if web_painted == 1 {
+    if length(web_fg) > 0 { t_ink = web_fg; }
+    if length(web_bg) > 0 { t_bg = web_bg; }
+  }
+}
+
 /* Console repaint: the scrollback window ending at the live line.
 
    Only rows whose text differs from what is already on screen are redrawn, so
@@ -216,6 +228,7 @@ def @wipe() {
    tty_force asks for a full clear (boot, clear, resize), which also throws
    away the shadow copy in tty_shown. */
 def @draw_all() {
+  @page_colors();
   local r = 0;
   local total = tty_log.length + 1;
   local start = total - tty_rows + 1 - tty_scroll;
