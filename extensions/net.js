@@ -23,6 +23,9 @@
   window.__antknlNet = true;
 
   const MAX_TEXT = 120000;
+  /* A page gets at most this many inline previews; the rest keep their alt
+     text but cost no extra image fetch. */
+  const MAX_IMAGES = 3;
 
   class Net {
     getInfo () {
@@ -179,7 +182,7 @@
         if (!res.ok) return 'net: HTTP ' + res.status;
         const page = await this.parse(url, body);
         const SEP = '[[ANTKNL]]';
-        return page.title + SEP + page.text + SEP + page.links + SEP + page.colors;
+        return page.title + SEP + page.text + SEP + page.links + SEP + page.colors + SEP + page.images;
       } catch (e) {
         return 'net: ' + e.message;
       }
@@ -238,6 +241,40 @@
       const doc = new DOMParser().parseFromString(body, 'text/html');
       const titleEl = doc.querySelector('title');
       const title = titleEl ? decode(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      /* Replace each image with its alt text plus a placeholder the kernel
+         turns into a pen preview on its own rows. A linked image keeps the
+         placeholder after its anchor, so the [n] marker stays on the alt
+         text where the link is. */
+      const images = [];
+      const imageSeen = new Set();
+      for (const img of Array.from(doc.querySelectorAll('img[src]'))) {
+        let src = img.getAttribute('src') || '';
+        const alt = (img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+        const label = alt || 'image';
+        const anchor = img.closest('a[href]');
+        if (!src || src.startsWith('data:')) {
+          img.replaceWith(doc.createTextNode(label));
+          continue;
+        }
+        try { src = new URL(src, url).href; } catch (e) {
+          img.replaceWith(doc.createTextNode(label));
+          continue;
+        }
+        if (imageSeen.has(src) || images.length >= MAX_IMAGES) {
+          img.replaceWith(doc.createTextNode(label));
+          continue;
+        }
+        imageSeen.add(src);
+        images.push(src + '|' + label);
+        const slot = images.length;
+        if (anchor) {
+          img.replaceWith(doc.createTextNode(label));
+          const holder = doc.createTextNode('\n[[IMG:' + slot + ']]\n');
+          if (anchor.parentNode) anchor.parentNode.insertBefore(holder, anchor.nextSibling);
+        } else {
+          img.replaceWith(doc.createTextNode(label + '\n[[IMG:' + slot + ']]\n'));
+        }
+      }
       const links = [];
       const seen = new Set();
       /* href -> { n, label }, so duplicate anchors share one link and every
@@ -291,7 +328,8 @@
         title: title.split('[[ANTKNL]]').join(' '),
         text: text.split('[[ANTKNL]]').join(' '),
         links: links.join('\n'),
-        colors: fg + '|' + bg
+        colors: fg + '|' + bg,
+        images: images.join('\n')
       };
     }
 

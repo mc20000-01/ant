@@ -301,6 +301,18 @@ def @tty_newline() {
         rj += 1;
       }
     }
+    /* Preview rows move with the scrollback the same way. */
+    if web_pv_row.length > 0 {
+      rj = 1;
+      until rj > web_pv_row.length {
+        if item(web_pv_row, rj) > 1 {
+          replace(web_pv_row, rj, item(web_pv_row, rj) - 1);
+        } else {
+          replace(web_pv_row, rj, 0);
+        }
+        rj += 1;
+      }
+    }
   }
   tty_cur = "";
   tty_col = 0;
@@ -4328,6 +4340,8 @@ def @cmd_browse() {
     @web_fail(url);
     return;
   }
+  /* A direct image URL gets the pen viewer after its (empty) text page. */
+  if boot_tui == 0 && @web_is_img(url) { @img_show(url); }
   if boot_tui == 1 {
     kbd_raw = 0;
     @web_unpaint();
@@ -4412,7 +4426,13 @@ def @web_follow() {
   href = item(acct_f, 1);
   if length(href) == 0 { return; }
   @web_page(href, 0);
-  if web_ok == 0 { @web_fail(href); }
+  if web_ok == 0 {
+    @web_fail(href);
+    return;
+  }
+  /* A link to an SVG/PNG/JPEG is a picture, not prose: keep its empty page as
+     history, then show the picture in the pen viewer. */
+  if @web_is_img(href) { @img_show(href); }
 }
 
 /* Print one page: the text with a [n] marker at every link, then a one-line
@@ -4423,8 +4443,9 @@ def @web_page(p_url, p_hist) {
   local body = "";
   local links = "";
   local title = "";
+  local colors = "";
+  local imgs = "";
   local i = 1;
-  local row_from = 0;
   local css_info = "";
   web_ok = 0;
   web_url = p_url;
@@ -4453,8 +4474,14 @@ def @web_page(p_url, p_hist) {
   body = @substr(body, 1, cut - 1);
   cut = @idx(links, "[[ANTKNL]]");
   if cut > 0 {
-    @web_paint(@substr(links, cut + 10, length(links)));
+    colors = @substr(links, cut + 10, length(links));
     links = @substr(links, 1, cut - 1);
+    cut = @idx(colors, "[[ANTKNL]]");
+    if cut > 0 {
+      imgs = @substr(colors, cut + 10, length(colors));
+      colors = @substr(colors, 1, cut - 1);
+    }
+    @web_paint(colors);
   }
   clear(web_links);
   @split_lines(links, "tmp_list");
@@ -4466,6 +4493,22 @@ def @web_page(p_url, p_hist) {
   i = 1;
   until i > web_links.length {
     append(web_rows, 0);
+    i += 1;
+  }
+  /* Image list from the same fetch; each entry is url|alt. The preview
+     metadata is parallel, with 0 meaning "not drawn/fetched yet". */
+  clear(web_imgs);
+  clear(web_pv_row);
+  clear(web_pv_start);
+  clear(web_pv_cells);
+  @split_lines(imgs, "tmp_list");
+  i = 1;
+  until i > tmp_list.length {
+    if length(item(tmp_list, i)) > 0 {
+      append(web_imgs, item(tmp_list, i));
+      append(web_pv_row, 0);
+      append(web_pv_start, 0);
+    }
     i += 1;
   }
   sel_on = 0;
@@ -4493,16 +4536,10 @@ def @web_page(p_url, p_hist) {
     @split_lines(body, "tmp_list");
     i = 1;
     until i > tmp_list.length {
-      row_from = tty_log.length + 1;
-      @tty_put(item(tmp_list, i));
-      if i < tmp_list.length {
-        @tty_newline();
-        if web_links.length > 0 { @web_map_rows(row_from); }
-      }
+      @web_body_line(item(tmp_list, i));
       i += 1;
     }
-    @tty_newline();
-    if web_links.length > 0 && tmp_list.length > 0 { @web_map_rows(row_from); }
+    if tmp_list.length == 0 { @tty_newline(); }
   }
   if web_links.length > 0 {
     @emitln("{6}" ++ web_links.length ++ " links numbered where they sit - hover/click or up/down+Enter{1}");
@@ -4580,6 +4617,110 @@ def @web_map_rows(p_from) {
     }
     r += 1;
   }
+}
+
+/* Write one page line and map any inline [n] markers it just added. */
+def @web_put_line(p_s) {
+  local row_from = tty_log.length + 1;
+  @tty_put(p_s);
+  @tty_newline();
+  if web_links.length > 0 { @web_map_rows(row_from); }
+}
+
+/* One reduced page line. An image placeholder splits the line: text before
+   it stays on its own line, the preview takes its reserved rows, and text
+   after it continues on the next line. */
+def @web_body_line(p_line) {
+  local rest = "" ++ p_line;
+  local at = 0;
+  local tail = "";
+  local c2 = 0;
+  local num = "";
+  local n = 0;
+  until length(rest) == 0 {
+    at = @idx(rest, "[[IMG:");
+    if at == 0 {
+      @web_put_line(rest);
+      rest = "";
+    } else {
+      if at > 1 { @web_put_line(@substr(rest, 1, at - 1)); }
+      tail = @substr(rest, at + 6, length(rest));
+      c2 = @idx(tail, "]]");
+      if c2 == 0 {
+        @web_put_line(@substr(rest, at, length(rest)));
+        rest = "";
+      } else {
+        num = @substr(rest, at + 6, at + 6 + c2 - 2);
+        n = 1 * num;
+        if n >= 1 && n <= web_imgs.length { @web_preview(n); }
+        rest = @substr(rest, at + 6 + c2 + 1, length(rest));
+      }
+    }
+  }
+}
+
+/* Fetch one page image as a small cell grid and reserve the console rows it
+   will be drawn on. The image is fetched once per page even if its placeholder
+   appears again. */
+def @web_preview(p_n) {
+  local line = item(web_imgs, p_n);
+  local url = line;
+  local at = @idx(line, "|");
+  local data = "";
+  local i = 1;
+  local j = 1;
+  local start = 0;
+  if at > 0 { url = @substr(line, 1, at - 1); }
+  if item(web_pv_start, p_n) > 0 { return; }
+  data = net.imageCells(URL: url, COLS: web_pv_w * 2, ROWS: web_pv_h * 2);
+  if @starts(data, "net:") {
+    @web_put_line("{6}[image unavailable]{1}");
+    return;
+  }
+  start = web_pv_cells.length + 1;
+  @split_lines(data, "tmp_list");
+  until i > tmp_list.length {
+    @split_ch(item(tmp_list, i), ",");
+    j = 1;
+    until j > acct_f.length {
+      append(web_pv_cells, item(acct_f, j));
+      j += 1;
+    }
+    i += 1;
+  }
+  if web_pv_cells.length - start + 1 < web_pv_w * 2 * web_pv_h * 2 {
+    @web_put_line("{6}[image unavailable]{1}");
+    return;
+  }
+  replace(web_pv_start, p_n, start);
+  replace(web_pv_row, p_n, tty_log.length + 1);
+  i = 1;
+  until i > web_pv_h {
+    @tty_newline();
+    i += 1;
+  }
+}
+
+/* A followed link to an image file: the empty text page is kept in history,
+   then the pen viewer opens on the file itself. */
+def @web_is_img(p_url) {
+  local u = @lc(p_url);
+  local q = @idx(u, "?");
+  local h = @idx(u, "#");
+  local n = 0;
+  local e = "";
+  if q > 0 && (h == 0 || q < h) { u = @substr(u, 1, q - 1); }
+  else if h > 0 { u = @substr(u, 1, h - 1); }
+  n = length(u);
+  if n >= 4 {
+    e = @substr(u, n - 3, n);
+    if e == ".svg" || e == ".png" || e == ".gif" || e == ".jpg" || e == ".bmp" || e == ".ico" { return true; }
+  }
+  if n >= 5 {
+    e = @substr(u, n - 4, n);
+    if e == ".jpeg" || e == ".webp" || e == ".avif" { return true; }
+  }
+  return false;
 }
 
 /* A page the console cannot fetch. Text mode stays text mode: browse never

@@ -136,6 +136,55 @@ def @img_paint() {
   pen.setPenSizeTo(SIZE: t_px);
 }
 
+/* Draw one console row of an inline preview: two half-cell rows from the
+   raster, centred under the page text. Runs of the same colour become one
+   pen stroke. */
+def @pv_row(p_pv, p_slice, p_r) {
+  local w = web_pv_w * 2;
+  local start = item(web_pv_start, p_pv);
+  local col0 = floor((tty_cols - web_pv_w) / 2) + 1;
+  local x0 = t_x0 + (col0 - 1) * t_adv;
+  local cw = t_adv / 2;
+  local ch = t_line / 2;
+  local top = t_top - (p_r - 1) * t_line;
+  local cr = 0;
+  local c = 0;
+  local idx = 0;
+  local run = 1;
+  local clr = "";
+  local y = 0;
+  if start < 1 { return; }
+  if cw < 1 { cw = 1; }
+  if ch < 1 { ch = 1; }
+  penUp;
+  pen.setPenSizeTo(SIZE: ch);
+  until cr > 1 {
+    y = top - cr * ch - ch / 2;
+    c = 0;
+    until c >= w {
+      idx = start + (p_slice * 2 + cr) * w + c;
+      clr = item(web_pv_cells, idx);
+      run = 1;
+      until c + run >= w || item(web_pv_cells, idx + run) != clr {
+        run += 1;
+      }
+      if clr != t_pen {
+        t_pen = clr;
+        pen.setPenColorToColor(COLOR: clr);
+      }
+      gotoXY x0 + c * cw, y;
+      penDown;
+      gotoXY x0 + (c + run) * cw - 1, y;
+      penUp;
+      c += run;
+    }
+    cr += 1;
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
 /* Paint the whole stage in the backdrop colour with the pen itself, so the
    console is black whatever the backdrop does and however big the stage is.
    Thick bands top to bottom with no gaps; leaves the pen set to ink. */
@@ -178,6 +227,10 @@ def @draw_all() {
   local live_drawn = 0;
   local wr = 0;
   local m = 1;
+  local pv = 0;
+  local pv_s = 0;
+  local pv_old = 0;
+  local j = 1;
   if tty_force == 1 {
     tty_force = 0;
     /* A forced repaint wipes the whole stage with the pen, chrome included,
@@ -186,8 +239,10 @@ def @draw_all() {
     top_dirty = 1;
     bar_dirty = 1;
     clear(tty_shown);
+    clear(pv_shown);
     until r >= tty_rows {
       append(tty_shown, "");
+      append(pv_shown, 0);
       r += 1;
     }
     @wipe();
@@ -195,9 +250,11 @@ def @draw_all() {
   if web_dirty == 1 {
     web_dirty = 0;
     clear(tty_shown);
+    clear(pv_shown);
     r = 0;
     until r >= tty_rows {
       append(tty_shown, "");
+      append(pv_shown, 0);
       r += 1;
     }
   }
@@ -230,10 +287,28 @@ def @draw_all() {
     text = "";
     if ln >= 1 && ln <= tty_log.length { text = item(tty_log, ln); }
     if ln == total { text = live; }
-    if text != item(tty_shown, r) {
+    /* Which inline preview, and which console row of it, belongs on this
+       screen row? Previews are anchored to tty_log rows, so they scroll with
+       the page text. */
+    pv = 0;
+    pv_s = 0;
+    j = 1;
+    until j > web_imgs.length {
+      if item(web_pv_start, j) > 0 && item(web_pv_row, j) > 0 {
+        if ln >= item(web_pv_row, j) && ln < item(web_pv_row, j) + web_pv_h {
+          pv = j;
+          pv_s = ln - item(web_pv_row, j);
+        }
+      }
+      j += 1;
+    }
+    pv_old = item(pv_shown, r);
+    if text != item(tty_shown, r) || pv != pv_old {
       @erase_row(r);
       @draw_text_row(text, r);
+      if pv > 0 { @pv_row(pv, pv_s, r); }
       replace(tty_shown, r, text);
+      replace(pv_shown, r, pv);
       if ln == total { live_drawn = 1; }
     }
     r += 1;

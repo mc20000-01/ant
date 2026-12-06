@@ -683,6 +683,11 @@ collide with the last console line at any font size.
 - up to 60 links are numbered **where they sit in the text** (`[1]` … `[60]`),
   so the prose and its links stay together; an image wrapped in a link shows
   its `alt` text, or the word `image`, and that text is the link;
+- page images are previewed **inline as small pen-drawn blocks** (the first
+  three per page), each with its alt text above or beside it;
+- following a link whose path ends in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`,
+  `.webp`, `.avif`, `.bmp` or `.ico` keeps its empty text page in history and
+  opens the pen viewer on the picture automatically;
 - **up/down** move the link cursor (the status row shows `link 3/17 https://…`),
 - **moving the mouse** over a link's line selects it — the pointer is free, it
   is not captured or hidden — and a **click** follows it,
@@ -734,8 +739,11 @@ and returns one `#rrggbb` per cell; the draw sprite merges runs and paints each
 row with the pen. SVG is the intended format (vector marks survive the low
 resolution), but any image the browser decodes works (PNG, JPEG, GIF, WebP);
 transparent areas sit on black. Any key returns to the console. `v` in browse
-runs the same viewer on the page URL, so a link whose target is an SVG can be
-read as text and then drawn without leaving the browser.
+runs the same viewer on the page URL, and following an image-file link opens it
+automatically. The same rasteriser feeds the **inline previews**: a page image
+reserves four blank console rows, is fetched at twice that size, and Draw
+paints the slice belonging to each repainted row, so the preview scrolls with
+the text.
 
 ## Shell
 
