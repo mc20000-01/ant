@@ -361,6 +361,7 @@ def @tty_put(p_s) {
   local j = 1;
   local vis = 0;
   local d = "";
+  local run = 0;
   until i > m {
     if tty_col >= tty_cols {
       /* A row can end on an invisible marker. The old code kept those on the
@@ -382,6 +383,11 @@ def @tty_put(p_s) {
       }
       @tty_newline();
     }
+    /* A [12] link marker is one token: when it will not fit on the rest of
+       this row, wrap first so the marker is never split across two rows (a
+       split marker is invisible to @web_map_rows and to the pointer). */
+    run = @mark_run(s, i, m);
+    if run > 0 && tty_col > 0 && tty_col + run > tty_cols { @tty_newline(); }
     start = i;
     n = 0;
     until i > m || tty_col + n >= tty_cols {
@@ -389,8 +395,14 @@ def @tty_put(p_s) {
       if c == "{" && i + 2 <= m && s.letter(i + 2) == "}" && @is_mark(s.letter(i + 1)) == true {
         i += 3;
       } else {
-        i += 1;
-        n += 1;
+        run = @mark_run(s, i, m);
+        if run > 0 {
+          i += run;
+          n += run;
+        } else {
+          i += 1;
+          n += 1;
+        }
       }
     }
     tty_cur = tty_cur ++ @substr(s, start, i - 1);
@@ -484,6 +496,27 @@ def @tty_img_line(p_url) {
     i += 1;
   }
   tty_dirty = 1;
+}
+
+/* Length of a [123] link marker starting at p_i, or 0 when none starts here.
+   The wrapping code writes it as one token. */
+def @mark_run(p_s, p_i, p_m) {
+  local j = p_i + 1;
+  local n = 0;
+  local c = "";
+  if p_i > p_m || p_s.letter(p_i) != "[" { return 0; }
+  until j > p_m || n >= 3 {
+    c = p_s.letter(j);
+    if length(c) == 1 && contains("0123456789", c) {
+      n += 1;
+      j += 1;
+    } else {
+      break;
+    }
+  }
+  if n < 1 { return 0; }
+  if j > p_m || p_s.letter(j) != "]" { return 0; }
+  return j - p_i + 1;
 }
 
 /* Split on newlines in one pass and hand each line to the wrapping code; no
@@ -4723,14 +4756,14 @@ def @web_body_line(p_line) {
   until length(rest) == 0 {
     at = @idx(rest, "[[IMG:");
     if at == 0 {
-      @web_put_line(rest);
+      @web_link_lines(rest);
       rest = "";
     } else {
-      if at > 1 { @web_put_line(@substr(rest, 1, at - 1)); }
+      if at > 1 { @web_link_lines(@substr(rest, 1, at - 1)); }
       tail = @substr(rest, at + 6, length(rest));
       c2 = @idx(tail, "]]");
       if c2 == 0 {
-        @web_put_line(@substr(rest, at, length(rest)));
+        @web_link_lines(@substr(rest, at, length(rest)));
         rest = "";
       } else {
         num = @substr(rest, at + 6, at + 6 + c2 - 2);
@@ -4745,6 +4778,43 @@ def @web_body_line(p_line) {
       }
     }
   }
+}
+
+/* Write page text so every link marker [n] ends its own line. Two links never
+   share a row, so the pointer and the keyboard can pick each one, and the
+   marker is never left half-written by a wrap. The marker stays where it sits
+   in the prose; only the text after it moves down a line. */
+def @web_link_lines(p_text) {
+  local s = "" ++ p_text;
+  local m = length(s);
+  local i = 1;
+  local start = 1;
+  local ch = "";
+  local num = "";
+  local n = 0;
+  local run = 0;
+  until i > m {
+    ch = s.letter(i);
+    if ch == "[" {
+      run = @mark_run(s, i, m);
+      if run > 0 {
+        num = @substr(s, i + 1, i + run - 2);
+        n = 1 * num;
+        if n >= 1 && n <= web_links.length {
+          @web_put_line(@substr(s, start, i + run - 1));
+          start = i + run;
+          i = i + run;
+        } else {
+          i += 1;
+        }
+      } else {
+        i += 1;
+      }
+    } else {
+      i += 1;
+    }
+  }
+  if start <= m { @web_put_line(@substr(s, start, m)); }
 }
 
 /* A followed link to an image file: the empty text page is kept in history,
