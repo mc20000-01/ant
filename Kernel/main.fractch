@@ -334,8 +334,30 @@ def @tty_put(p_s) {
   local start = 1;
   local n = 0;
   local c = "";
+  local j = 1;
+  local vis = 0;
+  local d = "";
   until i > m {
-    if tty_col >= tty_cols { @tty_newline(); }
+    if tty_col >= tty_cols {
+      /* A row can end on an invisible marker. The old code kept those on the
+         full row instead of opening a blank one, so only wrap when some
+         visible character is actually left. */
+      j = i;
+      vis = 0;
+      until j > m || vis == 1 {
+        d = s.letter(j);
+        if d == "{" && j + 2 <= m && s.letter(j + 2) == "}" && @is_mark(s.letter(j + 1)) == true {
+          j += 3;
+        } else {
+          vis = 1;
+        }
+      }
+      if vis == 0 {
+        tty_cur = tty_cur ++ @substr(s, i, m);
+        return;
+      }
+      @tty_newline();
+    }
     start = i;
     n = 0;
     until i > m || tty_col + n >= tty_cols {
