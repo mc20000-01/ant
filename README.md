@@ -41,6 +41,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `css` | `0`/`1` | page colours in `browse` (default on; `0` = theme only) |
 | `topbar` (also `bar`) | `0`/`1` | show the top bar (default on) |
 | `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20, capped at the character pitch (9x9 at font 1.5) |
+| `size` | `WxH` (200-4000) | custom stage size in pixels (default 480x360); columns and rows are recomputed, so pair it with `font` for a larger, more detailed console |
 | `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
 
 The boot command line still works when there is no URL: `console=tty0
@@ -57,6 +58,12 @@ extension, so a bare URL cannot leave the console on the wrong renderer.
 - [High Quality Pen](https://docs.turbowarp.org/high-quality-pen) renders the
   pen at the stage's real resolution instead of 480x360. That is what makes a
   high-density image cell worth drawing: at 480x360 the picture is scaled back down.
+- [Custom Stage Size](https://docs.turbowarp.org/custom-stage-size) is
+  requested at boot from `size=WxH` (URL or command line) through the Runtime
+  Options extension. `@layout` measures the top bar, status line and console
+  from the stage edges, so the chrome stays on the rim; `480x360` remains the
+  default, and `font=3&size=960x720` gives a 52x27 console with twice the glyph
+  detail of the default font.
 - [Warp Timer](https://docs.turbowarp.org/warp-timer) pauses a runaway "run
   without screen refresh" loop instead of freezing the page. TurboWarp only
   enables it in the editor and its current `_twconfig_` parser ignores the
@@ -159,7 +166,10 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   12x16 cell (38 x 18), `3` gives 15x21 on an 18x24 cell (25 x 12). Set it and click the green flag, or pass `font=N` on the
   boot command line: the kernel re-derives the pitch, `tty_cols`/`tty_rows` and
   the pen size. Only the status row is pinned (to the floor of the stage); the
-  console and the on-screen keyboard grow upwards from it.
+  console and the on-screen keyboard grow upwards from it. The grids above
+  assume the default 480x360; with `size=WxH` the columns are
+  `floor((W/base - 4)/font_px)` (base 6, or 5 with `tight`) and the rows use the
+  extra height, so `font=3&size=960x720` is a 52 x 27 console at full detail.
 - The kernel splits the font into `font_rows` once at boot (glyph *i*, row *r*
   is `item(font_rows, (i-1)*7 + r)`), so drawing a glyph is one list lookup per
   row instead of a chain of string slices.
@@ -236,8 +246,15 @@ The 5x7 face also has per-run styles, all zero-width like the colours:
 | Marker | Effect |
 |---|---|
 | `{~}` … `{^}` | underline on / off (a one-pixel rule under the cell, pen thickness scaled with the font) |
-| `{I}` … `{i}` | italic on / off (the upper four glyph rows shear right by one font pixel) |
-| `{U}` / `{L}` / `{u}` | uppercase / lowercase / as typed |
+| `{I}` … `{i}` | italic on / off (the glyph shears from the baseline, about two font pixels of lean) |
+| `{B}` … `{b}` | bold on / off (a second stroke one pixel to the right of every run) |
+| `{T}` … `{t}` | thin on / off (pen one pixel narrower, used for de-emphasised text) |
+| `{U}` / `{L}` / `{u}` | uppercase / lowercase / as typed (`A` and `a` already have separate glyphs, so text is distinct without a marker) |
+
+Markers nest with the colours and with each other, e.g.
+`"{I}{B}title{b}{i}"`; each style is independent, so turning italic off leaves
+bold on. `@is_mark` lists every marker, which is what keeps wrapping, column
+counting and the copy/selection code from counting `{B}` as three cells.
 
 `browse` uses them for its page titles (`{I}`) and link selection; any builtin
 can use them in its output, e.g.
@@ -246,8 +263,9 @@ its underline are both drawn in the inverted colour, so the rule does not
 disappear on a selected row.
 
 `Ctrl+C` and `dbcopy` rebuild the text with **real ANSI**: `{0}`…`{7}` become
-24-bit `38;2;r;g;b`, `{~}`/`{^}` become `4m`/`24m` and `{I}`/`{i}` become
-`3m`/`23m`, so a paste looks like the screen (`@cut_vis` keeps every marker).
+24-bit `38;2;r;g;b`, `{~}`/`{^}` become `4m`/`24m`, `{I}`/`{i}` become
+`3m`/`23m`, `{B}`/`{T}` become `1m`/`2m` and `{b}`/`{t}` become `22m`, so a
+paste looks like the screen (`@cut_vis` keeps every marker).
 
 ### Themes
 
@@ -928,6 +946,7 @@ panic "init died"
 - Cooperative scheduling: clones are fair per tick, but a command that blocks
   (`sleep`, a pending `ask`) blocks the shell, not the kernel.
 - No user/kernel isolation, permissions are advisory (`chmod`, `ls -l`, uid 0).
-- The console is 480x360; long boot lines wrap. `reboot` and `shutdown` restart
-  the boot script, which resets every table.
+- The console defaults to 480x360; `size=WxH` can enlarge it, but long boot
+  lines still wrap. `reboot` and `shutdown` restart the boot script, which
+  resets every table.
 # ant

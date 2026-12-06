@@ -9,8 +9,10 @@
    Geometry is derived from the stage variable t_px (pixels per font pixel):
    pitch is 6*t_px by 8*t_px, so t_px = 2 gives 5x7 glyphs at 10x14 on a
    12x16 cell (38x19 chars), and t_px = 1 gives 76x38. Either way the grid is
-   centred on the stage (top row at y = 168, last row ending near y = -133),
-   with the input bar under a border line at y = -140.
+   centred on the stage: at the default 480x360 the top row is at y = 168 and
+   the status line sits on the floor. The top bar, status line and row count
+   are all measured from stage_h/2, so a custom stage keeps the chrome on the
+   rim.
 */
 
 costume "blank" file "assets/blank.svg";
@@ -258,6 +260,8 @@ def @draw_all() {
   local lr = 0;
   local cc = 0;
   local live_drawn = 0;
+  local caret_on = 0;
+  local caret_moved = 0;
   local wr = 0;
   local m = 1;
   local pv = 0;
@@ -314,6 +318,24 @@ def @draw_all() {
     wr = web_row - start + 1;
     if wr >= 1 && wr <= tty_rows { hi_row = wr; }
   }
+  /* Work out the caret cell before the row pass. The old cell has to be
+     cleared even when the text did not change: moving left and right only
+     moves the cursor, and a caret left behind is a stray block on the line. */
+  if kb_want == 1 || live_pend == 1 {
+    caret_on = 1;
+    lr = total - start + 1;
+    if lr >= 1 && lr <= tty_rows {
+      cc = @d_vis(live) + 1;
+      if cc > tty_cols { cc = tty_cols; }
+    } else {
+      lr = 0;
+      cc = 0;
+    }
+    /* Repaint the caret rows only when the caret moved: a text change on those
+       rows already repaints them, so a repaint for other reasons (status, a
+       page colour) does not cost an extra row of strokes. */
+    if lr != cur_r || cc != cur_c { caret_moved = 1; }
+  }
   r = 1;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
@@ -340,7 +362,7 @@ def @draw_all() {
       j += 1;
     }
     pv_old = item(pv_shown, r);
-    if text != item(tty_shown, r) || pv != pv_old || pv_s != item(pv_s_shown, r) {
+    if text != item(tty_shown, r) || pv != pv_old || pv_s != item(pv_s_shown, r) || (caret_moved == 1 && (r == cur_r || r == lr)) {
       @erase_row(r);
       @draw_text_row(text, r);
       if pv > 0 { @pv_row(pv, pv_s, r); }
@@ -353,11 +375,8 @@ def @draw_all() {
   }
   /* A one-pixel caret after the last typed character, redrawn only when its
      cell or the row itself changed. */
-  if kb_want == 1 || live_pend == 1 {
-    lr = total - start + 1;
-    if lr >= 1 && lr <= tty_rows {
-      cc = @d_vis(live) + 1;
-      if cc > tty_cols { cc = tty_cols; }
+  if caret_on == 1 {
+    if lr >= 1 {
       if cc != cur_c || lr != cur_r || live_drawn == 1 {
         @draw_caret(lr, cc, @d_char(live, cc));
         cur_c = cc;
@@ -476,11 +495,18 @@ def @draw_caret(p_r, p_c, p_ch) {
 /* Wipe one console row in the backdrop colour, stopping short of the rows
    above and below it. */
 def @erase_row(p_r) {
-  local y = t_top - (p_r - 1) * t_line - 4 * t_px;
+  local top = t_top - (p_r - 1) * t_line;
+  local h = t_line + t_px / 2 + 0.5;
+  local y = top + t_px / 2 + 0.5 - h / 2;
+  /* The band covers the row plus the half pixel a thick stroke overshoots
+     upwards. It ends just inside its own row, a full pitch above the next
+     one, so the over-reach can never clip a neighbour. The old t_line-1 band
+     left the top pixel row of a glyph (and of the caret) behind, which is
+     what showed up as stray little lines after a partial repaint. */
   penUp;
   pen.setPenColorToColor(COLOR: t_bg);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: t_line - 1);
+  pen.setPenSizeTo(SIZE: h);
   gotoXY 0 - stage_w / 2, y;
   penDown;
   gotoXY stage_w / 2, y;
@@ -493,11 +519,12 @@ def @erase_row(p_r) {
 /* The status line sits between the console and the border: working directory
    and how many processes are runnable, centred in dim ink. */
 def @erase_at(p_y) {
-  local y = p_y - 4 * t_px;
+  local h = t_line + t_px / 2 + 0.5;
+  local y = p_y + t_px / 2 + 0.5 - h / 2;
   penUp;
   pen.setPenColorToColor(COLOR: t_bg);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: t_line - 1);
+  pen.setPenSizeTo(SIZE: h);
   gotoXY 0 - stage_w / 2, y;
   penDown;
   gotoXY stage_w / 2, y;
@@ -709,8 +736,9 @@ def @ul_cell(p_col, p_y, p_clr) {
 }
 
 /* Draw one console row. Besides the {0}..{7} colour markers the text can carry
-   {~} underline on / {^} off, {I} italic on / {i} off and {U} uppercase /
-   {L} lowercase / {u} back to as typed. All of them are zero-width. */
+   {~} underline on / {^} off, {I} italic on / {i} off, {U} uppercase / {L}
+   lowercase / {u} back to as typed, and {B} bold on / {b} off, {T} thin on /
+   {t} off. All of them are zero-width. */
 def @draw_text_row(p_text, p_r) {
   local text = p_text;
   local y = t_top - (p_r - 1) * t_line;
@@ -726,6 +754,7 @@ def @draw_text_row(p_text, p_r) {
   local ul = 0;
   local sl = 0;
   local cs = 0;
+  local wt = 0;
   local inv = 0;
   if hi_row == p_r {
     hi = 1;
@@ -764,13 +793,25 @@ def @draw_text_row(p_text, p_r) {
       } else if d == "u" {
         cs = 0;
         i += 3;
+      } else if d == "B" {
+        wt = 1;
+        i += 3;
+      } else if d == "b" {
+        wt = 0;
+        i += 3;
+      } else if d == "T" {
+        wt = 2;
+        i += 3;
+      } else if d == "t" {
+        wt = 0;
+        i += 3;
       } else {
-        @top_cell(ch, col, y, clr, sl, cs, hi, sc1, sc2, ul);
+        @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
         i += 1;
         col += 1;
       }
     } else {
-      @top_cell(ch, col, y, clr, sl, cs, hi, sc1, sc2, ul);
+      @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
       i += 1;
       col += 1;
     }
@@ -779,27 +820,32 @@ def @draw_text_row(p_text, p_r) {
 
 /* One cell of a console row, honouring the highlight and selection colours so
    the inverted glyph and the underline agree. */
-def @top_cell(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_hi, p_sc1, p_sc2, p_ul) {
+def @top_cell(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_wt, p_hi, p_sc1, p_sc2, p_ul) {
   local clr = p_clr;
   local inv = 0;
   if p_hi == 1 || (sel_on == 1 && p_sc1 > 0 && p_col >= p_sc1 && p_col <= p_sc2) { inv = 1; }
   if inv == 1 { clr = item(t_pal, 8); }
-  @draw_glyph2(p_ch, p_col, p_y, clr, p_sl, p_cs);
+  @draw_glyph2(p_ch, p_col, p_y, clr, p_sl, p_cs, p_wt);
   if p_ul == 1 { @ul_cell(p_col, p_y, clr); }
 }
 
-/* Glyph with style: p_sl slants the upper four rows by one pixel (italic) and
-   p_cs maps the letter to upper (1) or lower (2) case. */
-def @draw_glyph2(p_ch, p_col, p_y, p_clr, p_sl, p_cs) {
+/* Glyph with style: p_sl shears the glyph for italic, p_cs maps the letter to
+   upper (1) or lower (2) case, and p_wt is 0 normal, 1 bold, 2 thin. */
+def @draw_glyph2(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_wt) {
   local i = indexOf(font_chars, p_ch);
   if length(p_ch) == 0 || contains(" ", p_ch) { return; }
   if i == 0 { return; }
   if p_cs == 1 && i >= 66 && i <= 91 { i -= 32; }
   if p_cs == 2 && i >= 34 && i <= 59 { i += 32; }
-  @draw_idx(i, p_col, p_y, p_clr, p_sl);
+  @draw_idx(i, p_col, p_y, p_clr, p_sl, p_wt);
 }
 
-def @draw_idx(p_i, p_col, p_y, p_clr, p_sl) {
+/* Italic shears the whole glyph, not just the top rows: the top moves right
+   and the bottom moves left by the same amount, so the lean is about 2*t_px
+   pixels across the cell instead of a single step that barely reads. Bold adds
+   a second stroke one pixel to the right of every run (which thickens stems
+   without changing the row pitch); thin draws with a smaller pen. */
+def @draw_idx(p_i, p_col, p_y, p_clr, p_sl, p_wt) {
   local i = p_i;
   local gy = 1;
   local gx = 1;
@@ -807,18 +853,32 @@ def @draw_idx(p_i, p_col, p_y, p_clr, p_sl) {
   local y = 0;
   local run = 0;
   local sl = 0;
+  local slant = 0;
+  local base = 0;
   local x0 = 0;
+  local xa = 0;
+  local xb = 0;
+  local th = t_px;
   if i < 1 { return; }
+  if p_wt == 2 {
+    th = t_px - 1;
+    if th < 1 { th = 1; }
+  }
   if p_clr != t_pen {
     t_pen = p_clr;
     pen.setPenColorToColor(COLOR: t_pen);
   }
+  if th != t_px { pen.setPenSizeTo(SIZE: th); }
   x0 = t_x0 + (p_col - 1) * t_adv;
+  if p_sl == 1 {
+    slant = round(t_px * 2);
+    base = floor(slant / 2);
+  }
   until gy > 7 {
     bits = item(font_rows, (i - 1) * 7 + gy);
     y = p_y - (gy - 1) * t_px - 1;
     sl = 0;
-    if p_sl == 1 && gy <= 4 { sl = t_px; }
+    if p_sl == 1 { sl = round((7 - gy) * slant / 6) - base; }
     gx = 1;
     run = 0;
     until gx > 5 {
@@ -826,21 +886,30 @@ def @draw_idx(p_i, p_col, p_y, p_clr, p_sl) {
         run = gx;
       }
       if run > 0 && (gx == 5 || bits.letter(gx + 1) != "1") {
+        xa = x0 + (run - 1) * t_px + 1 + sl;
+        xb = x0 + (gx - 1) * t_px + 1 + sl;
         penUp;
-        gotoXY x0 + (run - 1) * t_px + 1 + sl, y;
+        gotoXY xa, y;
         penDown;
-        gotoXY x0 + (gx - 1) * t_px + 1 + sl, y;
+        gotoXY xb, y;
         penUp;
+        if p_wt == 1 {
+          gotoXY xa + 1, y;
+          penDown;
+          gotoXY xb + 1, y;
+          penUp;
+        }
         run = 0;
       }
       gx += 1;
     }
     gy += 1;
   }
+  if th != t_px { pen.setPenSizeTo(SIZE: t_px); }
 }
 
 def @draw_glyph(p_ch, p_col, p_y, p_clr) {
-  @draw_glyph2(p_ch, p_col, p_y, p_clr, 0, 0);
+  @draw_glyph2(p_ch, p_col, p_y, p_clr, 0, 0, 0);
 }
 
 /* ---------------------------------------------------------------- top bar */
@@ -933,7 +1002,7 @@ def @top_icon() {
 }
 
 def @top_band() {
-  local y = 180 - t_bar_h / 2;
+  local y = stage_h / 2 - t_bar_h / 2;
   penUp;
   pen.setPenColorToColor(COLOR: t_bg);
   t_pen = "";
@@ -999,7 +1068,7 @@ def @top_click() {
   top_down = 1;
   x = round(mouseX());
   y = round(mouseY());
-  if y < t_top || y > 180 { return; }
+  if y < t_top || y > stage_h / 2 { return; }
   /* one cell of slack either side of the [x] so it is easy to hit */
   if x > t_x0 + (tty_cols - 2) * t_adv && x < t_x0 + (tty_cols + 1) * t_adv {
     top_close = 1;
@@ -1106,7 +1175,9 @@ def @draw_scrollbar() {
   local frac = 0;
   local by = 0;
   if web_on == 0 || maxs <= 0 { return; }
-  if x > 234 { x = right + 3; }
+  /* Keep the track inside the stage: on a wider custom stage (size=WxH) the
+     old 234 test parked it on top of the console's right edge. */
+  if x > stage_w / 2 - 6 { x = right + 3; }
   if h < 8 { return; }
   thumb = round(h * tty_rows / total);
   if thumb < 8 { thumb = 8; }
@@ -1242,11 +1313,13 @@ def @sel_cmax(p_r) {
 def @fill_sel(p_r, p_c1, p_c2) {
   local x1 = t_x0 + (p_c1 - 1) * t_adv - t_adv / 2 + 1;
   local x2 = t_x0 + (p_c2 - 1) * t_adv + t_adv / 2 - 1;
-  local y = t_top - (p_r - 1) * t_line - 4 * t_px;
+  local top = t_top - (p_r - 1) * t_line;
+  local h = t_line + t_px / 2 + 0.5;
+  local y = top + t_px / 2 + 0.5 - h / 2;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
-  pen.setPenSizeTo(SIZE: t_line - 1);
+  pen.setPenSizeTo(SIZE: h);
   gotoXY x1, y;
   penDown;
   gotoXY x2, y;

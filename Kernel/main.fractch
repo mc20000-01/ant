@@ -335,8 +335,10 @@ def @tty_newline() {
 def @is_mark(p_d) {
   if length(p_d) == 1 && contains("0123456789", p_d) { return true; }
   if p_d == "~" || p_d == "^" { return true; }
-  /* style markers: {I}=italic on {i}=off, {U}=upper {L}=lower {u}=as typed */
+  /* style markers: {I}=italic on {i}=off, {B}=bold {b}=off, {T}=thin
+     {t}=off, {U}=upper {L}=lower {u}=as typed */
   if p_d == "I" || p_d == "i" || p_d == "U" || p_d == "L" || p_d == "u" { return true; }
+  if p_d == "B" || p_d == "b" || p_d == "T" || p_d == "t" { return true; }
   return false;
 }
 
@@ -1574,22 +1576,37 @@ def @shell_loop() {
     } else {
       kb_want = 1;
       bar_dirty = 1;
-      until kbd_lines.length > 0 || shell_running == 0 {
+      until kbd_lines.length > 0 || shell_running == 0 || sig_int == 1 {
         wait 0.02;
       }
       kb_want = 0;
       if shell_running == 0 { return; }
-      line = item(kbd_lines, 1);
-      delete(kbd_lines, 1);
+      if sig_int == 1 {
+        /* Ctrl+K at an empty prompt should not start a command, but it still
+           gets one visible acknowledgement. Nothing ran, so nothing to sync. */
+        sig_int = 0;
+        clear(kbd_dom);
+        kbd_line = "";
+        @tty_write("^K");
+        @tty_newline();
+        @status_update();
+        @top_shell();
+        line = "";
+      } else {
+        line = item(kbd_lines, 1);
+        delete(kbd_lines, 1);
+      }
     }
-    @tty_write(line);
-    @tty_newline();
-    kbd_line = "";
-    live_pend = 0;
-    @sh_run(line);
-    @status_update();
-    @top_shell();
-    @disk_sync();
+    if length(line) > 0 || length(kbd_lines) > 0 {
+      @tty_write(line);
+      @tty_newline();
+      kbd_line = "";
+      live_pend = 0;
+      @sh_run(line);
+      @status_update();
+      @top_shell();
+      @disk_sync();
+    }
   }
 }
 
@@ -2643,13 +2660,20 @@ def @pager_run() {
   db_top = 1;
   db_quit = 0;
   walk_on = 1;
+  walk_quit = 0;
   kb_want = 0;
   kbd_line = "dbout";
   bar_dirty = 1;
   @dbout_draw();
   until db_quit == 1 || shell_running == 0 {
     k = @walk_key();
-    if k == "q" || k == "Escape" {
+    /* @walk_key turns Ctrl+K into walk_quit, which the editor loop reads.
+       The pager has to read it too, or a stuck font/dbout page cannot be
+       escaped. */
+    if walk_quit == 1 {
+      walk_quit = 0;
+      db_quit = 1;
+    } else if k == "q" || k == "Escape" {
       db_quit = 1;
     } else if k == "ArrowDown" || k == "PageDown" || (length(k) == 1 && contains(" ", k)) {
       db_top += rows - 1;
@@ -3079,8 +3103,17 @@ def @walk_key() {
     walk_quit = 1;
     return "";
   }
-  if kbd_osk.length > 0 { k = item(kbd_osk, 1); delete(kbd_osk, 1); return k; }
-  if kbd_dom.length > 0 { k = item(kbd_dom, 1); delete(kbd_dom, 1); return k; }
+  if kbd_osk.length > 0 { k = item(kbd_osk, 1); delete(kbd_osk, 1); }
+  else if kbd_dom.length > 0 { k = item(kbd_dom, 1); delete(kbd_dom, 1); }
+  /* Ctrl+K arrives as a marker from keylog, and kbd_raw keeps the terminal
+     driver from consuming the queue while a full-screen app is open. Every
+     one of those apps (editor, pager, image viewer) reads walk_quit. */
+  if k == "^K" {
+    sig_int = 0;
+    walk_quit = 1;
+    return "";
+  }
+  if length(k) > 0 { return k; }
   /* With DOM events flowing the polling table adds nothing, so skip the scan:
      no "key pressed?" calls per frame while the editor is open. */
   if kbd_dom_ok == 1 { return ""; }
@@ -3448,7 +3481,7 @@ def @cmd_neofetch() {
   append(scratch_b, "frsh 1.0");
   append(scratch_b, "antknl 1.0.0");
   append(scratch_b, "rel " ++ kernel_version);
-  append(scratch_b, "tty0 480x360");
+  append(scratch_b, "tty0 " ++ stage_w ++ "x" ++ stage_h);
   append(scratch_b, "cpu antknl-vm");
   append(scratch_b, "mem " ++ mem_used * mem_page_kb ++ "K/" ++ @mem_total_kb() ++ "K");
   append(scratch_b, "up " ++ @proc_uptime());
@@ -3675,6 +3708,24 @@ def @status_update() {
   }
 }
 
+/* size=WxH (boot line or ?size=WxH) asks the Runtime Options extension for a
+   bigger stage. Layout is stage-relative, so a larger canvas buys either more
+   columns or, with a bigger font, more pixels per glyph. */
+def @boot_size(p_s) {
+  local s = "" ++ p_s;
+  local xi = @idx(s, "x");
+  local w = 0;
+  local h = 0;
+  if xi == 0 { return; }
+  w = @num_from(@substr(s, 1, xi - 1));
+  h = @num_from(@substr(s, xi + 1, length(s)));
+  if w < 200 || w > 4000 { return; }
+  if h < 200 || h > 4000 { return; }
+  stage_w = round(w);
+  stage_h = round(h);
+  runtimeoptions.setDimensions(width: stage_w, height: stage_h);
+}
+
 /* Parse the boot command line: quiet suppresses the echoed dmesg lines, osk=1
    shows the on-screen keyboard, font=1|2|3 picks the console text size. */
 def @boot_parse() {
@@ -3729,6 +3780,12 @@ def @boot_parse() {
     if cfg_image > 4 { cfg_image = 4; }
     tty_img_sub = item(tty_img_steps, cfg_image);
   }
+  q = @url_flag("size");
+  if length(q) == 0 {
+    at = @idx(boot_cmdline, "size=");
+    if at > 0 { q = @substr(boot_cmdline, at + 5, at + 12); }
+  }
+  if length(q) > 0 { @boot_size(q); }
 }
 
 /* URL query value through the Search Params extension, "" when absent. */
@@ -3900,7 +3957,7 @@ def @boot() {
 
   @klog(kernel_banner, 1);
   @klog("Command line: " ++ boot_cmdline, 1);
-  @klog("antknl-vm: 100Hz timer, 2 cpus, 480x360 tty0", 1);
+  @klog("antknl-vm: 100Hz timer, 2 cpus, " ++ stage_w ++ "x" ++ stage_h ++ " tty0", 1);
   @klog("Memory: " ++ @mem_total_kb() ++ "K/" ++ @mem_total_kb() ++ "K available (" ++ mem_total ++ " frames x " ++ mem_page_kb ++ "K)", 1);
   @klog("antknlfs: mounted root on / (rw,relatime)", 1);
   @klog("procfs: mounted on /proc", 1);
@@ -3961,11 +4018,20 @@ def @read_line() {
   kbd_line = "";
   kb_want = 1;
   bar_dirty = 1;
-  until kbd_lines.length > 0 || powered_off == 1 {
+  until kbd_lines.length > 0 || powered_off == 1 || sig_int == 1 {
     wait 0.02;
   }
   kb_want = 0;
   bar_dirty = 1;
+  if sig_int == 1 {
+    /* Ctrl+K aborts any prompt, including a password or login line, instead
+       of leaving the shell waiting on a queue that will never fill. */
+    sig_int = 0;
+    clear(kbd_dom);
+    clear(kbd_osk);
+    kbd_line = "";
+    return "";
+  }
   if kbd_lines.length == 0 { return ""; }
   line = item(kbd_lines, 1);
   delete(kbd_lines, 1);
@@ -5329,10 +5395,12 @@ def @img_show(p_url) {
     j += 1;
   }
   k = "";
-  until length(k) > 0 || powered_off == 1 {
+  walk_quit = 0;
+  until length(k) > 0 || powered_off == 1 || walk_quit == 1 {
     k = @walk_key();
     wait 0.02;
   }
+  walk_quit = 0;
   img_on = 0;
   img_want = 0;
   kbd_raw = raw;
@@ -5663,31 +5731,30 @@ def @sel_cmax(p_r) {
    when the font changes, so there is one definition of the grid. */
 def @layout() {
   local os = 0;
+  local base = 6;
+  local half_h = stage_h / 2;
   if font_px < 1 { font_px = 1; }
   if font_px > 3 { font_px = 3; }
   t_px = font_px;
   if cfg_tight == 1 {
     t_adv = 5 * t_px;
     t_line = 7 * t_px;
+    base = 5;
   } else {
     t_adv = 6 * t_px;
     t_line = 8 * t_px;
   }
-  /* The top bar owns a band above the console (stage top = y 180). It is one
-     text line plus a little padding, so turning it off gives the console that
-     row back. */
+  /* Everything is measured from the stage edges, so a larger custom stage
+     (size=WxH) keeps the chrome on the rim instead of stranded at y=180. */
   t_bar_h = t_line + 8;
-  t_bar_y = 180 - t_px;
-  if top_on == 1 { t_top = 180 - t_bar_h; } else { t_top = 168; }
-  t_status = 7 * t_px - 178;
+  t_bar_y = half_h - t_px;
+  if top_on == 1 { t_top = half_h - t_bar_h; } else { t_top = half_h - 12; }
+  t_status = 2 + 7 * t_px - half_h;
   /* The on-screen keyboard owns the letter and digit rows plus one row for
      buttons apps add (browse puts its links there). */
   if boot_osk == 1 { os = 3 * t_line; }
-  if cfg_tight == 1 {
-    tty_cols = floor(92 / t_px);
-  } else {
-    tty_cols = floor(76 / t_px);
-  }
+  tty_cols = floor((stage_w / base - 4) / t_px);
+  if tty_cols < 1 { tty_cols = 1; }
   tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;

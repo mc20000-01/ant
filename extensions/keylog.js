@@ -540,6 +540,12 @@
             out += ESC + '[3m';
           } else if (m === 'i') {
             out += ESC + '[23m';
+          } else if (m === 'B') {
+            out += ESC + '[1m';
+          } else if (m === 'T') {
+            out += ESC + '[2m';
+          } else if (m === 'b' || m === 't') {
+            out += ESC + '[22m';
           }
           /* {U} {L} {u} and anything unknown carry no ANSI state. */
           i += 2;
