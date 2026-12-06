@@ -77,7 +77,7 @@ four are embedded as data URLs, so they work offline with no hosting:
 | Iframe Plus | `https://extensions.mistium.com/featured/Iframe+.js` |
 | Python | `https://extensions.mistium.com/featured/Python.js` |
 | GitHub API | `https://extensions.mistium.com/featured/Github.js` |
-| JS (`js` command) | jsrun (this project) at `extensions/jsrun.js`, embedded as a data URL: eval in the page, console capture, and executable script/style tags |
+| JS (`js` command) | EvalPlus at `https://extensions.mistium.com/featured/EvalPlus.js`: eval in the page, console capture and await; the embedded jsrun at `extensions/jsrun.js` is still there for page widgets |
 | Input Manager | `https://extensions.mistium.com/files/InputManager.js` |
 | Runtime Options | `https://extensions.turbowarp.org/runtime-options.js` |
 | keylog (this project) | embedded data URL, `extensions/keylog.js` |
@@ -87,6 +87,14 @@ four are embedded as data URLs, so they work offline with no hosting:
 `pen` is built into the runtime. Drives, Key History, Terminal, Runtime Options,
 net and the other Mistium tools refuse to run sandboxed, so MistWarp asks once
 per load, exactly like `keylog`.
+
+**When MistWarp asks:** EvalPlus (the `js` command) needs **Run with full
+access**. keylog, jsrun, net and img2bmp are embedded in the project, so their
+prompt has a **Give it full access** checkbox; tick it (MistWarp remembers the
+choice for the next prompts). A sandboxed copy of those extensions cannot touch
+the page, so `js`, the terminal keyboard, fetch/image helpers and widgets stay
+silent. The `js` command itself is on EvalPlus, so it works even if jsrun is
+left sandboxed.
 
 Not loaded on purpose: **Optimised Blocks**. Its `add blocks to function` takes
 a block stack, and fractch text has no way to hand it one - I tested the
@@ -610,14 +618,15 @@ Each tool is a command over the same filesystem:
 |---|---|
 | `term CMD...` | a real shell command on **your** machine, through the Terminal extension's local bridge (`http://127.0.0.1:3050` by default). Prints stdout, then the exit code and stderr on failure. When the bridge is down it says so and prints nothing else. |
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
-| `js EXPRESSION` | jsrun `capture`: evaluates in the page, prints whatever it logged (or the value), and DOM changes take effect. Everything after `js ` is passed through exactly as typed (quotes, `=>`, `<`), and a top-level `await` works. To inject a `<script>`, use the JS extension's `add script` block or set the tag's text before appending it; `innerHTML` scripts do not run. After load, `document.write` appends its HTML (scripts run, stylesheets apply once) instead of replacing the editor page. |
+| `js EXPRESSION` | EvalPlus `reporterBlock`: evaluates in the page, prints everything the code logged (or its value), and awaits async code. Accept MistWarp's **Run with full access** prompt for EvalPlus. Everything after `js ` is passed through exactly as typed (quotes, `=>`, `<`), so top-level `await`, `(async()=>{...})()`, and multi-statement snippets all work. To inject a `<script>`, set the tag's text before appending it; `innerHTML` scripts do not run. After load, `document.write` appends its HTML (scripts run, stylesheets apply) instead of replacing the editor page. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
 | `browse URL` | text-mode web page: `net` fetches it, runs its CSS and JavaScript in an offscreen sandboxed frame, then prints the rendered title, text, inline links and image previews. A site that blocks CORS is handed to the render frame automatically. |
 | `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
 | `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
 | `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
 
-The JS extension also puts controls on the page and binds a snippet to each:
+The embedded jsrun extension (load it with **Give it full access**) also puts
+controls on the page and binds a snippet to each:
 `add button [TEXT] with id [ID] that runs [CODE]` and `add textbox
 [PLACEHOLDER] with id [ID] aligned [ALIGN] that runs [CODE] on Enter` share a
 small bar (bottom-left by default; `align widgets left|center|right` moves it

@@ -6,11 +6,17 @@
 */
 
 use "pen";
+/* The shell's `js` command runs on EvalPlus, a gallery extension that MistWarp
+   loads unsandboxed after one "Run with full access" prompt. It lives on a
+   trusted gallery origin, so a project loaded from a raw URL does not need the
+   per-extension "Give it full access" checkbox that the embedded copies need. */
+use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
 use "keylog" from "extensions/keylog.js";
 /* Third-party extensions load from their own URL, never from a vendored file:
    fractch writes the https URL straight into extensionURLs, so MistWarp fetches
-   the    upstream copy. Only our own keylog.js, net.js, jsrun.js and img2bmp.js are
-   embedded (as data URLs), so they work offline with no hosting. */
+   the    upstream copy. Our own keylog.js, jsrun.js, net.js and img2bmp.js are
+   embedded (as data URLs); they need the loader's full-access checkbox. jsrun
+   is only for page widgets now: the `js` command uses EvalPlus above. */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
 use "MistKeyHistoryExtension" from "https://extensions.mistium.com/featured/KeyHistory.js";

@@ -4416,6 +4416,36 @@ def @cmd_js() {
   @cmd_js_text(@sh_raw_args(1));
 }
 
+/* A line of statements needs a function body; a plain expression does not.
+   `(async()=>{...})()` and friends are expressions even though they contain
+   semicolons, so the leading-character check wins. */
+def @js_is_stmt(p_code) {
+  local c = p_code;
+  if @starts(c, "(") || @starts(c, "[") || @starts(c, "{") || @starts(c, "async") { return 0; }
+  if contains(c, ";") || contains(c, "\n") { return 1; }
+  if contains(c, "const ") || contains(c, "let ") || contains(c, "var ") ||
+      contains(c, "function ") || contains(c, "class ") || contains(c, "return ") ||
+      contains(c, "if ") || contains(c, "for ") || contains(c, "while ") ||
+      contains(c, "switch ") || contains(c, "try ") { return 1; }
+  return 0;
+}
+
+/* EvalPlus runs this as an async reporter block, so MistWarp awaits the
+   promise before the shell reads the value. The code is inserted into the
+   wrapper body without re-quoting, so string quotes and backslashes arrive
+   exactly as typed. Console methods are captured and restored, and the
+   wrapper makes Scratch/vm reachable from the page's global scope. */
+def @js_wrap(p_code, p_stmt) {
+  local w = "(async()=>{let o=[],l={};for(const k of ['log','info','warn','error','debug']){l[k]=console[k];console[k]=(...a)=>o.push(a.map(x=>{try{return typeof x==='string'?x:JSON.stringify(x)}catch(e){return String(x)}}).join(' '))}try{window.Scratch=window.Scratch||Scratch;window.vm=window.vm||Scratch.vm;let r=await (";
+  if p_stmt == 1 {
+    w = w ++ "(async()=>{" ++ p_code ++ "})()";
+  } else {
+    w = w ++ p_code;
+  }
+  w = w ++ ");return o.length?o.join(String.fromCharCode(10)):(r===undefined?'':(typeof r==='string'?r:(()=>{try{return JSON.stringify(r)}catch(e){return String(r)}})()))}catch(e){return 'js: '+(e&&e.message?e.message:e)}finally{for(const k of Object.keys(l))console[k]=l[k]}})()";
+  return w;
+}
+
 def @cmd_js_text(p_code) {
   local c = @trim(p_code);
   local r = "";
@@ -4423,7 +4453,7 @@ def @cmd_js_text(p_code) {
     @errln("usage: js EXPRESSION");
     return;
   }
-  r = jsrun.capture(CODE: c);
+  r = MistiumEval.reporterBlock(CODE: @js_wrap(c, @js_is_stmt(c)));
   if length(r) == 0 { r = "(no console output)"; }
   @emitln(r);
 }
