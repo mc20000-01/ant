@@ -1823,9 +1823,9 @@ def @sh_script_arg(p_k) {
 
 def @cmd_help() {
   local i = 1;
-  @emitln("{1}frsh builtins (" ++ help_name.length ++ "):");
+  @emitln("{0}{B}frsh builtins (" ++ help_name.length ++ "):{b}{1}");
   until i > help_name.length {
-    @emitln(" {3}" ++ @padr(item(help_name, i), 9) ++ "{1}" ++ item(help_desc, i));
+    @emitln(" {3}{B}" ++ @padr(item(help_name, i), 9) ++ "{b}{1}" ++ item(help_desc, i));
     i += 1;
   }
 }
@@ -1834,7 +1834,7 @@ def @cmd_man() {
   local name = @sh_arg(1);
   local i = 0;
   if length(name) == 0 {
-    @emitln("usage: man <command>");
+    @emitln("{T}usage: man <command>{t}");
     return;
   }
   i = indexOf(help_name, name);
@@ -1842,11 +1842,11 @@ def @cmd_man() {
     @errln("man: no entry for " ++ name);
     return;
   }
-  @emitln("NAME");
+  @emitln("{0}{B}NAME{b}{1}");
   @emitln(" " ++ item(help_name, i) ++ " - " ++ item(help_desc, i));
   @emitln("");
-  @emitln("SYNOPSIS");
-  @emitln(" " ++ item(help_name, i) ++ " [args]");
+  @emitln("{0}{B}SYNOPSIS{b}{1}");
+  @emitln("{T} " ++ item(help_name, i) ++ " [args]{t}");
 }
 
 def @cmd_history() {
@@ -3708,22 +3708,59 @@ def @status_update() {
   }
 }
 
-/* size=WxH (boot line or ?size=WxH) asks the Runtime Options extension for a
-   bigger stage. Layout is stage-relative, so a larger canvas buys either more
-   columns or, with a bigger font, more pixels per glyph. */
+/* size=WxH (boot line, ?size=WxH or a saved cfg) asks the Runtime Options
+   extension for a bigger stage. Layout is stage-relative, so a larger canvas
+   buys either more columns or, with a bigger font, more pixels per glyph.
+
+   The size is read back through the extension: if the runtime kept the old
+   dimensions (or the text was not a usable WxH), stage_w/h are left matching
+   the canvas that really exists and stage_note carries the reason, so boot
+   can print it instead of laying out for a stage that is not there. */
 def @boot_size(p_s) {
   local s = "" ++ p_s;
   local xi = @idx(s, "x");
   local w = 0;
   local h = 0;
-  if xi == 0 { return; }
+  local aw = 0;
+  local ah = 0;
+  stage_note = "";
+  if xi == 0 {
+    stage_note = "stage: size=" ++ s ++ " ignored (expected WxH)";
+    return;
+  }
   w = @num_from(@substr(s, 1, xi - 1));
   h = @num_from(@substr(s, xi + 1, length(s)));
-  if w < 200 || w > 4000 { return; }
-  if h < 200 || h > 4000 { return; }
-  stage_w = round(w);
-  stage_h = round(h);
-  runtimeoptions.setDimensions(width: stage_w, height: stage_h);
+  if w < 200 || w > 4000 || h < 200 || h > 4000 {
+    stage_note = "stage: size=" ++ s ++ " ignored (200-4000 per side)";
+    return;
+  }
+  w = round(w);
+  h = round(h);
+  runtimeoptions.setDimensions(width: w, height: h);
+  aw = round(runtimeoptions.getDimension(dimension: "width"));
+  ah = round(runtimeoptions.getDimension(dimension: "height"));
+  if aw == w && ah == h {
+    stage_w = w;
+    stage_h = h;
+    return;
+  }
+  stage_note = "stage: Runtime Options kept " ++ aw ++ "x" ++ ah ++ ", asked " ++ w ++ "x" ++ h;
+  if aw >= 200 && ah >= 200 {
+    stage_w = aw;
+    stage_h = ah;
+  }
+}
+
+/* The size request from the URL or the boot command line, "" when neither
+   names one. A saved /etc/antknl.conf size only applies when this is empty. */
+def @size_q() {
+  local q = @url_flag("size");
+  local at = 0;
+  if length(q) == 0 {
+    at = @idx(boot_cmdline, "size=");
+    if at > 0 { q = @substr(boot_cmdline, at + 5, at + 12); }
+  }
+  return q;
 }
 
 /* Parse the boot command line: quiet suppresses the echoed dmesg lines, osk=1
@@ -3734,6 +3771,7 @@ def @boot_parse() {
   local q = "";
   boot_quiet = 0;
   boot_osk = 0;
+  stage_note = "";
   if @idx(boot_cmdline, "quiet") > 0 { boot_quiet = 1; }
   if @idx(boot_cmdline, "osk=1") > 0 { boot_osk = 1; }
   at = @idx(boot_cmdline, "font=");
@@ -3780,11 +3818,7 @@ def @boot_parse() {
     if cfg_image > 4 { cfg_image = 4; }
     tty_img_sub = item(tty_img_steps, cfg_image);
   }
-  q = @url_flag("size");
-  if length(q) == 0 {
-    at = @idx(boot_cmdline, "size=");
-    if at > 0 { q = @substr(boot_cmdline, at + 5, at + 12); }
-  }
+  q = @size_q();
   if length(q) > 0 { @boot_size(q); }
 }
 
@@ -4001,6 +4035,13 @@ def @boot() {
   @tty_newline();
   @tty_write(@fs_read(motd));
   wait 0.2;
+  /* A size request that could not be honoured is reported here: the screen is
+     up and the line stays in the scrollback and in dmesg. */
+  if length(stage_note) > 0 {
+    @klog(stage_note, 0);
+    @tty_write("{3}" ++ stage_note);
+    @tty_newline();
+  }
   boot_ms = advancedtimers.elapsed(NAME: "boot", UNIT: "ms");
   if morelog == 1 { @klog("boot: " ++ boot_ms ++ " ms to the prompt", 0); }
 }
@@ -4832,7 +4873,7 @@ def @web_page(p_url, p_hist) {
   sel_on = 0;
   sel_drag = 0;
   @emitln("");
-  @emitln("{0}{I}== " ++ title ++ " =={i}{1}");
+  @emitln("{0}{I}{B}== " ++ title ++ " =={b}{i}{1}");
   @emitln("{1}" ++ p_url);
   if web_css == 1 {
     css_info = "css on";
@@ -5797,6 +5838,7 @@ def @cfg_save() {
   out = out ++ "css=" ++ web_css ++ "\n";
   out = out ++ "topbar=" ++ top_on ++ "\n";
   out = out ++ "image=" ++ cfg_image ++ "\n";
+  out = out ++ "size=" ++ stage_w ++ "x" ++ stage_h ++ "\n";
   @fs_write(ino, out, 0);
   disk_vfs = "";
   @disk_sync();
@@ -5857,6 +5899,9 @@ def @cfg_load() {
           if cfg_image < 1 { cfg_image = 1; }
           if cfg_image > 4 { cfg_image = 4; }
           tty_img_sub = item(tty_img_steps, cfg_image);
+        } else if item(acct_f, 1) == "size" && @size_q() == "" {
+          /* Applied before @cfg_restyle runs, so @layout sees the new stage. */
+          @boot_size(val);
         }
       }
     }
@@ -5911,6 +5956,7 @@ def @cfg_show() {
   @emitln("osk      " ++ boot_osk ++ "   quiet " ++ boot_quiet ++ "   morelog " ++ boot_morelog);
   @emitln("css      " ++ web_css ++ "   topbar " ++ top_on ++ "   bar " ++ t_bar_h ++ "px");
   @emitln("image    " ++ cfg_image ++ "   " ++ st ++ "x" ++ st ++ " pen cells per character");
+  @emitln("stage    " ++ stage_w ++ "x" ++ stage_h ++ "   (cfg size WxH)");
   @emitln("grid     x0 " ++ t_x0 ++ " top " ++ t_top ++ " adv " ++ t_adv ++ " line " ++ t_line);
   @emitln("file     /etc/antknl.conf");
 }
@@ -5973,8 +6019,13 @@ def @cmd_cfg() {
     if cfg_image > 4 { cfg_image = 4; }
     tty_img_sub = item(tty_img_steps, cfg_image);
     @emitln("image: " ++ cfg_image ++ " = " ++ tty_img_sub ++ "x" ++ tty_img_sub ++ " pen cells per character");
+  } else if k == "size" {
+    @boot_size(v);
+    if length(stage_note) > 0 { @errln(stage_note); return; }
+    @cfg_restyle();
+    @emitln("size: " ++ stage_w ++ "x" ++ stage_h);
   } else {
-    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image)");
+    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image size)");
     return;
   }
   @cfg_save();

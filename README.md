@@ -41,7 +41,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `css` | `0`/`1` | page colours in `browse` (default on; `0` = theme only) |
 | `topbar` (also `bar`) | `0`/`1` | show the top bar (default on) |
 | `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20, capped at the character pitch (9x9 at font 1.5) |
-| `size` | `WxH` (200-4000) | custom stage size in pixels (default 480x360); columns and rows are recomputed, so pair it with `font` for a larger, more detailed console |
+| `size` | `WxH` (200-4000) | custom stage size in pixels (default 480x360); columns and rows are recomputed, so pair it with `font` for a larger, more detailed console. `cfg size WxH` saves it in `/etc/antknl.conf`, so a reboot keeps it |
 | `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
 
 The boot command line still works when there is no URL: `console=tty0
@@ -59,11 +59,14 @@ extension, so a bare URL cannot leave the console on the wrong renderer.
   pen at the stage's real resolution instead of 480x360. That is what makes a
   high-density image cell worth drawing: at 480x360 the picture is scaled back down.
 - [Custom Stage Size](https://docs.turbowarp.org/custom-stage-size) is
-  requested at boot from `size=WxH` (URL or command line) through the Runtime
-  Options extension. `@layout` measures the top bar, status line and console
-  from the stage edges, so the chrome stays on the rim; `480x360` remains the
-  default, and `font=3&size=960x720` gives a 52x27 console with twice the glyph
-  detail of the default font.
+  requested at boot from `size=WxH` (URL, command line or `cfg size`) through
+  the Runtime Options extension. `@layout` measures the top bar, status line
+  and console from the stage edges, so the chrome stays on the rim; `480x360`
+  remains the default, and `font=3&size=960x720` gives a 52x27 console with
+  twice the glyph detail of the default font. The request is read back from
+  the extension: if the runtime keeps the old dimensions, or the text is not a
+  usable `WxH`, the console stays laid out for the stage that really exists and
+  boot prints a `stage:` warning line (also in `dmesg`).
 - [Warp Timer](https://docs.turbowarp.org/warp-timer) pauses a runaway "run
   without screen refresh" loop instead of freezing the page. TurboWarp only
   enables it in the editor and its current `_twconfig_` parser ignores the
@@ -256,8 +259,9 @@ Markers nest with the colours and with each other, e.g.
 bold on. `@is_mark` lists every marker, which is what keeps wrapping, column
 counting and the copy/selection code from counting `{B}` as three cells.
 
-`browse` uses them for its page titles (`{I}`) and link selection; any builtin
-can use them in its output, e.g.
+`browse` uses them for its page titles (`{I}{B}`), `help` bolds the builtin
+names and `man` bolds its section headings; any builtin can use them in its
+output, e.g.
 `echo "{I}Hello{i}"`. Inside a highlight or a text selection the glyph and
 its underline are both drawn in the inverted colour, so the rule does not
 disappear on a selected row.
@@ -708,14 +712,18 @@ applies it immediately and writes the file back to the drive.
 | `css` | 0/1 | page colours in `browse` (default **1**; `browse --mono` overrides for one session) |
 | `topbar` | 0/1 | top bar on/off (same as `topbar on` / `topbar off`) |
 | `image` | 1 to 4 | image density: 1 = 4x4 pen cells per character cell, 2 = 9x9, 3 = 15x15, 4 (default) = 20x20. The raster is capped at the character pitch (a cell cannot be finer than one stage pixel), so at font 1.5 the top three settings all resolve to 9x9. `?image=N` works too |
+| `size` | `WxH` (200-4000) | stage size in pixels, applied live through Runtime Options and written as `size=WxH`. A request the extension cannot honour is refused with a `stage:` message and leaves both the stage and the file alone |
 
 URL flags still win over the file (they are checked before each value is
-applied), so a link carrying `?theme=mint` is not undone by a saved charcoal.
+applied), so a link carrying `?theme=mint` is not undone by a saved charcoal,
+and `size=` on the URL or boot command line beats the saved stage size.
 
 Saved settings are applied **after** `@disk_boot` (`@boot_conf`), because both
 `/etc/antknl.conf` and `/etc/theme` live on the drive: `cfg_load` first, then
 `theme_load`, so `theme <name>` and `theme set <n> <colour>` survive a reboot
-even if they were never written to the conf. `cfg theme` now writes both files
+even if they were never written to the conf. A saved `size` is applied inside
+`cfg_load`, before `@cfg_restyle` rebuilds the layout, so the console comes up
+on the restored stage with a grid that fits it. `cfg theme` now writes both files
 so they agree. Nothing is rewritten at boot: a file that holds data this build
 cannot parse (a still-locked vault, for example) is left untouched, and the
 built-in defaults are only used when nothing was saved at all.
