@@ -43,29 +43,36 @@ when flag {
   t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);
   forever {
-    if tty_dirty == 1 {
+    /* The image viewer owns the whole stage: paint its cell grid once, then
+       leave the pen alone until the kernel clears img_on. */
+    if img_want == 1 {
+      img_want = 0;
+      if boot_tui == 0 { @img_paint(); }
+      img_done = 1;
+    }
+    if img_on == 0 && tty_dirty == 1 {
       tty_dirty = 0;
       /* tui mode has no pen console: everything goes to console.log. */
       if boot_tui == 0 { @draw_all(); }
     }
-    if bar_dirty == 1 {
+    if img_on == 0 && bar_dirty == 1 {
       bar_dirty = 0;
       tty_dirty = 1;
       status_dirty = 1;
     }
-    if status_dirty == 1 {
+    if img_on == 0 && status_dirty == 1 {
       status_dirty = 0;
       if boot_tui == 0 { @draw_status(); }
     }
-    if top_dirty == 1 {
+    if img_on == 0 && top_dirty == 1 {
       top_dirty = 0;
       if boot_tui == 0 { @draw_top(); }
     }
     /* A page under the pointer: moving the mouse over a link row selects it, a
        click on one follows it. The kernel loop reads web_hover / web_click. */
-    if web_on == 1 { @web_hover(); }
-    @top_click();
-    if boot_osk == 1 {
+    if img_on == 0 && web_on == 1 { @web_hover(); }
+    if img_on == 0 { @top_click(); }
+    if img_on == 0 && boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
           osk_down = 1;
@@ -76,6 +83,57 @@ when flag {
       }
     }
   }
+}
+
+/* Paint the image cell grid. net.imageCells gives one #rrggbb per cell at
+   twice the console resolution, so neighbouring cells are merged into one
+   pen stroke; a flat logo costs a handful of strokes per row. Cells are
+   painted over the console area only: the top bar and status row stay put. */
+def @img_paint() {
+  local r = 1;
+  local c = 1;
+  local idx = 0;
+  local run = 1;
+  local clr = "";
+  local cw = t_adv / 2;
+  local ch = t_line / 2;
+  local x0 = 0;
+  local x1 = 0;
+  local y = 0;
+  if cw < 1 { cw = 1; }
+  if ch < 1 { ch = 1; }
+  @wipe();
+  tty_dirty = 0;
+  tty_force = 0;
+  penUp;
+  until r > tty_rows * 2 {
+    c = 1;
+    until c > img_cols {
+      idx = (r - 1) * img_cols + c;
+      clr = item(img_cells, idx);
+      run = 1;
+      until c + run > img_cols || item(img_cells, idx + run) != clr {
+        run += 1;
+      }
+      x0 = t_x0 + (c - 1) * cw;
+      x1 = x0 + run * cw - 1;
+      y = t_top - (r - 1) * ch - ch / 2;
+      if clr != t_pen {
+        t_pen = clr;
+        pen.setPenColorToColor(COLOR: clr);
+      }
+      pen.setPenSizeTo(SIZE: ch);
+      gotoXY x0, y;
+      penDown;
+      gotoXY x1, y;
+      penUp;
+      c += run;
+    }
+    r += 1;
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
 }
 
 /* Paint the whole stage in the backdrop colour with the pen itself, so the

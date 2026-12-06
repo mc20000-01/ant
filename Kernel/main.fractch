@@ -291,7 +291,13 @@ def @tty_newline() {
        up by one. Keep browse's highlight pointing at the same line. */
     if web_rows.length > 0 {
       until rj > web_rows.length {
-        replace(web_rows, rj, item(web_rows, rj) - 1);
+        /* A link row that scrolled off the top is simply unreachable; do not
+           let the stored line go negative. */
+        if item(web_rows, rj) > 1 {
+          replace(web_rows, rj, item(web_rows, rj) - 1);
+        } else {
+          replace(web_rows, rj, 0);
+        }
         rj += 1;
       }
     }
@@ -1484,6 +1490,9 @@ def @sh_dispatch() {
     case "js" { @cmd_js(); }
     case "git" { @cmd_git(); }
     case "browse" { @cmd_browse(); }
+    case "img" { @cmd_img(); }
+    case "image" { @cmd_img(); }
+    case "view" { @cmd_img(); }
     case "render" { @cmd_render(); }
     case "inputs" { @cmd_inputs(); }
     case "time" { @cmd_time(); }
@@ -3367,7 +3376,8 @@ def @help_reset() {
   @help_add("python", "run a .py file in the embedded Python");
   @help_add("js", "evaluate JavaScript");
   @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
-  @help_add("browse", "text-mode web page: browse URL");
+  @help_add("browse", "text-mode web page: browse URL (v draws the page as an image)");
+  @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns)");
   @help_add("render", "real page in an iframe: render URL, render off");
   @help_add("inputs", "state of DOM inputs (Input Manager)");
   @help_add("time", "time a command in milliseconds");
@@ -3586,15 +3596,7 @@ def @sched_loop() {
     if top_close == 1 && render_on == 1 {
       top_close = 0;
       @render_off();
-      if web_on == 1 && web_frame == 1 {
-        /* Browse owns this frame: close it, keep browsing the text. */
-        web_frame = 0;
-        @top_set("browse", web_url);
-        @web_note();
-        @emitln("browse: back to the text - " ++ web_url);
-      } else {
-        @emitln("render: frame closed");
-      }
+      @emitln("render: frame closed");
     } else if top_close == 1 && web_on == 0 {
       /* Nobody owns the bar: a click on x at the prompt is just dropped. */
       top_close = 0;
@@ -4286,7 +4288,7 @@ def @cmd_browse() {
   if length(url) == 0 {
     @errln("usage: browse [--mono] URL | browse --render URL");
     @emitln("move the mouse over a link to pick it, click or Enter/Space follows it");
-    @emitln("b back, r reload, q quits, x in the top bar closes");
+    @emitln("b back, r reload, v draws the URL as an image, q quits, x closes");
     @emitln("--mono ignores the page's colours; --render runs it in a frame");
     return;
   }
@@ -4344,9 +4346,7 @@ def @cmd_browse() {
     }
     if top_close == 1 {
       top_close = 0;
-      /* With a page in the frame, x puts the text back in front; the page
-         itself stays in web_hist and b walks further back from it. */
-      if web_frame == 1 { @web_frame_off(); } else { web_on = 0; }
+      web_on = 0;
     }
     if k == "q" || k == "Q" || k == "Escape" || k == "^K" {
       web_on = 0;
@@ -4368,12 +4368,12 @@ def @cmd_browse() {
     } else if k == "Enter" || (length(k) == 1 && contains(" ", k)) {
       @web_follow();
     } else if k == "b" || k == "B" || k == "ArrowLeft" {
-      if web_frame == 1 {
-        @web_frame_off();
-      } else if web_hist.length >= 2 {
+      if web_hist.length >= 2 {
         delete(web_hist, web_hist.length);
         @web_page(item(web_hist, web_hist.length), 1);
       }
+    } else if k == "v" || k == "V" {
+      @img_show(web_url);
     } else if k == "r" || k == "R" {
       @web_page(web_url, 1);
     } else if k == "^C" {
@@ -4394,14 +4394,9 @@ def @cmd_browse() {
   web_click = 0;
   web_down = 0;
   @web_unpaint();
-  /* A page that fell back to the frame is still ours: close it on the way
-     out. A frame opened some other way (browse --render) keeps its bar. */
-  if web_frame == 1 {
-    web_frame = 0;
-    @render_off();
-    @top_shell();
-    @emitln("{1}(left the web)");
-  } else if render_on == 0 {
+  /* browse never opens a frame of its own: a frame opened separately with
+     render keeps its bar, otherwise put the shell's bar back. */
+  if render_on == 0 {
     @top_shell();
     @emitln("{1}(left the web)");
   }
@@ -4420,16 +4415,16 @@ def @web_follow() {
   if web_ok == 0 { @web_fail(href); }
 }
 
-/* Print one page: text, then a numbered link list. Nothing is cleared, so the
-   page becomes part of the scrollback and PgUp/PgDn can go back through it. */
+/* Print one page: the text with a [n] marker at every link, then a one-line
+   count. Nothing is cleared, so the page becomes part of the scrollback and
+   PgUp/PgDn can go back through it. */
 def @web_page(p_url, p_hist) {
   local cut = 0;
   local body = "";
   local links = "";
   local title = "";
   local i = 1;
-  local href = "";
-  local label = "";
+  local row_from = 0;
   local css_info = "";
   web_ok = 0;
   web_url = p_url;
@@ -4468,6 +4463,11 @@ def @web_page(p_url, p_hist) {
     i += 1;
   }
   clear(web_rows);
+  i = 1;
+  until i > web_links.length {
+    append(web_rows, 0);
+    i += 1;
+  }
   sel_on = 0;
   sel_drag = 0;
   @emitln("");
@@ -4482,23 +4482,33 @@ def @web_page(p_url, p_hist) {
     @emitln("{6}css off (--mono){1}");
   }
   @emitln("");
-  @tty_write(body);
-  @tty_newline();
-  if web_links.length > 0 {
-    @emitln("");
-    @emitln("{0}links{1}  " ++ web_links.length ++ " - hover/up/down pick, click or Enter opens");
+  /* Write one body line at a time so each [n] marker is mapped against the
+     rows it was just written to; scanning the whole log would also pick up
+     markers from pages already above this one. */
+  if boot_tui == 1 {
+    /* No grid and no pointer in tui mode: the raw lines go to console.log. */
+    @tty_write(body);
+    @tty_newline();
+  } else {
+    @split_lines(body, "tmp_list");
     i = 1;
-    until i > web_links.length {
-      @split_ch(item(web_links, i), "|");
-      href = item(acct_f, 1);
-      label = href;
-      if acct_f.length >= 2 { label = item(acct_f, 2); }
-      if length(label) < 1 { label = href; }
-      if length(label) > tty_cols - 8 { label = @substr(label, 1, tty_cols - 8); }
-      @emitln("{5}[" ++ i ++ "]{1} {~}" ++ label ++ "{^}");
-      append(web_rows, tty_log.length);
+    until i > tmp_list.length {
+      row_from = tty_log.length + 1;
+      @tty_put(item(tmp_list, i));
+      if i < tmp_list.length {
+        @tty_newline();
+        if web_links.length > 0 { @web_map_rows(row_from); }
+      }
       i += 1;
     }
+    @tty_newline();
+    if web_links.length > 0 && tmp_list.length > 0 { @web_map_rows(row_from); }
+  }
+  if web_links.length > 0 {
+    @emitln("{6}" ++ web_links.length ++ " links numbered where they sit - hover/click or up/down+Enter{1}");
+  }
+  if length(@trim(body)) == 0 {
+    @emitln("{6}(no text - v draws this URL with the pen){1}");
   }
   /* Only a page that actually rendered as text joins the history, so a failed
      follow leaves the page you were reading on top and b has something to
@@ -4506,7 +4516,9 @@ def @web_page(p_url, p_hist) {
   if p_hist == 0 { append(web_hist, p_url); }
   web_sel = 1;
   web_row = 0;
-  if web_rows.length > 0 { web_row = item(web_rows, 1); }
+  i = 1;
+  until i > web_rows.length || item(web_rows, i) > 0 { i += 1; }
+  if i <= web_rows.length { web_row = item(web_rows, i); }
   tty_scroll = 0;
   tty_force = 1;
   tty_dirty = 1;
@@ -4516,33 +4528,71 @@ def @web_page(p_url, p_hist) {
   web_ok = 1;
 }
 
-/* The text fetch failed - usually a site with no Access-Control-Allow-Origin,
-   sometimes plain offline. The sandboxed frame is not subject to CORS the way
-   fetch is, so browse hands the URL to it instead of leaving an empty browse
-   session. Without the extension (or in tui) there is nothing to hand it to. */
-def @web_fail(p_url) {
-  local back = "";
-  if boot_tui == 1 || (kbd_ext == 0 && kbd_dom_ok == 0) {
-    web_on = 0;
-    kbd_raw = 0;
-    bar_note = "";
-    bar_dirty = 1;
-    sel_on = 0;
-    sel_drag = 0;
-    @web_unpaint();
-    @top_shell();
-    @emitln("(browse: page could not be read; render URL shows it in a frame)");
-    return;
+/* Record which console line each inline [n] marker landed on. Links are no
+   longer a separate list at the bottom, so hover finds the link under the
+   pointer by looking up the line it is on. One pass over the page's rows; a
+   marker split by wrapping just stays keyboard-only. */
+def @web_map_rows(p_from) {
+  local r = p_from;
+  local s = "";
+  local m = 0;
+  local i = 1;
+  local ch = "";
+  local c = "";
+  local num = "";
+  local ok = 1;
+  local n = 0;
+  /* A scrollback trim can move the start row; the line just written is still
+     at the end of tty_log, so clamp instead of skipping it. */
+  if r < 1 { r = 1; }
+  if r > tty_log.length { r = tty_log.length; }
+  until r > tty_log.length {
+    s = item(tty_log, r);
+    m = length(s);
+    i = 1;
+    until i > m {
+      ch = s.letter(i);
+      if ch == "{" && i + 2 <= m && s.letter(i + 2) == "}" {
+        i += 3;
+      } else if ch == "[" {
+        num = "";
+        ok = 1;
+        i += 1;
+        until i > m || s.letter(i) == "]" {
+          c = s.letter(i);
+          if length(c) == 1 && contains("0123456789", c) {
+            num = num ++ c;
+          } else {
+            ok = 0;
+          }
+          i += 1;
+        }
+        if i <= m && ok == 1 && length(num) > 0 {
+          n = 1 * num;
+          if n >= 1 && n <= web_rows.length && item(web_rows, n) == 0 {
+            replace(web_rows, n, r);
+          }
+        }
+        i += 1;
+      } else {
+        i += 1;
+      }
+    }
+    r += 1;
   }
-  /* Reached from a text page: stay in browse, keep that page in the history,
-     and show the blocked one in the frame. b or the x in the bar brings the
-     text back, so nothing was lost. */
+}
+
+/* A page the console cannot fetch. Text mode stays text mode: browse never
+   opens a frame on its own. With a page already on screen, say so and stay
+   there; with nothing to show, leave browse as before. */
+def @web_fail(p_url) {
   if web_hist.length > 0 {
-    web_frame = 1;
-    back = item(web_hist, web_hist.length);
-    web_url = back;
-    @emitln("(browse: text blocked, showing it in the frame - b returns to the text)");
-    @render_frame(p_url);
+    web_url = item(web_hist, web_hist.length);
+    @top_set("browse", web_url);
+    bar_note = "could not read " ++ p_url;
+    bar_dirty = 1;
+    @emitln("(browse: " ++ p_url ++ " could not be read as text - still on " ++ web_url ++ ")");
+    @emitln("{6}browse --render " ++ p_url ++ " shows it in a frame{1}");
     return;
   }
   web_on = 0;
@@ -4552,37 +4602,29 @@ def @web_fail(p_url) {
   sel_on = 0;
   sel_drag = 0;
   @web_unpaint();
-  @emitln("(browse: text blocked, showing it in the frame)");
-  @render_frame(p_url);
-  @emitln("browse: " ++ p_url ++ " in a sandboxed frame (x closes)");
-}
-
-/* Leave the frame, keep the browse session: the text page that was in front
-   before the follow is still the scrollback and web_links still points at its
-   links, so arrow/Enter/click keep working. */
-def @web_frame_off() {
-  web_frame = 0;
-  @render_off();
-  @top_set("browse", web_url);
-  @emitln("browse: back to the text - " ++ web_url);
-  @web_note();
+  @top_shell();
+  @emitln("(browse: " ++ p_url ++ " could not be read; browse --render URL shows it in a frame)");
 }
 
 /* A page can carry its own text and background colours (inline style, body
    attributes or a body{} rule in a stylesheet). Apply them to the console and
-   put the theme back when browse exits. */
+   put the theme back when browse exits. A new page with no colour puts the
+   theme back first, so one painted page cannot tint the next one. */
 def @web_paint(p_colors) {
   local fg = "";
   local bg = "";
   local bar = 0;
   web_fg = "";
   web_bg = "";
+  if web_painted == 1 { @web_unpaint(); }
   /* Page colours are on by default; --mono / cfg css 0 leaves the theme. */
   if web_css == 0 { return; }
   bar = @idx(p_colors, "|");
   if bar == 0 { return; }
   fg = @substr(p_colors, 1, bar - 1);
   bg = @substr(p_colors, bar + 1, length(p_colors));
+  if !@web_hex(fg) { fg = ""; }
+  if !@web_hex(bg) { bg = ""; }
   if length(fg) == 0 && length(bg) == 0 { return; }
   web_fg = fg;
   web_bg = bg;
@@ -4600,6 +4642,22 @@ def @web_paint(p_colors) {
   tty_force = 1;
   tty_dirty = 1;
   status_dirty = 1;
+}
+
+/* Only a real #rrggbb is a colour; anything else (a CSS keyword we do not
+   know, "none", a gradient) is ignored rather than handed to the pen. */
+def @web_hex(p_s) {
+  local s = "" ++ p_s;
+  local i = 1;
+  local c = "";
+  if length(s) != 7 { return false; }
+  if s.letter(1) != "#" { return false; }
+  until i > 6 {
+    c = s.letter(i + 1);
+    if !contains("0123456789abcdefABCDEF", c) { return false; }
+    i += 1;
+  }
+  return true;
 }
 
 def @web_unpaint() {
@@ -4666,6 +4724,86 @@ def @web_key() {
      reads the flag it woke for; returning "q" here ended browse the moment
      the pointer touched a link. */
   return "";
+}
+
+/* Draw a URL's image with the pen, full screen, until a key is pressed. The
+   raster comes from net.imageCells at twice the console grid; Draw paints it.
+   browse's v key calls this directly, img URL is the shell spelling. */
+def @img_show(p_url) {
+  local data = "";
+  local i = 1;
+  local j = 1;
+  local k = "";
+  local want = 0;
+  local raw = kbd_raw;
+  if boot_tui == 1 {
+    @errln("img: no stage in tui mode");
+    return;
+  }
+  want = tty_cols * 2 * tty_rows * 2;
+  /* The viewer owns the keys while it is open, exactly like browse, so the
+     terminal driver does not eat the press that closes it. */
+  kbd_raw = 1;
+  @emitln("img: reading " ++ p_url);
+  data = net.imageCells(URL: p_url, COLS: tty_cols * 2, ROWS: tty_rows * 2);
+  if @starts(data, "net:") {
+    kbd_raw = raw;
+    @errln(data);
+    return;
+  }
+  @split_lines(data, "tmp_list");
+  clear(img_cells);
+  until i > tmp_list.length {
+    @split_ch(item(tmp_list, i), ",");
+    j = 1;
+    until j > acct_f.length {
+      append(img_cells, item(acct_f, j));
+      j += 1;
+    }
+    i += 1;
+  }
+  if img_cells.length < want {
+    kbd_raw = raw;
+    @errln("img: short image payload");
+    return;
+  }
+  img_cols = tty_cols * 2;
+  img_on = 1;
+  img_done = 0;
+  img_want = 1;
+  until img_done == 1 || powered_off == 1 { wait 0.02; }
+  /* @walk_key debounces the polling table through walk_held; size it even if
+     the editor has never been opened. */
+  clear(walk_held);
+  j = 1;
+  until j > kbd_names.length {
+    append(walk_held, 0);
+    j += 1;
+  }
+  k = "";
+  until length(k) > 0 || powered_off == 1 {
+    k = @walk_key();
+    wait 0.02;
+  }
+  img_on = 0;
+  img_want = 0;
+  kbd_raw = raw;
+  tty_force = 1;
+  tty_dirty = 1;
+  status_dirty = 1;
+  top_dirty = 1;
+  @emitln("{6}img: " ++ p_url ++ "  " ++ img_cols ++ "x" ++ (tty_rows * 2) ++ " pen cells{1}");
+}
+
+def @cmd_img() {
+  local url = @sh_arg(1);
+  if length(url) == 0 {
+    @errln("usage: img URL");
+    @emitln("draws an SVG (or a PNG/JPEG) with the pen, full screen; any key returns");
+    return;
+  }
+  if @starts(url, "http") == false { url = "https://" ++ url; }
+  @img_show(url);
 }
 
 /* dbout text with palette markers, so the clipboard keeps the console colours:

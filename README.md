@@ -213,8 +213,8 @@ The 5x7 face also has per-run styles, all zero-width like the colours:
 | `{I}` … `{i}` | italic on / off (the upper four glyph rows shear right by one font pixel) |
 | `{U}` / `{L}` / `{u}` | uppercase / lowercase / as typed |
 
-`browse` uses them for its page titles (`{I}`), link list (`{~}`) and link
-selection; any builtin can use them in its output, e.g.
+`browse` uses them for its page titles (`{I}`) and link selection; any builtin
+can use them in its output, e.g.
 `echo "{I}Hello{i}"`. Inside a highlight or a text selection the glyph and
 its underline are both drawn in the inverted colour, so the rule does not
 disappear on a selected row.
@@ -680,14 +680,17 @@ collide with the last console line at any font size.
 
 - the readable text is appended to the scrollback - nothing is cleared, so a
   page you left is still above you;
-- up to 60 links follow, numbered `[1]` … `[60]`;
+- up to 60 links are numbered **where they sit in the text** (`[1]` … `[60]`),
+  so the prose and its links stay together; an image wrapped in a link shows
+  its `alt` text, or the word `image`, and that text is the link;
 - **up/down** move the link cursor (the status row shows `link 3/17 https://…`),
-- **moving the mouse** over a link row selects it — the pointer is free, it is
-  not captured or hidden — and a **click** follows it,
+- **moving the mouse** over a link's line selects it — the pointer is free, it
+  is not captured or hidden — and a **click** follows it,
 - **Enter** or **Space** follows the selected link, a **digit** jumps to that
   link and opens it,
-- **b** (or left) goes back through history, **r** reloads, **b** also returns
-  to the text when a page fell back to the frame,
+- **b** (or left) goes back through history, **r** reloads,
+- **v** draws the current URL as an image with the pen (`img URL` from the
+  shell does the same), any key returns,
 - **PgUp/PgDn** scroll the page and its scrollback,
 - **q**, Ctrl+K or the top bar's **`[x]`** leaves the browser.
 
@@ -697,22 +700,22 @@ cursor; it comes back the moment you leave.
 All four parts of a page (title, text, links, colours) come from **one** fetch,
 and the payload is split on a `[[ANTKNL]]` marker, so following links is a
 single request per page. A site that blocks CORS (or is simply unreachable)
-falls back on its own: browse says so and loads the URL in the render frame,
-so the page still appears without you reaching for `render`. Only pages that
-really rendered as text go into the history, so after a fallback the page you
-were reading is still the top entry: **b** (or the bar's `[x]`) closes the
-frame and puts that text back in front, and **b** again walks further back.
+**stays in text mode**: browse says so and leaves the page you were reading in
+front. It never opens a frame on its own; `browse --render URL` is the
+explicit way to show a page in the sandboxed frame.
 
-- **Links are underlined** in the list (`{~}` … `{^}` markers draw a one-pixel
-  underline under each cell), and the selected one is drawn inverted.
-- **Page colours (on by default):** the text and background colour declared by
-  the page are applied to the console for that page - inline `style` on
+- **Links are numbered inline**, and the line holding the selected link is
+  drawn inverted; the pointer picks whichever numbered line it is over.
+- **Page colours (on by default):** a page's declared text and background
+  colour are applied to the console for that page - inline `style` on
   `<body>`, `bgcolor`/`text` attributes, or
   `body { color: …; background: … }` in a `<style>` block or in up to two
   linked stylesheets (`#rgb`, `#rrggbb`, `rgb(...)` and the common names). The
   page header prints what was found (`css on  text #ffffff  bg #000000`).
-  `browse --mono URL` (or `cfg css 0`, `?css=0`) keeps the theme; the theme is
-  restored when you leave browse either way.
+  A page that declares **no** colour gets the theme back instead of the last
+  page's tint, and only a real `#rrggbb` is ever used. `browse --mono URL` (or
+  `cfg css 0`, `?css=0`) keeps the theme; the theme is restored when you leave
+  browse either way.
 - **Pages that need JavaScript** (`##.##` placeholders, template sites) cannot
   work in text mode - there is no DOM to run against. Use
   `browse --render URL` or `render URL`: the real page is loaded in an iframe,
@@ -722,6 +725,17 @@ frame and puts that text back in front, and **b** again walks further back.
   each side and starting just below the top bar, so it keeps the stage's shape
   and never covers the bar; it follows a resize. `render off`, or the bar's
   `[x]`, closes it.
+
+## Image viewer
+
+`img URL` (also `image`, `view`) draws an image with the **pen**, full screen:
+`net.js` fetches the URL, rasterises it to twice the console grid on a canvas
+and returns one `#rrggbb` per cell; the draw sprite merges runs and paints each
+row with the pen. SVG is the intended format (vector marks survive the low
+resolution), but any image the browser decodes works (PNG, JPEG, GIF, WebP);
+transparent areas sit on black. Any key returns to the console. `v` in browse
+runs the same viewer on the page URL, so a link whose target is an SVG can be
+read as text and then drawn without leaving the browser.
 
 ## Shell
 
@@ -739,7 +753,7 @@ frame and puts that text back in front, and **b** again walks further back.
 | session | `help` `man` `logo` `clear` `history` `kbdlog` `exit` `sh` `neofetch` `panic` `reboot` `shutdown` |
 | demos | `pong` (w/s or arrows, `q` quits) `banner <text>` (double-size block letters from `font_rows`) `clock` (the time in block digits) |
 | editor | `walk [file]` (also `edit`, `vi`, `nano`): full-screen text editor over the VFS |
-| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet |
+| inspect | `dbout` (also `dbgout`, `debugout`): full-screen debug report, copied to the clipboard `font` (also `fontlist`, `glyphs`): the whole 5x7 font as a sheet `img URL` (also `image`, `view`): draw an SVG/PNG/JPEG with the pen |
 
 Things worth trying:
 

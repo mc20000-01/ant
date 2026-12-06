@@ -35,9 +35,6 @@ var web_on = 0;
 var web_sel = 1;
 var web_url = "";
 var web_ok = 1;
-/* 1 while browse is showing a page in the frame after the text fetch failed;
-   b closes the frame and returns to the text page still in web_hist. */
-var web_frame = 0;
 /* Values @cfg_load applied at boot, with where each one came from. */
 var cfg_applied = "";
 var web_links = [];
@@ -52,6 +49,13 @@ var web_css = 1;
 var web_fg = "";
 var web_bg = "";
 var render_on = 0;
+/* Image viewer: net.imageCells rasterises a URL into one #rrggbb per pen cell,
+   Draw paints the grid full screen, and the kernel waits for a key. */
+var img_on = 0;
+var img_want = 0;
+var img_done = 0;
+var img_cols = 0;
+var img_cells = [];
 /* Pointer over a link row: last mouse cell, so hover only fires on movement. */
 var web_mx = -999;
 var web_my = -999;

@@ -2,7 +2,12 @@
  *
  * The kernel's `browse` builtin needs the *text* of a page, not pixels, so this
  * extension fetches a URL and reduces the HTML to something a 38-column console
- * can show: tags gone, scripts and styles removed, whitespace collapsed.
+ * can show: tags gone, scripts and styles removed, whitespace collapsed, and
+ * each link left in place as its visible text plus a [n] marker.
+ *
+ * `imageCells` is the one block that does return pixels: it draws the URL into
+ * a small canvas and hands the kernel one hex colour per pen cell, so the draw
+ * sprite can paint an SVG (or PNG/JPEG) with the pen.
  *
  * It must run unsandboxed because a sandboxed extension cannot fetch arbitrary
  * origins, and antknl embeds it as a data URL so nothing has to be hosted.
@@ -49,6 +54,16 @@
             text: 'raw text of [URL]',
             arguments: {
               URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/' }
+            }
+          },
+          {
+            opcode: 'imageCells',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'page [URL] as [COLS] x [ROWS] pen cells',
+            arguments: {
+              URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/logo.svg' },
+              COLS: { type: Scratch.ArgumentType.NUMBER, defaultValue: 76 },
+              ROWS: { type: Scratch.ArgumentType.NUMBER, defaultValue: 38 }
             }
           },
           {
@@ -103,6 +118,54 @@
         return reduce(body);
       } catch (e) {
         return 'net: ' + e.message;
+      }
+    }
+
+    /* Rasterise an image URL into pen cells. Everything the browser can decode
+       works, but the intended case is an SVG: vector marks stay crisp at the
+       console's resolution. Each row is comma-separated #rrggbb cells; the
+       kernel splits on newline then comma, so no marker char can collide. */
+    async imageCells (args) {
+      try {
+        const url = String((args && args.URL) || '').trim();
+        if (!url) return 'net: no URL';
+        const cols = clamp(Math.round(Number(args && args.COLS) || 76), 8, 152);
+        const rows = clamp(Math.round(Number(args && args.ROWS) || 38), 4, 76);
+        const res = await fetch(url, { mode: 'cors', redirect: 'follow' });
+        if (!res.ok) return 'net: HTTP ' + res.status;
+        const blob = await res.blob();
+        const img = await loadImage(blob);
+        const canvas = document.createElement('canvas');
+        canvas.width = cols;
+        canvas.height = rows;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return 'net: no 2d canvas';
+        /* A transparent SVG sits on black, matching the console. */
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, cols, rows);
+        const iw = img.width || img.naturalWidth || 300;
+        const ih = img.height || img.naturalHeight || 150;
+        const scale = Math.min(cols / iw, rows / ih);
+        const dw = Math.max(1, Math.round(iw * scale));
+        const dh = Math.max(1, Math.round(ih * scale));
+        ctx.drawImage(img, Math.floor((cols - dw) / 2), Math.floor((rows - dh) / 2), dw, dh);
+        const px = ctx.getImageData(0, 0, cols, rows).data;
+        const out = [];
+        let y = 0;
+        while (y < rows) {
+          const line = [];
+          let x = 0;
+          while (x < cols) {
+            const i = (y * cols + x) * 4;
+            line.push('#' + hex(px[i]) + hex(px[i + 1]) + hex(px[i + 2]));
+            x += 1;
+          }
+          out.push(line.join(','));
+          y += 1;
+        }
+        return out.join('\n');
+      } catch (e) {
+        return 'net: ' + (e && e.message ? e.message : e);
       }
     }
 
@@ -177,15 +240,31 @@
       const title = titleEl ? decode(titleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
       const links = [];
       const seen = new Set();
+      /* href -> { n, label }, so duplicate anchors share one link and every
+         anchor gets its number in the prose at the place it actually sits. */
+      const byHref = new Map();
       for (const a of doc.querySelectorAll('a[href]')) {
         let href = a.getAttribute('href') || '';
         if (!href || href.startsWith('javascript:') || href.startsWith('#')) continue;
         try { href = new URL(href, url).href; } catch (e) { continue; }
         if (seen.has(href)) continue;
         seen.add(href);
-        const text = (a.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '%7C');
+        const text = anchorText(a);
         links.push(href + '|' + (text || href));
+        byHref.set(href, { n: links.length, label: text || href });
         if (links.length >= 60) break;
+      }
+      /* Put [n] after each anchor's visible text. An image-only anchor has no
+         text, so it shows its alt text - or the word "image" - and that is
+         what the marker follows. */
+      for (const a of doc.querySelectorAll('a[href]')) {
+        let href = a.getAttribute('href') || '';
+        if (!href || href.startsWith('javascript:') || href.startsWith('#')) continue;
+        try { href = new URL(href, url).href; } catch (e) { continue; }
+        const hit = byHref.get(href);
+        if (!hit) continue;
+        if (!(a.textContent || '').trim()) { a.textContent = hit.label; }
+        a.appendChild(doc.createTextNode(' [' + hit.n + ']'));
       }
       /* Page colours: inline style on <body>, its bgcolor/text attributes, then
          html/body rules from <style> and any linked stylesheet. */
@@ -207,7 +286,7 @@
       if (!fg && rule.color) fg = this.cssColor(rule.color);
       if (!bg && rule['background-color']) bg = this.cssColor(rule['background-color']);
       if (!bg && rule.background) bg = this.cssColor(rule.background);
-      const text = reduce(body);
+      const text = reduce(doc.body ? doc.body.innerHTML : body);
       return {
         title: title.split('[[ANTKNL]]').join(' '),
         text: text.split('[[ANTKNL]]').join(' '),
@@ -231,7 +310,7 @@
           try { href = new URL(href, url).href; } catch (e) { continue; }
           if (seen.has(href)) continue;
           seen.add(href);
-          const text = (a.textContent || '').replace(/\s+/g, ' ').trim().replace(/\|/g, '%7C');
+          const text = anchorText(a);
           lines.push(href + '|' + (text || href));
           if (lines.length >= 60) break;
         }
@@ -277,6 +356,38 @@
     text = text.replace(/ *\n */g, '\n');
     text = text.replace(/\n{3,}/g, '\n\n');
     return text.trim().slice(0, MAX_TEXT);
+  }
+
+  /* Visible text of an anchor. An <a> wrapped around only an <img> has none,
+     so fall back to the image's alt text and then to "image". */
+  function anchorText (a) {
+    let text = (a.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!text) {
+      const img = a.querySelector('img');
+      const alt = img ? (img.getAttribute('alt') || '').replace(/\s+/g, ' ').trim() : '';
+      text = alt || 'image';
+    }
+    return text.replace(/\|/g, '%7C');
+  }
+
+  function clamp (n, lo, hi) {
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function hex (n) {
+    return ('0' + Math.max(0, Math.min(255, Number(n) || 0)).toString(16)).slice(-2);
+  }
+
+  /* Load a fetched blob as a decoded image. The object URL is same-origin, so
+     the canvas stays readable. */
+  function loadImage (blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image decode failed')); };
+      img.src = url;
+    });
   }
 
   const ENTITIES = {
