@@ -421,7 +421,14 @@ pinned to 1980-01-01 00:00 (zip stores DOS time, so an unnormalised build
 changes bytes whenever it crosses a two-second boundary). Payload bytes are
 copied untouched, and `fractch` reads the normalised archive as usual.
 Identical sources now give an identical `antknl.sb3`, so a commit only shows a
-new build when the project really changed. The pre-commit hook runs
+new build when the project really changed.
+
+Every build is stamped so a running console can be matched to one: `build_id`
+in `Stage/main.fractch` (next to `kernel_version`) is printed as
+`antknl 1.0.0 (build 2026-12-06) tty0` on the banner line just above the login
+prompt. Bump it in the same commit as a new `antknl.sb3`; a second build on the
+same day takes `-2`, `-3`. It is a plain constant rather than a timestamp, so
+two packs of the same source stay byte-identical. The pre-commit hook runs
 `tools/check.sh` first (parse/lint plus `tools/lint_lists.py`, which fails on a
 list operation aimed at a custom-block parameter or a local - Scratch would
 only ever fill a phantom list named after the parameter), then the same pack

@@ -4047,7 +4047,7 @@ def @boot() {
   wait 0.2;
   @tty_write("");
   @tty_newline();
-  @tty_write("antknl 1.0.0 tty0");
+  @tty_write("antknl " ++ kernel_version ++ " (build " ++ build_id ++ ") tty0");
   @tty_newline();
   wait 0.15;
   if length(boot_user) > 0 {
