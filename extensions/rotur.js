@@ -33,7 +33,7 @@
   const REPO = 'https://git.rotur.dev/SanDisk/ant/raw/commit';
   /* Pin this to the commit that holds rotur-docs/ once the corpus is pushed.
      Until then `main` is the only ref that can serve it. */
-  const DOCS_REV = '81ca2b2';
+  const DOCS_REV = '327eece';
   const MAX = 200000;
 
   const bundledDocs = () => {
