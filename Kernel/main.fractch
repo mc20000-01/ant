@@ -676,7 +676,7 @@ def @fs_reset() {
   @fs_add(etc, "fstab", "file", "procfs  /proc  proc     defaults  0 0\ndevtmpfs /dev  devtmpfs mode=0755 0 0\ntmpfs   /tmp   tmpfs    size=64k  0 0\n", 644);
   @fs_add(etc, "profile", "file", "export PATH=/bin\nexport HOME=/root\nexport TERM=antknl\nexport SHELL=/bin/sh\n", 644);
   @fs_add(etc, "issue", "file", "antknl 1.0.0 \\r (\\n) \\l\n", 644);
-  @fs_add(etc, "logo", "file", "   __\n  /  |\n /   |\n/____|\n", 644);
+  @fs_add(etc, "logo", "file", @logo_default(), 644);
   @fs_add(etc, "theme", "file", "name=mint\n", 644);
   @fs_add(etc, "themes", "dir", "", 755);
 
@@ -3490,10 +3490,12 @@ def @cmd_walk() {
 }
 
 def @cmd_neofetch() {
-  local l1 = " .--. ";
-  local l2 = "/ oo \\";
-  local l3 = "\\  - /";
-  local l4 = " `--` ";
+  /* The mascot: a side-on ant, four rows like the old bug face, padded to a
+     fixed column so the info lines line up. */
+  local l1 = "  ______  ____";
+  local l2 = "_/      \\/  . \\";
+  local l3 = "|_____________/";
+  local l4 = "| | | | | |";
   local i = 1;
   local left = "";
   clear(scratch_b);
@@ -3507,13 +3509,30 @@ def @cmd_neofetch() {
   append(scratch_b, "up " ++ @proc_uptime());
   append(scratch_b, "tasks " ++ proc_pid.length);
   until i > scratch_b.length {
-    left = "      ";
+    left = "";
     if i == 1 { left = l1; }
     if i == 2 { left = l2; }
     if i == 3 { left = l3; }
     if i == 4 { left = l4; }
-    @emitln(left ++ item(scratch_b, i));
+    @emitln(@padr(left, 16) ++ item(scratch_b, i));
     i += 1;
+  }
+}
+
+/* The boot/login art, in one place so the default file and the upgrade from
+   older drives cannot drift apart. Hill first seen on the ant's doorstep. */
+def @logo_default() {
+  return "    ____\n   /    \\\n  /      \\\n /        \\\n/\n";
+}
+
+/* Drives from earlier builds carry the letter A as /etc/logo. Replace exactly
+   that default with the hill; any other content is the user's own art. */
+def @logo_upgrade() {
+  local ino = @fs_resolve(1, "/etc/logo");
+  if ino == 0 { return; }
+  if @fs_read(ino) == "   __\n  /  |\n /   |\n/____|\n" {
+    @fs_write(ino, @logo_default(), 0);
+    @disk_sync();
   }
 }
 
@@ -5978,6 +5997,7 @@ def @boot_conf() {
       @theme_save();
     }
   }
+  @logo_upgrade();
   if boot_tui == 1 { top_on = 0; boot_osk = 0; }
   top_extra = @top_extra_text();
   top_dirty = 1;

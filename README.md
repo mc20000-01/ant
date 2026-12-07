@@ -597,12 +597,28 @@ Ticks are split by kind: a task with negative nice (`kthreadd`, `kworker/0`,
 The boot/login logo is plain ASCII text in `/etc/logo`, one line per row, at
 most 19 characters wide and 10 rows tall (one screen). Only ASCII 32-126 is
 drawable, since that is what the font covers. It is printed after login and by
-the `logo` command. In the source it is a normal string with doubled
-backslashes and `\n` for line breaks:
+the `logo` command. The built-in art is a hill:
+
+```
+    ____
+   /    \
+  /      \
+ /        \
+/
+```
+
+`@logo_default` holds it, so the default file and the upgrade path cannot
+drift apart. A drive that still carries an older default (the letter A) has
+exactly that content replaced once at boot; any other `/etc/logo` is the
+user's own art and is left alone. In the source a literal backslash is doubled
+and `\n` is a line break:
 
 ```fractch
-@fs_add(etc, "logo", "file", "  /---\\\n /_____\\\n/=======\\\n", 644);
+@fs_add(etc, "logo", "file", @logo_default(), 644);
 ```
+
+`neofetch` draws its own mascot next to the info column: a four-row side-on
+ant, padded to a fixed width so every line lines up.
 
 ## Users, passwords and the encrypted drive
 
