@@ -1485,6 +1485,7 @@ def @tokenize(p_line) {
   clear(sh_tok_raw);
   until i > n {
     ch = line.letter(i);
+    if inq == 0 && ch == "#" { break; }
     if ch == "\"" {
       if ts == 0 { ts = i; }
       inq = 1 - inq;
@@ -7822,7 +7823,7 @@ def @cmd_cfg() {
     if cfg_image > 4 { cfg_image = 4; }
     tty_img_sub = item(tty_img_steps, cfg_image);
     @emitln("image: " ++ cfg_image ++ " = " ++ tty_img_sub ++ "x" ++ tty_img_sub ++ " pen cells per character");
-  } else if k == "size" {
+  } else if k == "size" || k == "stage" {
     @boot_size(v);
     if length(stage_note) > 0 { @errln(stage_note); return; }
     @cfg_restyle();
