@@ -7,6 +7,8 @@ pen-rendered console. `uname` follows the POSIX shape (`sysname nodename
 release version machine`) and `/etc/os-release`, `/etc/motd` and `/etc/issue`
 carry the antknl identity.
 
+Source: https://git.rotur.dev/SanDisk/ant (mirror: https://github.com/mc20000-01/ant)
+
 ## Play it
 
 [antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/9d2d2fb/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
