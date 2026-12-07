@@ -5104,8 +5104,18 @@ def @rotur_start(p_page, p_arg) {
   top_sub = "apps";
   top_dirty = 1;
   @rotur_build(p_page, p_arg);
+  if boot_osk == 1 {
+    clear(osk_custom);
+    osk_off = 0;
+    append(osk_custom, "Home|h");
+    append(osk_custom, "Back|b");
+    append(osk_custom, "Quit|q");
+    status_dirty = 1;
+    tty_dirty = 1;
+  }
   @rotur_loop();
   rotur_on = 0;
+  if boot_osk == 1 { clear(osk_custom); osk_off = 0; status_dirty = 1; tty_dirty = 1; }
 }
 
 def @cmd_rotur() {
@@ -5802,7 +5812,7 @@ def @wm_key(p_k) {
     }
     return;
   }
-  if k == "F8" || k == "^Q" || k == "F10" { wm_on = 0; return; }
+  if k == "F8" || k == "^Q" || k == "F10" { wm_on = 0; if boot_osk == 1 { clear(osk_custom); osk_off = 0; status_dirty = 1; tty_dirty = 1; } return; }
   if k == "F3" || k == "^B" { @wm_open("browse"); return; }
   if k == "F4" || k == "^R" { @wm_open("rotur"); return; }
   if k == "F1" { wm_launcher = 1; return; }
@@ -5836,6 +5846,20 @@ def @wm_init() {
   wm_launcher = 1;
   wm_lsel = 1;
   wm_app = "rotur";
+  if boot_osk == 1 {
+    clear(osk_custom);
+    osk_off = 0;
+    append(osk_custom, "Term|F2");
+    append(osk_custom, "Browse|F3");
+    append(osk_custom, "Rotur|F4");
+    append(osk_custom, "Launch|F1");
+    append(osk_custom, "Min|F5");
+    append(osk_custom, "Close|F6");
+    append(osk_custom, "Split|F7");
+    append(osk_custom, "Quit|F8");
+    status_dirty = 1;
+    tty_dirty = 1;
+  }
   wm_cwd = "~";
   wm_term_in = "";
   wm_hi = 1;
