@@ -6081,9 +6081,6 @@ def @cmd_window() {
   tty_dirty = 1;
   status_dirty = 1;
   top_dirty = 1;
-  gfx_op = "clear";
-  gfx_color = "#0b0f1a";
-  gfx_dirty = 1;
   @emitln("window: gfx mode");
 }
 

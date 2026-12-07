@@ -68,6 +68,7 @@ when flag {
     }
     if img_on == 0 && tty_dirty == 1 && gfx_full == 1 && wm_on == 0 {
       tty_dirty = 0;
+      if boot_tui == 0 { @draw_all(); @draw_gfx_console_chrome(); }
     }
     if img_on == 0 && bar_dirty == 1 {
       bar_dirty = 0;
@@ -347,6 +348,19 @@ def @draw_gfx_wm() {
   }
   /* input line */
   @gfx_text_at(wx1 + 4, wy1 + 4, wm_cwd ++ " $ " ++ wm_term_in, t_ink);
+}
+
+def @draw_gfx_console_chrome() {
+  local wx1 = 0 - stage_w / 2 + 8;
+  local wy1 = 0 - stage_h / 2 + 8;
+  local wx2 = stage_w / 2 - 8;
+  local wy2 = stage_h / 2 - 8;
+  /* top bar */
+  @gfx_rect(wx1, wy2 - 26, wx2, wy2, "#1f3b73");
+  @gfx_text_at(wx1 + 6, wy2 - 22, "antknl", "#ffffff");
+  /* bottom app-launcher bar with pinned apps */
+  @gfx_rect(wx1, wy1, wx2, wy1 + 26, "#1f3b73");
+  @gfx_text_at(wx1 + 6, wy1 + 6, "[Term] [Browse] [Rotur] [Files]  |  launcher: window termenter browse rotur", "#ffffff");
 }
 
 def @gfx_rect(p_x1, p_y1, p_x2, p_y2, p_color) {
