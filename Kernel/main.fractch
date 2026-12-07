@@ -1600,6 +1600,28 @@ def @shell_loop() {
       kb_want = 1;
       bar_dirty = 1;
       until kbd_lines.length > 0 || shell_running == 0 || sig_int == 1 {
+        if gfx_full == 1 {
+          if mouse_down == 1 {
+            if win_down == 0 {
+              win_down = 1;
+              if mouse_y > tty_rows * 0 + 0 {
+                /* title bar: top row region */
+              }
+              drag_ox = mouse_x - win_x;
+              drag_oy = mouse_y - win_y;
+              win_drag = 1;
+            }
+            if win_drag == 1 {
+              win_x = mouse_x - drag_ox;
+              win_y = mouse_y - drag_oy;
+              @layout();
+              tty_force = 1;
+              tty_dirty = 1;
+            }
+          } else {
+            if win_down == 1 { win_down = 0; win_drag = 0; }
+          }
+        }
         wait 0.02;
       }
       kb_want = 0;
@@ -1754,6 +1776,8 @@ def @sh_dispatch() {
     case "wm" { @cmd_termenter(); }
     case "window" { @cmd_window(); }
     case "gfx" { @cmd_gfx(); }
+    case "gfxmode" { @cmd_gfxmode(); }
+    case "fullgfx" { @cmd_gfxmode(); }
     case "img" { @cmd_img(); }
     case "button" { @cmd_button(); }
     case "image" { @cmd_img(); }
@@ -3863,6 +3887,10 @@ def @boot_parse() {
   q = @url_flag("gfx");
   if length(q) > 0 { boot_gfx = @flag_on(q); }
   if boot_gfx == 1 { boot_window = 1; }
+  if @idx(boot_cmdline, "gfxmode") > 0 || @idx(boot_cmdline, "fullgfx") > 0 { gfx_full = 1; }
+  q = @url_flag("gfxmode");
+  if length(q) == 0 { q = @url_flag("fullgfx"); }
+  if length(q) > 0 { gfx_full = @flag_on(q); }
   q = @url_flag("tui");
   if length(q) > 0 { boot_tui = @flag_on(q); }
   q = @url_flag("css");
@@ -5982,6 +6010,17 @@ def @cmd_gfx() {
   @cmd_window();
 }
 
+def @cmd_gfxmode() {
+  if gfx_full == 1 { gfx_full = 0; @emitln("gfxmode: text"); }
+  else { gfx_full = 1; @emitln("gfxmode: gfx"); }
+  win_x = 0; win_y = 0;
+  @layout();
+  tty_force = 1;
+  tty_dirty = 1;
+  status_dirty = 1;
+  top_dirty = 1;
+}
+
 /* -------------------------------------------------- host, python, js, web */
 
 /* Both host helpers are loopback HTTP servers, so the check is one fetch each:
@@ -7361,6 +7400,12 @@ def @layout() {
   tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;
+  if gfx_full == 1 {
+    t_x0 = t_x0 + win_x;
+    t_top = t_top + win_y;
+    t_status = t_status + win_y;
+    t_bar_y = t_bar_y + win_y;
+  }
 }
 
 def @num_from(p_s) {
