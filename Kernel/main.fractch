@@ -5854,6 +5854,20 @@ def @wm_init(p_mode) {
   wm_app = "rotur";
   if p_mode == 1 {
     wm_launcher = 1;
+    local ss = keylog.screenSize();
+    local xi = @idx(ss, "x");
+    local sw = 480;
+    local sh = 360;
+    if xi > 0 {
+      sw = @num_from(@substr(ss, 1, xi - 1));
+      sh = @num_from(@substr(ss, xi + 1, length(ss)));
+    }
+    if sw < 200 { sw = 480; }
+    if sh < 200 { sh = 360; }
+    if sw <= 1000 && sh <= 1000 { sw = sw * 2; sh = sh * 2; }
+    if sw > 4000 { sw = 4000; }
+    if sh > 4000 { sh = 4000; }
+    @boot_size(sw ++ "x" ++ sh);
   }
   if boot_osk == 1 && p_mode == 1 {
     clear(osk_custom);

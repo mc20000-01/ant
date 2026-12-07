@@ -501,6 +501,11 @@
             opcode: 'batteryText',
             blockType: Scratch.BlockType.REPORTER,
             text: 'battery'
+          },
+          {
+            opcode: 'screenSize',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'screen size'
           }
         ]
       };
@@ -593,6 +598,13 @@
     }
 
     batteryText () { return this.battery || ''; }
+    screenSize () {
+      try {
+        const w = window.innerWidth || 480;
+        const h = window.innerHeight || 360;
+        return Math.round(w) + 'x' + Math.round(h);
+      } catch (e) { return '480x360'; }
+    }
 
     /* tui mode's only output channel: a real console.log, so the whole kernel
        can be read in devtools while the shell reads lines with ask. */
