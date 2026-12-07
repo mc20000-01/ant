@@ -320,16 +320,37 @@ def @gfx_text_at(p_x, p_y, p_text, p_color) {
 def @draw_gfx_wm() {
   @wipe();
   /* desktop backdrop */
-  @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b0f1a");
+  @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b1220");
+  /* desktop grid */
+  local gx = 0 - stage_w / 2;
+  until gx > stage_w / 2 {
+    @gfx_rect(gx, 0 - stage_h / 2, gx, stage_h / 2, "#101a2e");
+    gx += 48;
+  }
   /* terminal window */
   local wx1 = 0 - stage_w / 2 + 16;
   local wy1 = 0 - stage_h / 2 + 16;
   local wx2 = stage_w / 2 - 16;
   local wy2 = stage_h / 2 - 16;
+  /* shadow */
+  @gfx_rect(wx1 + 4, wy1 - 4, wx2 + 4, wy2 - 4, "#000000");
+  /* window background */
   @gfx_rect(wx1, wy1, wx2, wy2, "#141a2a");
+  /* border (2px) */
+  @gfx_rect(wx1, wy2 - 2, wx2, wy2, "#3a5fa8");
+  @gfx_rect(wx1, wy1, wx2, wy1 + 2, "#3a5fa8");
+  @gfx_rect(wx1, wy1, wx1 + 2, wy2, "#3a5fa8");
+  @gfx_rect(wx2 - 2, wy1, wx2, wy2, "#3a5fa8");
   /* title bar */
-  @gfx_rect(wx1, wy2 - 22, wx2, wy2, "#1f3b73");
-  @gfx_text_at(wx1 + 4, wy2 - 18, "terminal", "#ffffff");
+  @gfx_rect(wx1 + 2, wy2 - 24, wx2 - 2, wy2 - 2, "#1f3b73");
+  @gfx_text_at(wx1 + 8, wy2 - 20, "terminal", "#ffffff");
+  /* window controls */
+  @gfx_rect(wx2 - 46, wy2 - 22, wx2 - 30, wy2 - 6, "#3a5fa8");
+  @gfx_text_at(wx2 - 42, wy2 - 20, "_", "#ffffff");
+  @gfx_rect(wx2 - 28, wy2 - 22, wx2 - 12, wy2 - 6, "#c0392b");
+  @gfx_text_at(wx2 - 24, wy2 - 20, "x", "#ffffff");
+  /* resize grip */
+  @gfx_rect(wx2 - 10, wy1, wx2, wy1 + 10, "#3a5fa8");
   /* content */
   local tr = floor((wy2 - wy1 - 44) / t_line);
   if tr < 1 { tr = 1; }
@@ -355,11 +376,23 @@ def @draw_gfx_console_chrome() {
   local wy1 = 0 - stage_h / 2 + 8;
   local wx2 = stage_w / 2 - 8;
   local wy2 = stage_h / 2 - 8;
-  /* top bar */
-  @gfx_rect(wx1, wy2 - 26, wx2, wy2, "#1f3b73");
-  @gfx_text_at(wx1 + 6, wy2 - 22, "antknl", "#ffffff");
+  /* window background */
+  @gfx_rect(wx1, wy1, wx2, wy2, "#141a2a");
+  /* border */
+  @gfx_rect(wx1, wy2 - 2, wx2, wy2, "#3a5fa8");
+  @gfx_rect(wx1, wy1, wx2, wy1 + 2, "#3a5fa8");
+  @gfx_rect(wx1, wy1, wx1 + 2, wy2, "#3a5fa8");
+  @gfx_rect(wx2 - 2, wy1, wx2, wy2, "#3a5fa8");
+  /* top bar / title */
+  @gfx_rect(wx1 + 2, wy2 - 26, wx2 - 2, wy2 - 2, "#1f3b73");
+  @gfx_text_at(wx1 + 6, wy2 - 22, "antknl console", "#ffffff");
+  /* window controls */
+  @gfx_rect(wx2 - 46, wy2 - 24, wx2 - 30, wy2 - 8, "#3a5fa8");
+  @gfx_text_at(wx2 - 42, wy2 - 22, "_", "#ffffff");
+  @gfx_rect(wx2 - 28, wy2 - 24, wx2 - 12, wy2 - 8, "#c0392b");
+  @gfx_text_at(wx2 - 24, wy2 - 22, "x", "#ffffff");
   /* bottom app-launcher bar with pinned apps */
-  @gfx_rect(wx1, wy1, wx2, wy1 + 26, "#1f3b73");
+  @gfx_rect(wx1 + 2, wy1 + 2, wx2 - 2, wy1 + 26, "#1f3b73");
   @gfx_text_at(wx1 + 6, wy1 + 6, "[Term] [Browse] [Rotur] [Files]  |  launcher: window termenter browse rotur", "#ffffff");
 }
 
