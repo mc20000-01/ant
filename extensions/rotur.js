@@ -30,10 +30,10 @@
 
   const API = 'https://api.rotur.dev';
   const SABLE = 'wss://sable.rotur.dev/api/ws';
-  const REPO = 'https://raw.githubusercontent.com/mc20000-01/ant';
+  const REPO = 'https://git.rotur.dev/SanDisk/ant/raw/commit';
   /* Pin this to the commit that holds rotur-docs/ once the corpus is pushed.
      Until then `main` is the only ref that can serve it. */
-  const DOCS_REV = '9d2d2fb';
+  const DOCS_REV = '682f559';
   const MAX = 200000;
 
   const bundledDocs = () => {
