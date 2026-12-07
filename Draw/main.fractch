@@ -376,8 +376,8 @@ def @draw_gfx_console_chrome() {
   local wy1 = 0 - stage_h / 2 + 8;
   local wx2 = stage_w / 2 - 8;
   local wy2 = stage_h / 2 - 8;
-  /* window background */
-  @gfx_rect(wx1, wy1, wx2, wy2, "#141a2a");
+  /* note: the window background is painted by @draw_all before the text;
+     repainting it here would cover the console. */
   /* border */
   @gfx_rect(wx1, wy2 - 2, wx2, wy2, "#3a5fa8");
   @gfx_rect(wx1, wy1, wx2, wy1 + 2, "#3a5fa8");

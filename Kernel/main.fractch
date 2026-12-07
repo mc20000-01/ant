@@ -7554,6 +7554,14 @@ def @layout() {
     t_top = t_top + win_y;
     t_status = t_status + win_y;
     t_bar_y = t_bar_y + win_y;
+    if wm_on == 0 {
+      /* gfx console chrome reserves a title bar (top) and an app bar (bottom);
+         inset the text grid so neither bar covers the console. */
+      t_top = half_h - 40 + win_y;
+      t_status = 0 - half_h + 40 + win_y;
+      tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
+      if tty_rows < 4 { tty_rows = 4; }
+    }
   }
 }
 
