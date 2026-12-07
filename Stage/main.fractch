@@ -21,8 +21,9 @@ use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
 use "keylog" from "extensions/keylog.js";
 /* Third-party extensions load from their own URL, never from a vendored file:
    fractch writes the https URL straight into extensionURLs, so MistWarp fetches
-   the    upstream copy. Our own keylog.js, jsrun.js, net.js and img2bmp.js are
-   embedded (as data URLs); they need the loader's full-access checkbox. jsrun
+   the    upstream copy. Our own keylog.js, jsrun.js, net.js, rotur.js,
+   rotur-docs.js and img2bmp.js are embedded (as data URLs); they need the
+   loader's full-access checkbox. jsrun
    is only for page widgets now: the `js` command uses EvalPlus above. */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
@@ -39,6 +40,7 @@ use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
 use "runtimeoptions" from "https://extensions.turbowarp.org/runtime-options.js";
 use "net" from "extensions/net.js";
 use "antrotur" from "extensions/rotur.js";
+use "antdocs" from "extensions/rotur-docs.js";
 use "img2bmp" from "extensions/img2bmp.js";
 
 var pwd_mask = 0;

@@ -36,6 +36,11 @@
   const DOCS_REV = '10aba97';
   const MAX = 200000;
 
+  const bundledDocs = () => {
+    const d = typeof window !== 'undefined' ? window.__ANTKNL_ROTUR_DOCS__ : null;
+    return d && d.index && Array.isArray(d.index.pages) && d.files ? d : null;
+  };
+
   const clean = (s, n) => String(s == null ? '' : s)
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/\|/g, '/')
@@ -226,6 +231,15 @@
             arguments: { ID: { type: Scratch.ArgumentType.STRING, defaultValue: '' } }
           },
           {
+            opcode: 'create',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'create Claw post [CONTENT] token [TOKEN]',
+            arguments: {
+              CONTENT: { type: Scratch.ArgumentType.STRING, defaultValue: '' },
+              TOKEN: { type: Scratch.ArgumentType.STRING, defaultValue: '' }
+            }
+          },
+          {
             opcode: 'apps',
             blockType: Scratch.BlockType.REPORTER,
             text: 'official Rotur apps',
@@ -327,6 +341,42 @@
       }
     }
 
+    async create (args) {
+      try {
+        const content = String(args.CONTENT || '').trim();
+        if (!content) return 'error|content required';
+        const token = String(args.TOKEN || '').trim();
+        if (!token) return 'error|no token';
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 12000);
+        let res;
+        try {
+          res = await fetch(API + '/v3/posts', {
+            method: 'POST',
+            signal: ctl.signal,
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content })
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch (e) { /* keep null */ }
+        if (!res.ok) {
+          const why = data && (data.error || data.message) ? (data.error || data.message) : ('HTTP ' + res.status);
+          throw new Error(why);
+        }
+        if (!data) throw new Error('API returned non-JSON');
+        return 'ok|' + clean(data.id, 40) + '|' + clean(data.content || content, 160);
+      } catch (e) {
+        return 'error|' + clean(e.message, 160);
+      }
+    }
+
     async apps () {
       try {
         const data = await getJSON('/v3/apps/official');
@@ -365,6 +415,14 @@
     }
 
     async docs () {
+      const bundled = bundledDocs();
+      if (bundled) {
+        const lines = ['count|' + bundled.index.pages.length];
+        for (const p of bundled.index.pages) {
+          lines.push(['doc', clean(p.route, 80), clean(p.title, 80), clean(p.file, 80)].join('|'));
+        }
+        return lines.join('\n');
+      }
       try {
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 12000);
@@ -383,8 +441,12 @@
     }
 
     async doc (args) {
+      const file = String(args.FILE || '').replace(/\.\./g, '').replace(/^\/+/, '');
+      const bundled = bundledDocs();
+      if (bundled && typeof bundled.files[file] === 'string') {
+        return bundled.files[file].slice(0, MAX);
+      }
       try {
-        const file = String(args.FILE || '').replace(/\.\./g, '').replace(/^\/+/, '');
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 12000);
         const res = await fetch(REPO + '/' + DOCS_REV + '/rotur-docs/' + file, { signal: ctl.signal });

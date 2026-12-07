@@ -4636,13 +4636,14 @@ def @rotur_build(p_page, p_arg) {
   @rotur_reset("rotur");
   if p_page == "home" {
     rotur_title = "rotur";
-    @rotur_addrow("Documentation: every pulled rotur.dev page", "docs", "");
+    @rotur_addrow("Documentation: every bundled rotur.dev page", "docs", "");
     @rotur_addrow("Claw: the public post feed", "claw", "");
     @rotur_addrow("Sable: threads and messages (token)", "sable", "");
     @rotur_addrow("Notebook: files and notes (token)", "notebook", "");
     @rotur_addrow("Reminders: your reminders (token)", "reminders", "");
     @rotur_addrow("Profile: public user lookup", "profile", "");
     @rotur_addrow("Apps: the official Rotur directory", "apps", "");
+    @rotur_addrow("OriginChats: chat servers", "originchats", "");
     @rotur_addrow("Native: MistWarp's built-in Rotur blocks", "native", "");
     @rotur_addrow("", "", "");
     if length(rotur_user) > 0 {
@@ -4754,6 +4755,17 @@ def @rotur_build(p_page, p_arg) {
     }
     @rotur_addbody("");
     @rotur_addbody("o renders the website, b goes back");
+    return;
+  }
+  if p_page == "originchats" {
+    rotur_title = "originchats";
+    @rotur_addbody("originChats: Rotur's chat servers");
+    @rotur_addbody("site      https://originchats.com");
+    @rotur_addbody("");
+    @rotur_addbody("open it in the console with:");
+    @rotur_addbody("  render https://originchats.com");
+    @rotur_addbody("");
+    @rotur_addbody("b goes back, q quits");
     return;
   }
   if p_page == "native" {
@@ -5132,8 +5144,22 @@ def @cmd_rotur() {
     return;
   }
   if sub == "docs" { @rotur_start("docs", rarg); return; }
+  if sub == "originchats" { @rotur_start("originchats", ""); return; }
   if sub == "doc" { @rotur_start("doc", rarg); return; }
-  if sub == "claw" || sub == "feed" { @rotur_start("claw", ""); return; }
+  if sub == "claw" || sub == "feed" {
+    if rarg == "post" {
+      if length(rotur_tok) == 0 { @errln("usage: rotur claw post TEXT... (rotur login TOKEN)"); return; }
+      text = @sh_args(3);
+      if length(text) == 0 { @errln("usage: rotur claw post TEXT..."); return; }
+      out = antrotur.create(CONTENT: text, TOKEN: rotur_tok);
+      if @starts(out, "error|") { @errln("rotur: " ++ @substr(out, 7, length(out))); return; }
+      @split_ch(out, "|");
+      @emitln("posted: " ++ item(acct_f, 2));
+      return;
+    }
+    @rotur_start("claw", "");
+    return;
+  }
   if sub == "apps" { @rotur_start("apps", ""); return; }
   if sub == "native" { @rotur_start("native", ""); return; }
   if sub == "profile" || sub == "user" { @rotur_start("profile", rarg); return; }
@@ -5144,7 +5170,7 @@ def @cmd_rotur() {
   if sub == "notebook" || sub == "notes" { @rotur_start("notebook", rarg); return; }
   if sub == "reminders" { @rotur_start("reminders", ""); return; }
   if sub == "post" { @rotur_start("post", rarg); return; }
-  @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, sable, notebook, reminders, profile, apps, native, login)");
+  @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, originchats, sable, notebook, reminders, profile, apps, native, login)");
 }
 
 /* ---------------------------------------------------------------- termenter */

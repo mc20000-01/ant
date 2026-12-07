@@ -82,7 +82,7 @@ extension, so a bare URL cannot leave the console on the wrong renderer.
 
 Extensions are declared in `Stage/main.fractch` with `use`, and fractch writes
 each URL into `extensionURLs` so the runtime fetches the upstream copy. Our own
-four are embedded as data URLs, so they work offline with no hosting:
+extensions are embedded as data URLs, so they work offline with no hosting:
 
 | Extension | URL |
 |---|---|
@@ -802,7 +802,7 @@ are:
 
 | Link | What it shows |
 |---|---|
-| Documentation | every page pulled from `rotur.dev/docs` (102 pages in `rotur-docs/`) |
+| Documentation | every page bundled from `rotur.dev/docs` (102 pages in `rotur-docs/`) |
 | Claw | the public `/v3/posts` feed, newest first; Enter opens one post |
 | Sable | threads and messages over the Sable WebSocket (needs a token) |
 | Notebook | folders, note files (needs a token) |
@@ -815,7 +815,7 @@ The same pages are direct commands when you do not want the hub:
 
 ```bash
 rotur                  # hub
-rotur docs [QUERY]     # pulled docs, filtered by title or route
+rotur docs [QUERY]     # bundled docs, filtered by title or route
 rotur doc api/posts.txt
 rotur claw             # public feed
 rotur post ID
@@ -846,12 +846,12 @@ with Up/Down or PgUp/PgDn.
 `node tools/crawl_rotur_docs.js` renders every reachable `/docs` page in a real
 browser, clicks **Expand all** so collapsed endpoint details are included, and
 writes `rotur-docs/<route>.txt` plus `rotur-docs/index.json` and a README index.
-The app fetches that corpus from `DOCS_REV` in `extensions/rotur.js`, pinned to
-the commit that first pushed `rotur-docs/`, so a build reads a known snapshot.
-After re-crawling, commit `rotur-docs/`, set `DOCS_REV` to that commit, and
-rebuild. The docs
-browser is a client, so a missing commit reports `HTTP 404` instead of a blank
-screen.
+`python3 tools/embed_rotur_docs.py` then serializes those pages into
+`extensions/rotur-docs.js`, which is packed into the `.sb3` as `antdocs`.
+The app reads that bundled corpus first, so every `rotur docs` page works with
+no network; `extensions/rotur.js` only falls back to the pinned `DOCS_REV` copy
+if the bundle is absent. After re-crawling, regenerate the bundle, rebuild, and
+commit both files.
 
 MistWarp already ships the Rotur family as built-in extensions with the ids
 `rotur`, `roturEconomy`, `roturKeys`, `roturStatus`, `roturSocial`, `roturShop`
