@@ -7829,7 +7829,7 @@ def @cmd_cfg() {
     @cfg_restyle();
     @emitln("size: " ++ stage_w ++ "x" ++ stage_h);
   } else {
-    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image size)");
+    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image size stage)");
     return;
   }
   @cfg_save();
