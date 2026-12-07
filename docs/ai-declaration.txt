@@ -1,0 +1,16 @@
+AI DECLARATION
+
+Project: antknl — a Unix-style kernel for Fractch/MistWarp.
+
+This project was built with substantial assistance from an AI coding agent
+(Codebuff / Buffy). Portions of the Fractch source, extensions, documentation,
+build tooling and hosted pages were generated or edited by AI under human
+direction and review.
+
+Human maintainer: SanDisk
+Repository: https://git.rotur.dev/SanDisk/ant
+Mirror: https://github.com/mc20000-01/ant
+Hosted: https://sandisk.rotur.page/
+
+The code is provided as-is. AI output has been reviewed and tested by the
+maintainer where practical, but no warranty is given.
