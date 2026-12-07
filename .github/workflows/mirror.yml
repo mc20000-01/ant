@@ -1,0 +1,22 @@
+name: Mirror Rotur to GitHub
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror from Rotur
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --mirror https://git.rotur.dev/SanDisk/ant.git repo.git
+          cd repo.git
+          git remote set-url --push origin https://x-access-token:${GITHUB_TOKEN}@github.com/mc20000-01/ant.git
+          git push --mirror
