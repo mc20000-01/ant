@@ -144,6 +144,8 @@ var rotur_user = "";
    changes how many rows each pane gets. */
 var wm_on = 0;
 var wm_split = 1;
+var wm_launcher = 0;
+var wm_lsel = 1;
 var wm_focus = 0;
 var wm_app = "rotur";
 var wm_scr = [];

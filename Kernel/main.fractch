@@ -5338,9 +5338,27 @@ def @wm_box(p_name, p_h, p_app, p_focus) {
 def @wm_draw() {
   local H = tty_rows - 2;
   local th = @wm_th();
+  local i = 0;
+  if wm_launcher == 1 {
+    clear(wm_scr);
+    append(wm_scr, "");
+    append(wm_scr, @wm_fit("  APP LAUNCHER  (Up/Down, Enter, Esc)", tty_cols));
+    append(wm_scr, @wm_fit("", tty_cols));
+    if wm_lsel == 1 { append(wm_scr, @wm_fit("> terminal", tty_cols)); } else { append(wm_scr, @wm_fit("  terminal", tty_cols)); }
+    if wm_lsel == 2 { append(wm_scr, @wm_fit("> browse", tty_cols)); } else { append(wm_scr, @wm_fit("  browse", tty_cols)); }
+    if wm_lsel == 3 { append(wm_scr, @wm_fit("> rotur (claw)", tty_cols)); } else { append(wm_scr, @wm_fit("  rotur (claw)", tty_cols)); }
+    append(wm_scr, @wm_fit("", tty_cols));
+    append(wm_scr, @wm_fit("F1 launcher  F8 quit", tty_cols));
+    @tty_clear_soft();
+    until i > wm_scr.length {
+      @emitln("{u}" ++ item(wm_scr, i));
+      i += 1;
+    }
+    return;
+  }
   local bh = 0;
-  local i = 1;
   local tm = "";
+  i = 1;
   if wm_split == 1 && H >= 12 { bh = H - th; }
   @wm_prep(th, bh);
   clear(wm_scr);
@@ -5348,9 +5366,9 @@ def @wm_draw() {
   @wm_box("terminal", th, "term", wm_focus == 0);
   if bh > 0 { @wm_box(@wm_appname(), bh, wm_app, wm_focus == 1); }
   if wm_split == 1 && bh > 0 {
-    tm = " F2 term  F3 browse  F4 rotur  F7 split  F8 quit";
+    tm = " F1 launcher  F2 term  F3 browse  F4 rotur  F7 split  F8 quit";
   } else {
-    tm = " F3 browse  F4 rotur  F8 quit   (maximised)";
+    tm = " F1 launcher  F3 browse  F4 rotur  F8 quit   (maximised)";
   }
   append(wm_scr, @wm_fit(tm, tty_cols));
   @tty_clear_soft();
@@ -5614,10 +5632,24 @@ def @wm_app_key(p_k) {
 
 def @wm_key(p_k) {
   local k = p_k;
+  if wm_launcher == 1 {
+    if k == "Escape" || k == "q" { wm_launcher = 0; return; }
+    if k == "ArrowUp" { if wm_lsel > 1 { wm_lsel -= 1; } return; }
+    if k == "ArrowDown" { if wm_lsel < 3 { wm_lsel += 1; } return; }
+    if k == "Enter" || k == " " {
+      if wm_lsel == 1 { wm_focus = 0; }
+      if wm_lsel == 2 { @wm_open("browse"); }
+      if wm_lsel == 3 { @wm_open("rotur"); }
+      wm_launcher = 0;
+      return;
+    }
+    return;
+  }
   if k == "F8" || k == "^Q" || k == "F10" { wm_on = 0; return; }
   if k == "F3" || k == "^B" { @wm_open("browse"); return; }
   if k == "F4" || k == "^R" { @wm_open("rotur"); return; }
-  if k == "F2" || k == "^T" || k == "F1" { wm_focus = 0; return; }
+  if k == "F1" { wm_launcher = 1; return; }
+  if k == "F2" || k == "^T" { wm_focus = 0; return; }
   if k == "F7" || k == "^M" { wm_split = 1 - wm_split; wm_focus = 0; return; }
   if k == "^W" {
     wm_split = 0;
