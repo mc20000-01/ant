@@ -491,6 +491,7 @@ keyboard - letters on top, `1234567890/ <>` below, where `<` is Backspace and
 | `quiet` | dmesg lines are recorded but not echoed to the console |
 | `osk=1` / `osk=0` | show the on-screen keyboard band, and reserve two rows for it |
 | `font=1` … `font=3` | console text size in 0.5 steps, overriding the 1.5 default |
+| `window=1` / `wm=1` | launch the termenter window manager on boot (graphical console only) |
 
 Anything else is ignored, so kernel-style options like `root=` can stay in the
 line for flavour. The parsed line is echoed as `Command line:` in dmesg.

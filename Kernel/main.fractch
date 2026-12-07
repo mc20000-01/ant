@@ -1584,6 +1584,9 @@ def @sh_prompt() {
 
 def @shell_loop() {
   local line = "";
+  if boot_window == 1 && boot_tui == 0 {
+    @cmd_termenter();
+  }
   until shell_running == 0 {
     @top_shell();
     @tty_write(@sh_prompt());
@@ -3846,6 +3849,14 @@ def @boot_parse() {
   q = @url_flag("theme");
   if length(q) > 0 { boot_theme = q; }
   if @idx(boot_cmdline, "tui") > 0 { boot_tui = 1; }
+  if @idx(boot_cmdline, "window") > 0 { boot_window = 1; }
+  if @idx(boot_cmdline, "wm") > 0 { boot_window = 1; }
+  if @idx(boot_cmdline, "bootflag") > 0 { boot_window = 1; }
+  q = @url_flag("window");
+  if length(q) == 0 { q = @url_flag("wm"); }
+  if length(q) == 0 { q = @url_flag("termenter"); }
+  if length(q) == 0 { q = @url_flag("bootflag"); }
+  if length(q) > 0 { boot_window = @flag_on(q); }
   q = @url_flag("tui");
   if length(q) > 0 { boot_tui = @flag_on(q); }
   q = @url_flag("css");

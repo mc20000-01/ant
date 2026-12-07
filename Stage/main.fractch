@@ -13,6 +13,8 @@ use "roturStatus";
 use "roturSocial";
 use "roturShop";
 use "roturFiles";
+use "mistiumoriginchats" from "https://extensions.mistium.com/featured/OriginChats.js";
+use "roturCall" from "https://extensions.mistium.com/featured/roturVoice.js";
 /* The shell's `js` command runs on EvalPlus, a gallery extension that MistWarp
    loads unsandboxed after one "Run with full access" prompt. It lives on a
    trusted gallery origin, so a project loaded from a raw URL does not need the
@@ -364,6 +366,8 @@ var boot_morelog = 0;
 var boot_theme = "";
 /* tui boot flag: output through console.log, input through ask. */
 var boot_tui = 0;
+/* window boot flag: launch the termenter window manager on boot. */
+var boot_window = 0;
 var boot_user = "";
 var boot_wrap = 1;
 var boot_syntax = 1;
