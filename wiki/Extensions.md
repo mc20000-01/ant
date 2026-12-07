@@ -19,5 +19,5 @@
 ## Notes
 - `roturGroups` is intentionally omitted (not available).
 - Built-in native calls are guarded by `rotur.loggedIn()` to avoid login popups.
-- Extensions load from `https://git.rotur.dev/SanDisk/ant/raw/commit/<commit>/extensions/...`
+- Extensions load from `https://ant.sdisk.us/extensions/...`
 - Migration to `https://git.rotur.dev/SanDisk/ant` is in progress; raw base becomes `https://git.rotur.dev/SanDisk/ant/raw/branch/main/extensions/...`

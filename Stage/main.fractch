@@ -13,14 +13,14 @@ use "roturStatus";
 use "roturSocial";
 use "roturShop";
 use "roturFiles";
-use "mistiumoriginchats" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/OriginChats.js";
-use "roturCall" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/roturVoice.js";
+use "mistiumoriginchats" from "https://ant.sdisk.us/extensions/OriginChats.js";
+use "roturCall" from "https://ant.sdisk.us/extensions/roturVoice.js";
 /* The shell's `js` command runs on EvalPlus, a gallery extension that MistWarp
    loads unsandboxed after one "Run with full access" prompt. It lives on a
    trusted gallery origin, so a project loaded from a raw URL does not need the
    per-extension "Give it full access" checkbox that the embedded copies need. */
 use "MistiumEval" from "https://extensions.mistium.com/featured/EvalPlus.js";
-use "keylog" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/keylog.js";
+use "keylog" from "https://ant.sdisk.us/extensions/keylog.js";
 /* Third-party extensions load from their own URL, never from a vendored file:
    fractch writes the https URL straight into extensionURLs, so MistWarp fetches
    the    upstream copy. Our own keylog.js, jsrun.js, net.js, rotur.js,
@@ -35,15 +35,15 @@ use "advancedtimers" from "https://marketplace.sdisk.us/api/v1/@sandisk/advanced
 use "iframePlus" from "https://extensions.mistium.com/featured/Iframe+.js";
 use "MistiumPython" from "https://extensions.mistium.com/featured/Python.js";
 use "githubAPI" from "https://extensions.mistium.com/featured/Github.js";
-use "jsrun" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/jsrun.js";
+use "jsrun" from "https://ant.sdisk.us/extensions/jsrun.js";
 use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
 /* Ensures the console keeps turbo, 1200 fps, high quality pen and no misc
    limits at boot, even when the URL does not carry them. */
 use "runtimeoptions" from "https://extensions.turbowarp.org/runtime-options.js";
-use "net" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/net.js";
-use "antrotur" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/rotur.js";
-use "antdocs" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/rotur-docs.js";
-use "img2bmp" from "https://git.rotur.dev/SanDisk/ant/raw/commit/d3b6c87/extensions/img2bmp.js";
+use "net" from "https://ant.sdisk.us/extensions/net.js";
+use "antrotur" from "https://ant.sdisk.us/extensions/rotur.js";
+use "antdocs" from "https://ant.sdisk.us/extensions/rotur-docs.js";
+use "img2bmp" from "https://ant.sdisk.us/extensions/img2bmp.js";
 
 var pwd_mask = 0;
 var disk_state = "";
