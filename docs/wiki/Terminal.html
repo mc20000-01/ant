@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>antknl wiki — Terminal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+<nav><a href="Home.html">Home</a> | <a href="Architecture.html">Architecture</a> | <a href="Rebuild.html">Rebuild</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Stage.html">Stage</a> | <a href="Kernel-Core.html">Kernel-Core</a> | <a href="Kernel-Shell.html">Kernel-Shell</a> | <a href="Kernel-System.html">Kernel-System</a> | <a href="Kernel-Rotur.html">Kernel-Rotur</a> | <a href="Kernel-WM.html">Kernel-WM</a> | <a href="Draw.html">Draw</a> | <a href="Terminal.html">Terminal</a> | <a href="Process.html">Process</a> | <a href="Extensions-Deep.html">Extensions-Deep</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
+<h1>Terminal</h1>
+<pre># Terminal (`Terminal/main.fractch`)
+
+The keyboard driver. No ask box, no pen. Every 0.02s it scans the key tables
+and debounces each key so one press is one event. Typing edits `kbd_line`
+(shown by Draw in the input bar); Enter hands the finished line to the kernel
+through `kbd_lines`.
+
+## Blocks
+
+| Block | Purpose |
+|---|---|
+| `@kbd_scan()` | main poll: OSK, DOM path or `sensing.keypressed` fallback |
+| `@kbd_osk_scan()` | drain `kbd_osk` tokens queued by Draw |
+| `@kbd_dom_scan()` | drain `kbd_dom` (raw DOM key names from keylog) |
+| `@kbd_dom_key(p_k)` | handle one DOM key (`^C`, `^K`, PageUp/Down, Enter, arrows, Backspace, chars) |
+| `@kbd_type(p_ch)` | insert a character into `kbd_line` |
+| `@kbd_back()` | backspace |
+| `@kbd_enter()` | commit the line: push to `kbd_lines`, clear `kbd_line` |
+| `@kbd_hist(p_dir)` | walk `hist` |
+| `@kbd_scroll(p_d)` | move `tty_scroll` |
+| `@substr(p_s, p_a, p_b)` | local substring helper |
+
+## Input priority
+
+1. `walk_on` → editor owns the queues (return).
+2. OSK tokens (`kbd_osk`).
+3. DOM path (`kbd_dom_ok`) — covers Backspace/Enter/arrows.
+4. `sensing.keypressed` fallback over `kbd_names`/`kbd_tokens`/`kbd_chars`
+   built from `kbd_spec` at boot.
+5. `kb_want == 0` → skip (a command is running).
+
+## Special keys
+- `^C` (Ctrl+C) → `clip_want=1` (copy selection)
+- `^K` (Ctrl+K) → `sig_int=1`, clears the line (interrupt)
+- PageUp/PageDown → scrollback
+
+## `kbd_spec`
+
+A tab-separated table `name \t char \t token` for letters, digits, punctuation,
+and special keys (`enter`, `backspace`, arrows, page up/down). `@kbd_reset`
+builds `kbd_names`, `kbd_chars`, `kbd_tokens`, `kbd_held` from it.
+</pre>
+</div>
+</body>
+</html>

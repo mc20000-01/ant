@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>antknl wiki — Process</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+<nav><a href="Home.html">Home</a> | <a href="Architecture.html">Architecture</a> | <a href="Rebuild.html">Rebuild</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Stage.html">Stage</a> | <a href="Kernel-Core.html">Kernel-Core</a> | <a href="Kernel-Shell.html">Kernel-Shell</a> | <a href="Kernel-System.html">Kernel-System</a> | <a href="Kernel-Rotur.html">Kernel-Rotur</a> | <a href="Kernel-WM.html">Kernel-WM</a> | <a href="Draw.html">Draw</a> | <a href="Terminal.html">Terminal</a> | <a href="Process.html">Process</a> | <a href="Extensions-Deep.html">Extensions-Deep</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
+<h1>Process</h1>
+<pre># Process (`Process/main.fractch`)
+
+One clone per userspace task. Sprite-local variables are per-clone, so each
+worker remembers its own pid, name and remaining work.
+
+## Sprite variables
+
+- `p_pid`, `p_work`, `p_name`, `p_spawned`, `p_skip`
+
+## Scripts
+
+### `when flag`
+Hide, reset `p_spawned`, `p_pid`, `p_work`, `p_name`.
+
+### `when clone`
+Hide, then read the Stage handoff variables:
+- `p_pid = spawn_pid`
+- `p_work = spawn_work`
+- `p_name = spawn_name`
+- `p_spawned = 1`, `p_skip = 0`
+
+### `when broadcast sched_tick`
+1. Look up the slot with `indexOf(proc_pid, p_pid)`.
+2. If the slot is gone, `deleteClone`.
+3. If state is `zombie`, `deleteClone`.
+4. If `running`, compute a weight:
+   - `proc_prio &lt; 0` (kernel thread) → `w = 2`
+   - `proc_prio &gt; 0` (nice) → run every other tick (`p_skip % 2`)
+   - else `w = 1`
+5. Subtract `w` from `p_work`, write it back, add `w` to `proc_cpu`.
+6. If `p_work &lt;= 0`, mark `zombie`, set `proc_exit=0`, `p_spawned=0`,
+   `deleteClone`.
+
+## Handoff from Kernel
+
+`@proc_spawn` sets `spawn_pid`, `spawn_ppid`, `spawn_work`, `spawn_prio`,
+`spawn_name`, `spawn_cmd`, then `create clone of myself`. The clone picks these
+up in `when clone`.
+
+## Scheduler
+
+`@proc_sched()` in Kernel advances the table (state transitions, wakeups) and
+broadcasts `sched_tick`; the clones do the actual work decrement.
+</pre>
+</div>
+</body>
+</html>

@@ -8,7 +8,7 @@
 </head>
 <body>
 <div class="container">
-<nav><a href="Home.html">Home</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
+<nav><a href="Home.html">Home</a> | <a href="Architecture.html">Architecture</a> | <a href="Rebuild.html">Rebuild</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Stage.html">Stage</a> | <a href="Kernel-Core.html">Kernel-Core</a> | <a href="Kernel-Shell.html">Kernel-Shell</a> | <a href="Kernel-System.html">Kernel-System</a> | <a href="Kernel-Rotur.html">Kernel-Rotur</a> | <a href="Kernel-WM.html">Kernel-WM</a> | <a href="Draw.html">Draw</a> | <a href="Terminal.html">Terminal</a> | <a href="Process.html">Process</a> | <a href="Extensions-Deep.html">Extensions-Deep</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
 <h1>Home</h1>
 <pre># antknl wiki
 
@@ -16,19 +16,37 @@ antknl is a Unix-style kernel for Fractch/MistWarp: a monolithic kernel with a
 real terminal, window manager, and app ecosystem, all driven from a single
 Fractch project.
 
-## Pages
+This wiki documents the system **block by block** so you can read it and rebuild
+it from scratch.
 
-- [Getting started](Getting-Started.md)
+## Start here
+
+- [Architecture](Architecture.md) — sprites, boot order, data flow, coordinates
+- [Rebuild](Rebuild.md) — the full from-scratch recipe
+- [Getting started](Getting-Started.md) — run and build
+- [Commands](Commands.md) — shell command reference
 - [Boot flags](Boot-Flags.md)
-- [Commands](Commands.md)
 - [Window manager](Window-Manager.md)
-- [Extensions](Extensions.md)
+
+## Deep reference
+
+- [Stage](Stage.md) — every global variable and list
+- [Kernel core](Kernel-Core.md) — strings, lists, tty, fs, mem, proc, env
+- [Kernel shell](Kernel-Shell.md) — tokenizer, dispatch, builtins
+- [Kernel system](Kernel-System.md) — boot, config, themes, users, apps
+- [Kernel Rotur](Kernel-Rotur.md) — the Rotur pager and native extensions
+- [Kernel WM/gfx](Kernel-WM.md) — termenter, window/gfx, services
+- [Draw](Draw.md) — the pen renderer, block by block
+- [Terminal](Terminal.md) — the keyboard driver
+- [Process](Process.md) — task clones and the scheduler handoff
+- [Extensions](Extensions-Deep.md) — every extension&#x27;s block surface
 
 ## Links
 
-- Source: https://git.rotur.dev/SanDisk/ant
-- Play (MistWarp): see README play links
-- Hosted page: https://sanDisk.git.rotur.dev/ant (configure via Pages)
+- Source (canonical): https://git.rotur.dev/SanDisk/ant
+- Mirror: https://github.com/mc20000-01/ant
+- Hosted: https://sandisk.rotur.page/
+- Wiki: https://sandisk.rotur.page/wiki/
 </pre>
 </div>
 </body>
