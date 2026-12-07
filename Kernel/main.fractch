@@ -1653,6 +1653,7 @@ def @sh_prompt() {
 
 def @shell_loop() {
   local line = "";
+  net.configure(PROXY: proxy_url, BRIDGE: bridge_url);
   if boot_window == 1 && boot_tui == 0 {
     @cmd_window();
   }
@@ -6176,22 +6177,24 @@ def @cmd_gfxdev() {
    the proxy answers its usage line on / and the bridge answers JSON on
    /health. A refused connection comes back as "net: ..." from the extension. */
 def @cmd_services() {
-  local p = net.fetchText(URL: "http://127.0.0.1:8787/");
+  if proxy_on == 1 && length(proxy_url) > 0 { net.configure(PROXY: proxy_url, BRIDGE: bridge_url); }
+  local p = "";
+  if proxy_on == 1 && length(proxy_url) > 0 { p = net.fetchText(URL: proxy_url); }
   local b = net.bridgeHealth();
   local pu = 0;
   local bu = 0;
-  if !@starts(p, "net:") && contains(p, "usage:") { pu = 1; }
+  if length(p) > 0 && !@starts(p, "net:") && contains(p, "usage:") { pu = 1; }
   if !@starts(b, "net:") && @starts(b, "{") && contains(b, "alive") { bu = 1; }
   @emitln("service    state  url");
   if pu == 1 {
-    @emitln("proxy      up     http://127.0.0.1:8787/<full-url>");
+    @emitln("proxy      up     " ++ proxy_url ++ "<full-url>");
   } else {
-    @emitln("proxy      down   http://127.0.0.1:8787/");
+    if proxy_on == 1 { @emitln("proxy      down   " ++ proxy_url); } else { @emitln("proxy      down   (off)"); }
   }
   if bu == 1 {
-    @emitln("terminal   up     http://127.0.0.1:3050");
+    @emitln("terminal   up     " ++ bridge_url);
   } else {
-    @emitln("terminal   down   http://127.0.0.1:3050");
+    @emitln("terminal   down   " ++ bridge_url);
   }
   if pu == 1 { @emitln("  render 127.0.0.1:8787/<full-url>"); }
   if bu == 1 { @emitln("  term uname -a"); }
@@ -7823,13 +7826,29 @@ def @cmd_cfg() {
     if cfg_image > 4 { cfg_image = 4; }
     tty_img_sub = item(tty_img_steps, cfg_image);
     @emitln("image: " ++ cfg_image ++ " = " ++ tty_img_sub ++ "x" ++ tty_img_sub ++ " pen cells per character");
+  } else if k == "proxy" {
+    proxy_on = @flag_on(v);
+    if proxy_on == 0 { proxy_url = ""; }
+    else if length(proxy_url) == 0 { proxy_url = "http://127.0.0.1:8787/"; }
+    net.configure(PROXY: proxy_url, BRIDGE: bridge_url);
+    if proxy_on == 1 { @emitln("proxy: on"); } else { @emitln("proxy: off"); }
+  } else if k == "proxyurl" || k == "proxy_url" {
+    proxy_url = v;
+    if length(proxy_url) == 0 { proxy_on = 0; }
+    else { proxy_on = 1; }
+    net.configure(PROXY: proxy_url, BRIDGE: bridge_url);
+    @emitln("proxy url: " ++ proxy_url);
+  } else if k == "termurl" || k == "bridge" || k == "term_url" || k == "bridgeurl" {
+    bridge_url = v;
+    net.configure(PROXY: proxy_url, BRIDGE: bridge_url);
+    @emitln("term url: " ++ bridge_url);
   } else if k == "size" || k == "stage" {
     @boot_size(v);
     if length(stage_note) > 0 { @errln(stage_note); return; }
     @cfg_restyle();
     @emitln("size: " ++ stage_w ++ "x" ++ stage_h);
   } else {
-    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image size stage)");
+    @errln("cfg: unknown key " ++ k ++ " (theme font tight wrap syntax osk quiet morelog css topbar image size stage proxy proxyurl termurl bridge)");
     return;
   }
   @cfg_save();

@@ -29,7 +29,8 @@
      refused before a byte arrives. The project ships a local read proxy; when
      the direct fetch fails, retry through it. The proxy answers with CORS and
      private-network permission headers, and the README explains starting it. */
-  const PROXY = 'http://127.0.0.1:8787/';
+  let PROXY = 'http://127.0.0.1:8787/';
+  let BRIDGE = 'http://127.0.0.1:3050';
   /* A page gets at most this many inline previews; the rest keep their alt
      text but cost no extra image fetch. */
   const MAX_IMAGES = 3;
@@ -156,6 +157,15 @@
             arguments: {
               CMD: { type: Scratch.ArgumentType.STRING, defaultValue: 'uname -a' }
             }
+          },
+          {
+            opcode: 'configure',
+            blockType: Scratch.BlockType.COMMAND,
+            text: 'configure proxy [PROXY] bridge [BRIDGE]',
+            arguments: {
+              PROXY: { type: Scratch.ArgumentType.STRING, defaultValue: 'http://127.0.0.1:8787/' },
+              BRIDGE: { type: Scratch.ArgumentType.STRING, defaultValue: 'http://127.0.0.1:3050' }
+            }
           }
         ]
       };
@@ -169,9 +179,9 @@
         const body = await res.text();
         return { res, body };
       } catch (direct) {
-        if (!/^https?:\/\//i.test(target) || target.indexOf(PROXY) === 0) throw direct;
+        if (!/^https?:\/\//i.test(target) || (PROXY && target.indexOf(PROXY) === 0)) throw direct;
         try {
-          const res = await fetch(PROXY + target, { mode: 'cors', redirect: 'follow' });
+          const res = await fetch((PROXY || '') + target, { mode: 'cors', redirect: 'follow' });
           const body = await res.text();
           return { res, body };
         } catch (proxied) {
@@ -546,7 +556,7 @@
        the page's own fetch (the same one browse uses) so `term` works. */
     async bridgeHealth () {
       try {
-        const res = await fetch('http://127.0.0.1:3050/health', { cache: 'no-store' });
+        const res = await fetch(BRIDGE + '/health', { cache: 'no-store' });
         const body = await res.text();
         return res.ok ? body : 'net: HTTP ' + res.status;
       } catch (e) {
@@ -554,11 +564,18 @@
       }
     }
 
+    configure (args) {
+      const p = String((args && args.PROXY) || '').trim();
+      const b = String((args && args.BRIDGE) || '').trim();
+      if (p) PROXY = p;
+      if (b) BRIDGE = b;
+    }
+
     async bridgeRun (args) {
       const command = String((args && args.CMD) || '');
       if (!command.trim()) return 'code|1|empty command\n';
       try {
-        const res = await fetch('http://127.0.0.1:3050/run', {
+        const res = await fetch(BRIDGE + '/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ command })
