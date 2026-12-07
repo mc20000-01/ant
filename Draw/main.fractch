@@ -57,21 +57,23 @@ when flag {
       if boot_tui == 0 { @img_paint(); }
       img_done = 1;
     }
-    if img_on == 0 && tty_dirty == 1 {
+    if img_on == 0 && tty_dirty == 1 && gfx_full == 0 {
       tty_dirty = 0;
       /* tui mode has no pen console: everything goes to console.log. */
       if boot_tui == 0 { @draw_all(); }
     }
+    if img_on == 0 && tty_dirty == 1 && gfx_full == 1 {
+      tty_dirty = 0;
+    }
     if img_on == 0 && bar_dirty == 1 {
       bar_dirty = 0;
-      tty_dirty = 1;
-      status_dirty = 1;
+      if gfx_full == 0 { tty_dirty = 1; status_dirty = 1; }
     }
-    if img_on == 0 && status_dirty == 1 {
+    if img_on == 0 && status_dirty == 1 && gfx_full == 0 {
       status_dirty = 0;
       if boot_tui == 0 { @draw_status(); }
     }
-    if img_on == 0 && top_dirty == 1 {
+    if img_on == 0 && top_dirty == 1 && gfx_full == 0 {
       top_dirty = 0;
       if boot_tui == 0 { @draw_top(); }
     }
@@ -80,6 +82,7 @@ when flag {
     if img_on == 0 && web_on == 1 { @web_sb_drag(); }
     if img_on == 0 && web_on == 1 { @web_hover(); }
     if img_on == 0 && top_on == 1 { @top_click(); }
+    if img_on == 0 && gfx_dirty == 1 { @gfx_exec(); }
     if img_on == 0 && boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
@@ -254,6 +257,48 @@ def @page_colors() {
    one line of shell output costs one row of pen strokes instead of nineteen.
    tty_force asks for a full clear (boot, clear, resize), which also throws
    away the shadow copy in tty_shown. */
+def @gfx_exec() {
+  if gfx_op == "clear" {
+    @wipe();
+    if length(gfx_color) > 0 { @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, gfx_color); }
+  }
+  if gfx_op == "pixel" {
+    penUp;
+    pen.setPenColorToColor(COLOR: gfx_color);
+    pen.setPenSizeTo(SIZE: 1);
+    gotoXY gfx_x, gfx_y;
+    penDown;
+    gotoXY gfx_x + 1, gfx_y;
+    penUp;
+  }
+  if gfx_op == "rect" {
+    @gfx_rect(gfx_x, gfx_y, gfx_x + gfx_w, gfx_y + gfx_h, gfx_color);
+  }
+  if gfx_op == "line" {
+    penUp;
+    pen.setPenColorToColor(COLOR: gfx_color);
+    pen.setPenSizeTo(SIZE: 1);
+    gotoXY gfx_x, gfx_y;
+    penDown;
+    gotoXY gfx_w, gfx_h;
+    penUp;
+  }
+  if gfx_op == "text" {
+    pen.setPenColorToColor(COLOR: gfx_color);
+    t_pen = gfx_color;
+    pen.setPenSizeTo(SIZE: t_px);
+    local col = floor((gfx_x - t_x0) / t_adv) + 1;
+    if col < 1 { col = 1; }
+    local i = 1;
+    until i > length(gfx_text) {
+      @draw_glyph(gfx_text.letter(i), col + i - 1, gfx_y, gfx_color);
+      i += 1;
+    }
+  }
+  gfx_dirty = 0;
+  gfx_op = "";
+}
+
 def @gfx_rect(p_x1, p_y1, p_x2, p_y2, p_color) {
   local y = p_y1;
   penUp;

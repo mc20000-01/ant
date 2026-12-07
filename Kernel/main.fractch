@@ -1778,6 +1778,8 @@ def @sh_dispatch() {
     case "gfx" { @cmd_gfx(); }
     case "gfxmode" { @cmd_gfxmode(); }
     case "fullgfx" { @cmd_gfxmode(); }
+    case "gfxdev" { @cmd_gfxdev(); }
+    case "gfxdevice" { @cmd_gfxdev(); }
     case "img" { @cmd_img(); }
     case "button" { @cmd_button(); }
     case "image" { @cmd_img(); }
@@ -6012,13 +6014,78 @@ def @cmd_gfx() {
 
 def @cmd_gfxmode() {
   if gfx_full == 1 { gfx_full = 0; @emitln("gfxmode: text"); }
-  else { gfx_full = 1; @emitln("gfxmode: gfx"); }
+  else {
+    gfx_full = 1;
+    @emitln("gfxmode: gfx");
+    gfx_op = "clear";
+    gfx_color = "#0b0f1a";
+    gfx_dirty = 1;
+  }
   win_x = 0; win_y = 0;
   @layout();
   tty_force = 1;
   tty_dirty = 1;
   status_dirty = 1;
   top_dirty = 1;
+}
+
+def @cmd_gfxdev() {
+  local op = @sh_arg(1);
+  local c = "";
+  if length(op) == 0 {
+    @emitln("usage: gfxdev clear [color] | pixel x y [color] | rect x y w h [color] | line x1 y1 x2 y2 [color] | text x y TEXT...");
+    return;
+  }
+  if op == "clear" {
+    gfx_op = "clear";
+    c = @sh_arg(2);
+    if length(c) > 0 { gfx_color = c; }
+    gfx_dirty = 1;
+    return;
+  }
+  if op == "pixel" {
+    gfx_op = "pixel";
+    gfx_x = 1 * @sh_arg(2);
+    gfx_y = 1 * @sh_arg(3);
+    c = @sh_arg(4);
+    if length(c) > 0 { gfx_color = c; }
+    gfx_dirty = 1;
+    return;
+  }
+  if op == "rect" {
+    gfx_op = "rect";
+    gfx_x = 1 * @sh_arg(2);
+    gfx_y = 1 * @sh_arg(3);
+    gfx_w = 1 * @sh_arg(4);
+    gfx_h = 1 * @sh_arg(5);
+    c = @sh_arg(6);
+    if length(c) > 0 { gfx_color = c; }
+    gfx_dirty = 1;
+    return;
+  }
+  if op == "line" {
+    gfx_op = "line";
+    gfx_x = 1 * @sh_arg(2);
+    gfx_y = 1 * @sh_arg(3);
+    gfx_w = 1 * @sh_arg(4);
+    gfx_h = 1 * @sh_arg(5);
+    c = @sh_arg(6);
+    if length(c) > 0 { gfx_color = c; }
+    gfx_dirty = 1;
+    return;
+  }
+  if op == "text" {
+    gfx_op = "text";
+    gfx_x = 1 * @sh_arg(2);
+    gfx_y = 1 * @sh_arg(3);
+    /* rest of line is text */
+    gfx_text = @sh_args(4);
+    c = "";
+    gfx_color = "#3fdd78";
+    gfx_dirty = 1;
+    return;
+  }
+  @errln("gfxdev: unknown op " ++ op);
 }
 
 /* -------------------------------------------------- host, python, js, web */
