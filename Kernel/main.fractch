@@ -5156,7 +5156,16 @@ def @cmd_rotur() {
     return;
   }
   if sub == "docs" { @rotur_start("docs", rarg); return; }
-  if sub == "originchats" { @rotur_start("originchats", ""); return; }
+  if sub == "originchats" {
+    if length(rarg) == 0 || @lc(rarg) == "page" || @lc(rarg) == "open" { @rotur_start("originchats", ""); return; }
+    @cmd_rotur_oc(rarg);
+    return;
+  }
+  if sub == "call" {
+    if length(rarg) == 0 || @lc(rarg) == "page" || @lc(rarg) == "open" { @emitln("rotur call: use 'rotur call help'"); return; }
+    @cmd_rotur_call(rarg);
+    return;
+  }
   if sub == "doc" { @rotur_start("doc", rarg); return; }
   if sub == "claw" || sub == "feed" {
     if rarg == "post" {
@@ -5182,7 +5191,7 @@ def @cmd_rotur() {
   if sub == "notebook" || sub == "notes" { @rotur_start("notebook", rarg); return; }
   if sub == "reminders" { @rotur_start("reminders", ""); return; }
   if sub == "post" { @rotur_start("post", rarg); return; }
-  @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, originchats, sable, notebook, reminders, profile, apps, native, login)");
+  @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, originchats, call, sable, notebook, reminders, profile, apps, native, login)");
 }
 
 /* ---------------------------------------------------------------- termenter */
@@ -5191,6 +5200,148 @@ def @cmd_rotur() {
    wm_scr, a stacked split for the second pane, and a taskbar. The terminal is
    a real host shell through the bridge; browse and Claw are panes, not
    takeovers. */
+
+/* ---------------------------------------------------------------- rotur originchats / call interactive clients */
+
+def @cmd_rotur_oc(p_sub) {
+  local sub = @lc("" ++ p_sub);
+  local a = @sh_arg(3);
+  local rest = @sh_args(4);
+  local n = 0;
+  local i = 1;
+  local ch = "";
+  local msg = "";
+  if length(sub) == 0 || sub == "help" {
+    @emitln("rotur originchats commands:");
+    @emitln("  connect URL            connect to a server");
+    @emitln("  disconnect             disconnect");
+    @emitln("  login                  log in via Rotur");
+    @emitln("  login USER PASS        log in with server account");
+    @emitln("  register USER PASS     create server bot account");
+    @emitln("  status                 show connection/login state");
+    @emitln("  channels               list channels");
+    @emitln("  users                  list user count");
+    @emitln("  send [CHANNEL] TEXT... send a message");
+    @emitln("  setstatus STATUS TEXT  set my status");
+    @emitln("  page                   open the originchats page");
+    return;
+  }
+  if sub == "page" || sub == "open" { @rotur_start("originchats", ""); return; }
+  if sub == "connect" {
+    if length(a) == 0 { @errln("usage: rotur originchats connect URL"); return; }
+    mistiumoriginchats.connect(URL: a);
+    @emitln("originchats: connecting to " ++ a);
+    return;
+  }
+  if sub == "disconnect" {
+    mistiumoriginchats.disconnect();
+    @emitln("originchats: disconnected");
+    return;
+  }
+  if sub == "login" {
+    if length(a) == 0 {
+      mistiumoriginchats.loginWithRotur();
+      @emitln("originchats: rotur login started");
+      return;
+    }
+    if length(rest) == 0 { @errln("usage: rotur originchats login USER PASS"); return; }
+    mistiumoriginchats.login(USERNAME: a, PASSWORD: rest);
+    @emitln("originchats: logging in as " ++ a);
+    return;
+  }
+  if sub == "register" {
+    if length(a) == 0 || length(rest) == 0 { @errln("usage: rotur originchats register USER PASS"); return; }
+    mistiumoriginchats.registerBot(USERNAME: a, PASSWORD: rest);
+    @emitln("originchats: registering " ++ a);
+    return;
+  }
+  if sub == "status" {
+    @emitln("connected:     " ++ mistiumoriginchats.isConnected());
+    @emitln("logged in:     " ++ mistiumoriginchats.isLoggedIn());
+    @emitln("reconnecting:  " ++ mistiumoriginchats.isReconnecting());
+    @emitln("username:      " ++ mistiumoriginchats.myUsername());
+    @emitln("server:        " ++ mistiumoriginchats.serverName());
+    @emitln("last error:    " ++ mistiumoriginchats.lastError());
+    @emitln("channels:      " ++ mistiumoriginchats.channelCount());
+    @emitln("users (all):   " ++ mistiumoriginchats.userCount(WHICH: "all"));
+    return;
+  }
+  if sub == "channels" {
+    n = mistiumoriginchats.channelCount();
+    @emitln("channels (" ++ n ++ "):");
+    i = 1;
+    until i > n {
+      @emitln("  " ++ mistiumoriginchats.channelAt(FIELD: "name", INDEX: i));
+      i += 1;
+    }
+    return;
+  }
+  if sub == "users" {
+    @emitln("users: " ++ mistiumoriginchats.userCount(WHICH: "all"));
+    return;
+  }
+  if sub == "send" {
+    if length(a) == 0 { @errln("usage: rotur originchats send [CHANNEL] TEXT..."); return; }
+    ch = a;
+    msg = rest;
+    if length(msg) == 0 { ch = "general"; msg = a; }
+    mistiumoriginchats.send(TEXT: msg, CHANNEL: ch);
+    @emitln("originchats: sent");
+    return;
+  }
+  if sub == "setstatus" {
+    if length(a) == 0 { @errln("usage: rotur originchats setstatus STATUS TEXT"); return; }
+    mistiumoriginchats.setStatus(STATUS: a, TEXT: rest);
+    @emitln("originchats: status set");
+    return;
+  }
+  @errln("rotur originchats: unknown subcommand '" ++ sub ++ "' (help)");
+}
+
+def @cmd_rotur_call(p_sub) {
+  local sub = @lc("" ++ p_sub);
+  local a = @sh_arg(3);
+  if length(sub) == 0 || sub == "help" {
+    @emitln("rotur call commands:");
+    @emitln("  connect NAME       connect as NAME");
+    @emitln("  disconnect         disconnect from server");
+    @emitln("  call NAME          call NAME");
+    @emitln("  answer             answer incoming call");
+    @emitln("  hangup             hang up");
+    @emitln("  status             show status");
+    return;
+  }
+  if sub == "connect" {
+    if length(a) == 0 { @errln("usage: rotur call connect NAME"); return; }
+    roturCall.connect(NAME: a);
+    @emitln("call: connecting as " ++ a);
+    return;
+  }
+  if sub == "disconnect" { roturCall.disconnectPeer(); @emitln("call: disconnected"); return; }
+  if sub == "call" {
+    if length(a) == 0 { @errln("usage: rotur call call NAME"); return; }
+    roturCall.callPeer(NAME: a, WAIT: "wait");
+    @emitln("call: calling " ++ a);
+    return;
+  }
+  if sub == "answer" { roturCall.answerCall(); @emitln("call: answered"); return; }
+  if sub == "hangup" { roturCall.hangup(); @emitln("call: hung up"); return; }
+  if sub == "status" {
+    @emitln("connected:        " ++ roturCall.isConnected());
+    @emitln("on call:          " ++ roturCall.onCall());
+    @emitln("incoming:         " ++ roturCall.isCallIncoming());
+    @emitln("conn status:      " ++ roturCall.getStatus());
+    @emitln("call status:      " ++ roturCall.getCallStatus());
+    @emitln("my name:          " ++ roturCall.getName());
+    @emitln("partner:          " ++ roturCall.getCallPartner());
+    @emitln("incoming caller:  " ++ roturCall.getIncomingCaller());
+    @emitln("mic enabled:      " ++ roturCall.hasAudio());
+    @emitln("video enabled:    " ++ roturCall.hasVideo());
+    @emitln("partner video:    " ++ roturCall.partnerHasVideo());
+    return;
+  }
+  @errln("rotur call: unknown subcommand '" ++ sub ++ "' (help)");
+}
 
 def @wm_plain(p_s) {
   local s = "" ++ p_s;
