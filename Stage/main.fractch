@@ -264,6 +264,10 @@ var kbd_cap = 70;
 var t_status = -125;
 /* Filled in by the draw sprite's fencing measurement. */
 var stage_w = 480;
+var gfx_pixel = 0;
+var mouse_x = 0;
+var mouse_y = 0;
+var mouse_down = 0;
 var stage_h = 360;
 /* Set by @boot_size when a requested size was ignored or refused, so boot can
    say so; "" when the last request applied (or none was made). */

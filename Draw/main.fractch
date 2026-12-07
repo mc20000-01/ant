@@ -45,6 +45,11 @@ when flag {
   t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);
   forever {
+    if gfx_pixel == 1 {
+      mouse_x = mouseX();
+      mouse_y = mouseY();
+      if mouseDown() { mouse_down = 1; } else { mouse_down = 0; }
+    }
     /* The image viewer owns the whole stage: paint its cell grid once, then
        leave the pen alone until the kernel clears img_on. */
     if img_want == 1 {

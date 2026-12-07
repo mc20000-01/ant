@@ -5854,6 +5854,8 @@ def @wm_init(p_mode) {
   wm_app = "rotur";
   if p_mode == 1 {
     wm_launcher = 1;
+    gfx_pixel = 1;
+    font_px = 1;
     local ss = keylog.screenSize();
     local xi = @idx(ss, "x");
     local sw = 480;
@@ -5868,6 +5870,8 @@ def @wm_init(p_mode) {
     if sw > 4000 { sw = 4000; }
     if sh > 4000 { sh = 4000; }
     @boot_size(sw ++ "x" ++ sh);
+    @layout();
+    tty_force = 1;
   }
   if boot_osk == 1 && p_mode == 1 {
     clear(osk_custom);
@@ -5958,6 +5962,10 @@ def @cmd_window() {
   if boot_tui == 1 { @errln("window: needs the graphical console"); return; }
   if wm_on == 1 && wm_launcher == 1 {
     wm_on = 0;
+    gfx_pixel = 0;
+    font_px = 1.5;
+    @layout();
+    tty_force = 1;
     if boot_osk == 1 { clear(osk_custom); osk_off = 0; status_dirty = 1; tty_dirty = 1; }
     @emitln("window: exited");
     return;
