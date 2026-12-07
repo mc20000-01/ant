@@ -5366,7 +5366,7 @@ def @wm_draw() {
   @wm_box("terminal", th, "term", wm_focus == 0);
   if bh > 0 { @wm_box(@wm_appname(), bh, wm_app, wm_focus == 1); }
   if wm_split == 1 && bh > 0 {
-    tm = " F1 launcher  F2 term  F3 browse  F4 rotur  F7 split  F8 quit";
+    tm = " F1 launcher  F2 term  F3 browse  F4 rotur  F5 min  F6 close  F7 split  F8 quit";
   } else {
     tm = " F1 launcher  F3 browse  F4 rotur  F8 quit   (maximised)";
   }
@@ -5650,6 +5650,8 @@ def @wm_key(p_k) {
   if k == "F4" || k == "^R" { @wm_open("rotur"); return; }
   if k == "F1" { wm_launcher = 1; return; }
   if k == "F2" || k == "^T" { wm_focus = 0; return; }
+  if k == "F5" { wm_split = 0; wm_focus = 0; wm_winput = 0; return; }
+  if k == "F6" { wm_app = "rotur"; wm_wtitle = ""; clear(wm_web); wm_wtop = 1; wm_winput = 0; @wm_term_add("wm: closed app pane"); return; }
   if k == "F7" || k == "^M" { wm_split = 1 - wm_split; wm_focus = 0; return; }
   if k == "^W" {
     wm_split = 0;
