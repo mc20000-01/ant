@@ -3880,6 +3880,7 @@ def @boot_parse() {
   }
   q = @size_q();
   if length(q) > 0 { @boot_size(q); }
+  else if boot_window == 1 { @boot_size("4000x3000"); }
 }
 
 /* URL query value through the Search Params extension, "" when absent. */
