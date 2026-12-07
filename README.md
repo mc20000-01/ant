@@ -9,16 +9,16 @@ carry the antknl identity.
 
 ## Play it
 
-[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/6c35c06/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
+[antknl in MistWarp fullscreen, everything on](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/c61cbcd/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0)
 
-[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/6c35c06/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0)
+[antknl in MistWarp fullscreen, everything off](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/c61cbcd/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0)
 
 ```
-all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/6c35c06/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0
-all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/6c35c06/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0
+all on   https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/c61cbcd/antknl.sb3&fps=1200&turbo&limitless&onscrkey=1&font=1.5&loginattemptuser=root&morelog=1&theme=mint&wrap=1&syntax=1&quiet=0&css=1&topbar=1&tui=0
+all off  https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/c61cbcd/antknl.sb3&fps=1200&turbo&limitless&onscrkey=0&font=1.5&morelog=0&theme=charcoal&wrap=0&syntax=0&quiet=1&css=0&topbar=0&tui=0
 ```
 
-Both links open the build pinned by commit (`6c35c06`), not `main`, with 1200 fps,
+Both links open the build pinned by commit (`c61cbcd`), not `main`, with 1200 fps,
 turbo and no limits. The pin matters: raw.githubusercontent has kept serving an
 older `main/antknl.sb3` after a push, so a `main` URL can load stale bytes from a
 CDN edge or the browser cache. A commit-pinned URL changes with every build, so
@@ -513,7 +513,7 @@ That makes the kernel testable in a player with no mouse, no pen and no
 keyboard handling: open the browser console, boot with `?tui=1`, answer the
 login prompt, and type commands into the ask box.
 
-[tui mode in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/6c35c06/antknl.sb3&fps=1200&turbo&limitless&tui=1&font=1.5&loginattemptuser=root)
+[tui mode in MistWarp fullscreen](https://editor.mistwarp.org/fullscreen?project_url=https://raw.githubusercontent.com/mc20000-01/ant/c61cbcd/antknl.sb3&fps=1200&turbo&limitless&tui=1&font=1.5&loginattemptuser=root)
 
 ### Keyboard
 
@@ -846,10 +846,10 @@ with Up/Down or PgUp/PgDn.
 `node tools/crawl_rotur_docs.js` renders every reachable `/docs` page in a real
 browser, clicks **Expand all** so collapsed endpoint details are included, and
 writes `rotur-docs/<route>.txt` plus `rotur-docs/index.json` and a README index.
-The app fetches that corpus from `DOCS_REV` in `extensions/rotur.js` (it ships
-as `main` until the corpus has its own pushed commit), so a build reads a known
-snapshot. After re-crawling, commit `rotur-docs/`, set `DOCS_REV` to that
-commit, and rebuild. The docs
+The app fetches that corpus from `DOCS_REV` in `extensions/rotur.js`, pinned to
+the commit that first pushed `rotur-docs/`, so a build reads a known snapshot.
+After re-crawling, commit `rotur-docs/`, set `DOCS_REV` to that commit, and
+rebuild. The docs
 browser is a client, so a missing commit reports `HTTP 404` instead of a blank
 screen.
 
