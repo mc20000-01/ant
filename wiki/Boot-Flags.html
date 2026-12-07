@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>antknl wiki — Boot-Flags</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+<nav><a href="Home.html">Home</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
+<h1>Boot Flags</h1>
+<pre># Boot flags
+
+Flags can be set via URL query params or boot cmdline.
+
+| Flag | Meaning |
+|---|---|
+| `window=1` / `wm=1` / `bootflag` | launch window manager on boot (graphical console only) |
+| `gfx=1` | graphics mode (implies window mode) |
+| `gfxmode=1` / `fullgfx=1` | full gfx rendering mode |
+| `tui=1` | text-only console mode |
+| `osk=1` | on-screen keyboard |
+| `font=N` | font size (`1`, `1.5`, `2`, `3`) |
+| `theme=NAME` | color theme (mint, charcoal, etc.) |
+| `size=WxH` | stage size |
+| `quiet=1` | suppress boot noise |
+| `morelog=1` | verbose logging |
+| `css=1` | page CSS/colors |
+| `topbar=1` | top bar on/off |
+| `wrap=1` | line wrap |
+| `syntax=1` | syntax highlighting |
+
+Notes:
+- `termenter` command enters a host terminal (SSH-like). `window` toggles window/gfx mode.
+- Window mode auto-sizes stage to viewport (doubles when &lt;= 1000px per side).
+</pre>
+</div>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>antknl wiki — Window-Manager</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+<nav><a href="Home.html">Home</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
+<h1>Window Manager</h1>
+<pre># Window manager and gfx
+
+## Modes
+- **Text mode**: classic console rendering (Draw paints the tty grid).
+- **Window/gfx mode** (`window`): full graphical mode rendering the ant terminal with top bar + bottom app launcher/pinned bar.
+- **Termenter** (`termenter`/`wm`): host-terminal window manager (SSH-like) with terminal/browse/rotur panes.
+
+## Controls (termenter)
+- F1 launcher, F2 terminal, F3 browse, F4 rotur, F5 minimize, F6 close, F7 split, F8 quit
+- Escape returns to desktop/launcher
+
+## Gfx device
+`gfxdev` provides a simple output device protocol: `clear`, `pixel`, `rect`, `line`, `text`. Draw executes queued ops.
+
+## Design notes
+- Window mode resizes stage to viewport (doubles when &lt;=1000px per side) and uses `font_px=1`.
+- Text rendering remains available in gfx mode via glyph drawing.
+- True draggable multi-window child windows are incremental work on top of this foundation.
+</pre>
+</div>
+</body>
+</html>
