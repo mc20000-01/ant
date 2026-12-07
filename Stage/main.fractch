@@ -232,7 +232,7 @@ var kernel_version = "1.0.0";
 /* Which build this is. Bump it in the same commit as each published antknl.sb3
    (append -2, -3, ... for a second build on the same day) so the boot banner
    makes a stale cached artifact obvious. */
-var build_id = "2026-12-06";
+var build_id = "2026-12-06-2";
 var kernel_release = "1.0.0-antknl";
 var kernel_banner = "antknl kernel 1.0.0 (root@antknl) #1 SMP PREEMPT";
 
