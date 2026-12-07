@@ -530,7 +530,7 @@ def @win_mouse() {
     if win_drag == 1 {
       win_x = mouse_x - drag_ox;
       win_y = mouse_y - drag_oy;
-      if gfx_full == 1 && wm_on == 0 { @layout_draw(); }
+      @layout_draw();
       tty_dirty = 1;
     }
     if win_drag == 2 {
@@ -540,7 +540,7 @@ def @win_mouse() {
       if win_h < 150 { win_h = 150; }
       if win_w > stage_w - 8 { win_w = stage_w - 8; }
       if win_h > stage_h - 8 { win_h = stage_h - 8; }
-      if gfx_full == 1 && wm_on == 0 { @layout_draw(); }
+      @layout_draw();
       tty_dirty = 1;
     }
   } else {
@@ -586,8 +586,12 @@ def @gfx_rect(p_x1, p_y1, p_x2, p_y2, p_color) {
 def @draw_all() {
   @page_colors();
   if gfx_full == 1 {
+    local ww = win_w;
+    local wh = win_h;
+    if ww <= 0 { ww = stage_w - 16; }
+    if wh <= 0 { wh = stage_h - 16; }
     @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b0f1a");
-    @gfx_rect(0 - stage_w / 2 + 4, 0 - stage_h / 2 + 28, stage_w / 2 - 4, stage_h / 2 - 32, "#141a2a");
+    @gfx_rect(win_x - ww / 2 + 3, win_y - wh / 2 + 3, win_x + ww / 2 - 3, win_y + wh / 2 - 3, "#141a2a");
   }
   local r = 0;
   local total = tty_log.length + 1;
