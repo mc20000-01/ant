@@ -1,0 +1,34 @@
+# Credits
+# source: https://rotur.dev/docs/use/credits
+
+Use Rotur
+Your account
+Credits
+Credits
+
+Rotur's currency. How you get credits, spend them and send them to people.
+
+Credits are Rotur's currency. You use them in the store, in apps that sell things, to tip groups and to pay people.
+
+Getting credits
+Claim daily. Once a day, from your account or an app that offers it. Claims reset at 00:00 UTC. Members get more.
+From people. Anyone can send you credits, or a gift code.
+From selling. Cosmetics you make, and things apps let you sell.
+
+Rotur doesn't sell credits for money.
+
+Spending and sending
+Paying an app. Apps never spend your credits by themselves. They open Rotur's payment window, which shows who gets paid, how much and what for, and asks for your password.
+Paying a person. Send credits from their pay page at rotur.dev/pay/username, or from your account. Sending to people is free.
+
+Every payment in and out is listed under Membership & billing › Transactions in your account. It counts towards your storage, and you can clear it there. Until 7 November 2026 older transactions are removed automatically, depending on your plan; from then on they're kept until you clear them.
+
+For teens
+
+A parent or carer can set a monthly limit on what you spend. See Family.
+
+Previous
+Organisations
+Next
+Membership
+Edit this page on Git

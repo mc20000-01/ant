@@ -1,0 +1,36 @@
+# Your profile
+# source: https://rotur.dev/docs/use/profile
+
+Use Rotur
+Your account
+Your profile
+Your profile
+
+Your public page on Rotur, and what you can put on it.
+
+Your profile is at rotur.dev/@yourname. Every Rotur app shows the same name, picture and badges, so you set them once.
+
+What you can change
+
+Open Profile in your account.
+
+Part	Notes
+Display name and username	Your username is your address. Apps track you by an ID, so changing it doesn't break anything
+Picture and banner	Upload an image. Pro members can also add a background video and an overlay
+Bio and pronouns	Plain text, shown on your profile and in apps
+Cosmetics	Frames, backgrounds and other looks from the store
+Badges	Rotur's badges and badges apps give you. Reorder or hide any of them
+Links	Up to three links to your other places
+Who sees what
+
+Your profile is public. Under Privacy you choose who can see things like your friends and who can message you. Your email address, date of birth and sign-in history are never on your profile.
+
+Following
+
+Profiles show how many people follow someone and how many they follow. See Friends and following.
+
+Previous
+Apps you use
+Next
+Organisations
+Edit this page on Git

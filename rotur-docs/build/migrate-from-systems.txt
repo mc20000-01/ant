@@ -1,0 +1,32 @@
+# Migrate from systems
+# source: https://rotur.dev/docs/build/migrate-from-systems
+
+Guides
+Migration
+Migrate from systems
+Migrate from systems
+
+Systems became Rotur Apps on 2 October 2026. What changed, and how to move your code.
+
+Every system became an app with the same name, icon, badges and owner. The systems endpoints still work, with a Deprecation: true header, so move over when you can.
+
+What to do
+Find your app under Apps at rotur.dev/account/apps/developer.
+Review its safety declarations. Migrated apps start with nothing declared.
+Make a secret. Migrated apps start without one.
+Add a redirect URI and move sign-in to Sign in with Rotur, so your bans and Rotur's checks apply.
+Move badge calls to the apps API with your app's credentials.
+
+Badge IDs don't change, and people keep the badges they have. Accounts made on your system count as your users for badges and signals, and show your app's origin badge, which they can now hide. The daily claim share that went to a system's owner goes to the app's owner.
+
+Old and new
+Systems (deprecated)	Apps
+/v2/systems/<system>/badges…	/v3/apps/<app>/badges…
+GET /v2/systems/users	GET /v3/apps/<app>/users
+PATCH /v2/systems	Your app's settings on rotur.dev
+system when creating an account	app, or Sign in with Rotur, which records it
+Previous
+Rotur Connect
+Next
+The SDK
+Edit this page on Git

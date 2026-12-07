@@ -477,6 +477,14 @@
             text: 'key count'
           },
           {
+            opcode: 'glyphIndex',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'glyph index of [CH]',
+            arguments: {
+              CH: { type: Scratch.ArgumentType.STRING, defaultValue: 'A' }
+            }
+          },
+          {
             opcode: 'consoleLog',
             blockType: Scratch.BlockType.COMMAND,
             text: 'console.log [TEXT]',
@@ -698,6 +706,16 @@
     lastKey () { return this.last; }
     lastKeyCode () { return this.lastCode; }
     keyCount () { return this.events; }
+    /* Scratch's list indexOf and = ignore case, so a console that looked up
+       font_chars with indexOf drew every letter from the uppercase row. This
+       is the one case-sensitive primitive the pen needs: ASCII 32 is font row
+       1, ASCII 126 is row 95. */
+    glyphIndex (args) {
+      const ch = String((args && args.CH) || '');
+      if (ch.length !== 1) return 0;
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code <= 126 ? code - 31 : 0;
+    }
   }
 
   Scratch.extensions.register(new KeyLog());

@@ -1,0 +1,383 @@
+# Friends
+# source: https://rotur.dev/docs/api/friends
+
+API Reference
+Social & Claw
+Friends
+Friends
+
+Friends, friend requests, blocking and private notes.
+
+Friends is two-way, by request. Blocking and notes are here too.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+Friends
+2
+GET
+/v3/friends
+The account's friends
+friends:view
+https://api.rotur.dev
+/v3/friends
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:view
+
+Replaces: GET /v2/friends, GET /friends
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/friends" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/friends/:username
+Remove a friend
+friends:remove
+https://api.rotur.dev
+/v3/friends/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:remove
+
+Replaces: DELETE /v2/friends/:username, POST /friends/remove/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/friends/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Friend requests
+6
+GET
+/v3/friends/requests
+Friend requests waiting for the account
+friends:view
+https://api.rotur.dev
+/v3/friends/requests
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:view
+
+Replaces: GET /v2/friends/requests, GET /friends/requests
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/friends/requests" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/friends/requests/:username
+Send a friend request
+friends:request
+https://api.rotur.dev
+/v3/friends/requests/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:request
+RATE LIMIT
+20 a minute (60 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/friends/requests/:username, POST /friends/request/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/friends/requests/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "Friend request sent successfully" }
+Try request
+DELETE
+/v3/friends/requests/:username
+Cancel a request you sent
+friends:cancel
+https://api.rotur.dev
+/v3/friends/requests/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:cancel
+STANDING
+Good standing
+
+Replaces: DELETE /v2/friends/requests/:username, POST /friends/cancel/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/friends/requests/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/friends/requests/outgoing
+Requests the account has sent
+friends:view
+https://api.rotur.dev
+/v3/friends/requests/outgoing
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:view
+
+Replaces: GET /v2/friends/requests/outgoing, GET /friends/requests_out
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/friends/requests/outgoing" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/friends/requests/:username/accept
+Accept a request
+friends:accept
+https://api.rotur.dev
+/v3/friends/requests/:username/accept
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:accept
+
+Replaces: POST /v2/friends/requests/:username/accept, POST /friends/accept/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/friends/requests/:username/accept" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/friends/requests/:username/reject
+Turn a request down
+friends:accept
+https://api.rotur.dev
+/v3/friends/requests/:username/reject
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+friends:accept
+
+Replaces: POST /v2/friends/requests/:username/reject, POST /friends/reject/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/friends/requests/:username/reject" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Blocked & private notes
+6
+GET
+/v3/me/blocked
+Who the account has blocked
+blocked:view
+https://api.rotur.dev
+/v3/me/blocked
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+blocked:view
+
+Replaces: GET /v2/me/blocked, GET /me/blocked
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/blocked" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/notes
+Your private notes on people
+account:profile
+https://api.rotur.dev
+/v3/me/notes
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:profile
+
+Replaces: GET /v2/me/notes, GET /me/notes
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/notes" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/blocked/:username
+Block someone
+blocked:manage
+https://api.rotur.dev
+/v3/me/blocked/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+blocked:manage
+
+Replaces: PUT /v2/me/blocked/:username, POST /me/block/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/blocked/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "User blocked" }
+Try request
+DELETE
+/v3/me/blocked/:username
+Unblock them
+blocked:manage
+https://api.rotur.dev
+/v3/me/blocked/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+blocked:manage
+
+Replaces: DELETE /v2/me/blocked/:username, POST /me/unblock/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/blocked/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/notes/:username
+Keep a private note on someone
+account:profile
+https://api.rotur.dev
+/v3/me/notes/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:profile
+PLAN
+Plus+
+
+Replaces: PUT /v2/me/notes/:username, POST /me/note/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/notes/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/notes/:username
+Delete a note
+account:profile
+https://api.rotur.dev
+/v3/me/notes/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:profile
+
+Replaces: DELETE /v2/me/notes/:username, DELETE /me/note/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/notes/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Posts
+Next
+Following
+Edit this page on Git

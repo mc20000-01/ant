@@ -1,0 +1,260 @@
+# Systems
+# source: https://rotur.dev/docs/api/systems
+
+API Reference
+Apps & Platform
+Systems
+Systems
+
+Deprecated. Systems became apps; these routes keep old clients working.
+
+Systems became apps on 2 October 2026. These answer with a Deprecation: true header. See Migrate from systems.
+
+All
+GET
+POST
+PUT
+PATCH
+DELETE
+Collapse all
+GET
+/v2/systems
+Every system
+Public
+https://api.rotur.dev
+/v2/systems
+Link
+Source
+AUTH
+Public
+VERSION
+Legacy /v2 only
+
+Replaces: GET /systems
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v2/systems"
+Try request
+PATCH
+/v2/systems
+Change a system
+account:settings
+https://api.rotur.dev
+/v2/systems
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+
+Replaces: POST /update_system
+
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v2/systems" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v2/systems/users
+Accounts on a system
+groups:view
+https://api.rotur.dev
+/v2/systems/users
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+VERSION
+Legacy /v2 only
+
+Replaces: GET /system/users
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v2/systems/users" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v2/systems/:system/badges
+List system badges
+Public
+https://api.rotur.dev
+/v2/systems/:system/badges
+Link
+Source
+AUTH
+Public
+VERSION
+Legacy /v2 only
+PATH PARAMETERS
+system
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v2/systems/:system/badges"
+Try request
+POST
+/v2/systems/:system/badges
+Create system badge
+account:settings
+https://api.rotur.dev
+/v2/systems/:system/badges
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+PATH PARAMETERS
+system
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v2/systems/:system/badges" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v2/systems/:system/badges/:badge
+Update system badge
+account:settings
+https://api.rotur.dev
+/v2/systems/:system/badges/:badge
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+PATH PARAMETERS
+system
+path
+required
+badge
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v2/systems/:system/badges/:badge" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v2/systems/:system/badges/:badge
+Delete system badge
+account:settings
+https://api.rotur.dev
+/v2/systems/:system/badges/:badge
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+PATH PARAMETERS
+system
+path
+required
+badge
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v2/systems/:system/badges/:badge" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v2/systems/:system/badges/:badge/users/:username
+Update system badge progress
+account:settings
+https://api.rotur.dev
+/v2/systems/:system/badges/:badge/users/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+
+Replaces: PATCH /v2/systems/:system/badges/:badge/users/:username
+
+PATH PARAMETERS
+system
+path
+required
+badge
+path
+required
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v2/systems/:system/badges/:badge/users/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v2/systems/:system/badges/:badge/users/:username
+Revoke system badge
+account:settings
+https://api.rotur.dev
+/v2/systems/:system/badges/:badge/users/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+VERSION
+Legacy /v2 only
+PATH PARAMETERS
+system
+path
+required
+badge
+path
+required
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v2/systems/:system/badges/:badge/users/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Network
+Next
+Guides
+Edit this page on Git

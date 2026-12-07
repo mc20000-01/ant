@@ -1,0 +1,39 @@
+# Playground
+# source: https://rotur.dev/docs/build/playground
+
+API Reference
+Overview
+Playground
+Playground
+
+Sign in for real, see the token you get and what it may do, and make a call with it.
+
+This is a real Sign in with Rotur. Choose what to ask for, approve it in the Rotur window, and you get a token with those permissions. It only asks for things that read, so nothing here can change your account.
+
+Ask for
+account:view View your profile
+validators:generate Make sign-in validators for other apps
+posts:view View posts, saved and scheduled
+friends:view View your friends
+following:view View who you follow
+notifications:view Read and clear your notifications
+files:view Read all your files
+credits:view View your balance and earnings
+Sign in with Rotur
+What just happened
+The docs asked Rotur for a link code: GET /v3/link/code?name=Rotur docs&permissions=….
+You approved the code on rotur.dev, which made a token holding what you allowed.
+The docs collected it: GET /v3/link/user?code=….
+GET /v3/me/abilities showed what the token may do.
+
+rotur.dev/docs is part of Rotur itself, so it signs in the way a device does. Your own app would use the SDK or rotur.dev/auth; the token you get works the same way.
+
+Use it elsewhere in the docs
+
+While this tab is open, every Try it in the API reference sends this token, and the validator walkthrough can make a real validator with it. The token is kept in this tab only. It's never your rotur.dev session.
+
+Previous
+The OriginFS format
+Next
+Account
+Edit this page on Git

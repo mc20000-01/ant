@@ -1,0 +1,89 @@
+# The OriginFS format
+# source: https://rotur.dev/docs/build/originfs
+
+API Reference
+Overview
+The OriginFS format
+The OriginFS format
+
+How files on a Rotur account are stored as OFSF entries, and how to read, write and move them.
+
+Files on a Rotur account are OriginFS entries (OFSF): one array of 14 values per file or folder. originOS, originChats and every app with a files: permission share them. For what each permission reaches, see Files and storage.
+
+An entry
+[".txt", "notes", "origin/(c) users/kit/documents", "hello", null, 0, 0, 1790000000000, 1790000000000, 1790000000000, "", 5, [], "3f9c0b6e5a7d4e21b8c94f1a2d6e7b30"]
+Index	idx	Field	
+0	1	Type	The extension with its dot, or .folder
+1	2	Name	Without the extension
+2	3	Location	The folder it's in, like origin/(c) users/kit/documents
+3	4	Data	The content: text, a data URI for binary, or a folder's child UUIDs
+4	5	Secondary data	Usually null
+5, 6	6, 7	X, Y	Its place on an originOS desktop
+7	8	ID	Unix milliseconds
+8	9	Created	Unix milliseconds
+9	10	Edited	Unix milliseconds
+10	11	Icon	Usually ""
+11	12	Size	In bytes
+12	13	Permissions	Usually []
+13	14	UUID	32 hex characters
+
+idx counts from 1, as OSL does, so in OSL entry[4] is the data.
+
+An entry's path is its location, a slash, then its name and type, all lowercase: origin/(c) users/kit/documents/notes.txt. A folder's path ends in .folder.
+
+Read
+Route	Gives
+GET /v3/files/path-index	{ index, username }: every path and its UUID
+GET /v3/files/by-path/<path>	One entry
+GET /v3/files/by-uuid?uuid=	One entry
+POST /v3/files/by-uuid	{ "uuids": [...] } gives { files: { <uuid>: entry } }
+GET /v3/files/index	Every entry, in one flat array of 14 values each. Data over 50 KB is false, and a folder's children are a JSON string
+GET /v3/files/entries	The same, with all the data
+Write
+
+POST /v3/files takes a list of changes, and applies all of them or none:
+
+command	Does	Send
+UUIDa	Adds an entry	uuid, and dta: the whole 14-value entry, ending in that UUID
+UUIDr	Sets one field	uuid, idx (from 1) and dta, the new value
+UUIDd	Deletes an entry	uuid
+SDK
+OSL
+curl
+const uuid = crypto.randomUUID().replaceAll("-", "");
+const entry = [".txt", "notes", "origin/(c) users/kit/documents", "hello", null, 0, 0, 0, 0, 0, "", 5, [], uuid];
+
+await rotur.files.update([{ command: "UUIDa", uuid, dta: entry }]);
+await rotur.files.update([{ command: "UUIDr", uuid, idx: 4, dta: "hello again" }]);
+You make the UUID: 16 random bytes as hex. An UUIDa with a UUID that already exists changes nothing; use UUIDr.
+A new entry is added to its folder's list of children, so make folders before what goes in them.
+Setting the location, name or type with UUIDr moves or renames the entry.
+Any other payload is an error: 400 for a bad change, 403 for File outside app folder, 413 when storage is full.
+Large and binary files
+
+Keeping a big file inside an entry means sending all of it each time. Its raw bytes have their own route, with the same permissions:
+
+Route	Does
+PUT /v3/files/<uuid>/content	Replaces an existing file's content with the request body, up to 64 MB. Make the entry first with UUIDa. Answers { uuid, size, etag, used_size, available_size }
+GET /v3/files/<uuid>/content	The bytes, with Range, an ETag (the SHA-256) and If-None-Match. Add ?v=<sha256> for a response that can be cached for a year. It may redirect, so follow redirects
+HEAD /v3/files/<uuid>/content	The same headers, no body
+
+The other routes still return the content inside the entry, as text or a data URI.
+
+Your app's folder
+
+With files:app, a token only reaches its app's folder, origin/(c) users/<username>/application data/<folder>, made on the first write. The path index's root names it: /application data/<app ID>@<creator ID> for a Rotur app. A change that touches anything outside it is refused with 403 and nothing in it is applied.
+
+When storage is full
+
+Files count towards the account's one storage allowance, set by its membership. Past it, nothing is removed and changes that free space still work, but one that would use more answers 413:
+
+{ "payload": "Max Upload Size Exceeded", "code": "storage_full", "used_size": 1000000000, "available_size": 0 }
+
+GET /v3/storage/usage shows what uses the allowance.
+
+Previous
+Permissions
+Next
+Playground
+Edit this page on Git

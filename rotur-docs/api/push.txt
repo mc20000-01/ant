@@ -1,0 +1,498 @@
+# Push
+# source: https://rotur.dev/docs/api/push
+
+API Reference
+Apps & Platform
+Push
+Push
+
+Register devices for Web Push, and send push notifications.
+
+How to send and receive push notifications is in Push notifications.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+Devices & setup
+6
+GET
+/v3/notifications/push/check
+Whether a device is registered
+notifications:view +1
+https://api.rotur.dev
+/v3/notifications/push/check
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:view
+notifications:receive
+
+Replaces: GET /v2/notify/check, GET /notify/check
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/push/check" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/notifications/push/devices
+The account's registered devices
+notifications:view
+https://api.rotur.dev
+/v3/notifications/push/devices
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+
+Replaces: GET /v2/notify/endpoints, GET /notify/endpoints
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/push/devices" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/notifications/push/devices
+Register a device's push subscription
+notifications:receive +1
+https://api.rotur.dev
+/v3/notifications/push/devices
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:receive
+notifications:view
+RATE LIMIT
+
+Replaces: POST /v2/notify/register, POST /notify/register
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications/push/devices" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/notifications/push/read
+Lets a sender (a chat server whose user read a channel, say) mark notifications it sent through the notify API read
+notifications:send
+https://api.rotur.dev
+/v3/notifications/push/read
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:send
+RATE LIMIT
+300 a minute
+
+Replaces: POST /v2/notify/read
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications/push/read" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/notifications/push/vapid
+The public key for Web Push subscriptions
+Public
+https://api.rotur.dev
+/v3/notifications/push/vapid
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+
+Replaces: GET /v2/notify/vapid, GET /notify/vapid
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/push/vapid"
+Try request
+DELETE
+/v3/notifications/push/devices/:device_id
+Remove a device
+notifications:receive +1
+https://api.rotur.dev
+/v3/notifications/push/devices/:device_id
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:receive
+notifications:view
+
+Replaces: DELETE /v2/notify/devices/:device_id, DELETE /notify/device/:device_id
+
+PATH PARAMETERS
+device_id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/push/devices/:device_id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Sending & history
+5
+GET
+/v3/notifications/push/log
+Push notifications the account received in the last 30 days
+notifications:view
+https://api.rotur.dev
+/v3/notifications/push/log
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+
+Replaces: GET /v2/notify/log, GET /notify/log
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/push/log" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/notifications/push/log
+Clear that history
+account:settings
+https://api.rotur.dev
+/v3/notifications/push/log
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+
+Replaces: DELETE /v2/notify/log
+
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/push/log" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/notifications/push/users
+Send to several people
+notifications:send
+https://api.rotur.dev
+/v3/notifications/push/users
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:send
+RATE LIMIT
+
+Replaces: POST /v2/notify/users, POST /v2/notify, POST /v2/notify/, POST /notify/
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications/push/users" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/notifications/push/users/:username
+Send a push notification to someone
+notifications:send
+https://api.rotur.dev
+/v3/notifications/push/users/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:send
+RATE LIMIT
+
+Replaces: POST /v2/notify/users/:username, POST /notify/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications/push/users/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/notifications/push/sources/:source/users
+Who your source can reach
+notifications:view
+https://api.rotur.dev
+/v3/notifications/push/sources/:source/users
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+
+Replaces: GET /v2/notify/sources/:source/users, GET /notify/:source/users
+
+PATH PARAMETERS
+source
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/push/sources/:source/users" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Senders & muting
+8
+GET
+/v3/notifications/allowed-senders
+Who may send the account push notifications
+notifications:view +1
+https://api.rotur.dev
+/v3/notifications/allowed-senders
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:view
+notifications:receive
+
+Replaces: GET /v2/notify/allowed, GET /notify/allowed
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/allowed-senders" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/notifications/blocked-senders
+Senders and sources the account has muted
+notifications:view
+https://api.rotur.dev
+/v3/notifications/blocked-senders
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+
+Replaces: GET /v2/notify/blocked, GET /notify/blocked
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/blocked-senders" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/notifications/allowed-senders/:username
+Allow a sender
+notifications:receive +1
+https://api.rotur.dev
+/v3/notifications/allowed-senders/:username
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:receive
+notifications:view
+
+Replaces: PUT /v2/notify/allowed/:username, POST /v2/notify/allowed/:username, POST /notify/allowed/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/notifications/allowed-senders/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/notifications/allowed-senders/:username
+Stop allowing a sender
+notifications:receive +1
+https://api.rotur.dev
+/v3/notifications/allowed-senders/:username
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:receive
+notifications:view
+
+Replaces: DELETE /v2/notify/allowed/:username, DELETE /notify/allowed/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/allowed-senders/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/notifications/blocked-senders/:username
+Mute a sender
+account:settings
+https://api.rotur.dev
+/v3/notifications/blocked-senders/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/notify/blocked/:username, PUT /notify/blocked/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/notifications/blocked-senders/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/notifications/blocked-senders/:username
+Unmute a sender
+account:settings
+https://api.rotur.dev
+/v3/notifications/blocked-senders/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: DELETE /v2/notify/blocked/:username, DELETE /notify/blocked/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/blocked-senders/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/notifications/muted-sources/:source
+Mute a source, such as an app
+account:settings
+https://api.rotur.dev
+/v3/notifications/muted-sources/:source
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/notify/muted-sources/:source
+
+PATH PARAMETERS
+source
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/notifications/muted-sources/:source" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/notifications/muted-sources/:source
+Unmute a source
+account:settings
+https://api.rotur.dev
+/v3/notifications/muted-sources/:source
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: DELETE /v2/notify/muted-sources/:source
+
+PATH PARAMETERS
+source
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/muted-sources/:source" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Limits
+
+The inbox and the push history keep 30 days, and count towards the account's storage. A notification's data (with platform_data) can be at most 4 KB; past that, sending answers 413 with the code notification_too_large.
+
+One account, with its sub accounts, can leave another at most 100 notifications a day. Past that, a push the person allowed is still delivered but isn't kept, and POST /v3/notifications answers 429 with the code notification_limit. Rotur's own notification services aren't limited.
+
+A muted sender or source gets a normal answer, but nothing is pushed or kept. When a server sends on someone's behalf with data.from, muting either of them keeps it out, and the inbox and push history show the server as via (sender in the push history). Rotur's own sources, rotur, rotur.dev and every group_ source, can't be muted, and only Rotur's notification services can send with them or as the rotur account; anyone else gets 403 with the code rotur_source. An app that sends POST /v3/notifications with someone else as the actor is shown as via. DELETE /v3/notifications with {"from": …} needs account:settings, because it clears the push history too.
+
+Previous
+Notifications
+Next
+Files
+Edit this page on Git

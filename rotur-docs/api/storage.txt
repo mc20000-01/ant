@@ -1,0 +1,165 @@
+# Storage
+# source: https://rotur.dev/docs/api/storage
+
+API Reference
+Apps & Platform
+Storage
+Storage
+
+Key-value storage on the account, one bag per ID.
+
+Each ID is a separate bag of keys, such as one per app or game. See Files and storage.
+
+All
+GET
+PUT
+DELETE
+Collapse all
+GET
+/v3/storage
+Every storage ID the account has, with total usage
+storage:view
+https://api.rotur.dev
+/v3/storage
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:view
+
+Replaces: GET /v2/storage
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/storage" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/storage
+Clear all storage
+storage:delete
+https://api.rotur.dev
+/v3/storage
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:delete
+
+Replaces: DELETE /v2/storage
+
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/storage" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/storage/:id
+Every key under an ID
+storage:view
+https://api.rotur.dev
+/v3/storage/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:view
+
+Replaces: GET /v2/storage/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/storage/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/storage/:id
+Set one key, as {key, value}
+storage:manage
+https://api.rotur.dev
+/v3/storage/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:manage
+
+Replaces: PUT /v2/storage/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/storage/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "id": "my-game", "data": { "level": 3 } }
+Try request
+DELETE
+/v3/storage/:id
+Delete one key, or every key without one
+storage:delete
+https://api.rotur.dev
+/v3/storage/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:delete
+
+Replaces: DELETE /v2/storage/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/storage/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/storage/usage
+Usage and quota
+storage:view
+https://api.rotur.dev
+/v3/storage/usage
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+storage:view
+
+Replaces: GET /v2/storage/usage
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/storage/usage" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Files
+Next
+Network
+Edit this page on Git

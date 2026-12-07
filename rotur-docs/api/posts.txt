@@ -1,0 +1,1183 @@
+# Posts
+# source: https://rotur.dev/docs/api/posts
+
+API Reference
+Social & Claw
+Posts
+Posts
+
+Claw posts, replies, feeds, likes, pounces, bookmarks and polls.
+
+Claw's posts. Reading public posts needs no token; acting on them needs the matching posts: permission. See Posting to Claw.
+
+All
+GET
+POST
+PUT
+PATCH
+DELETE
+Collapse all
+Posts & replies
+13
+GET
+/v3/posts
+The public feed, newest first
+Public
+https://api.rotur.dev
+/v3/posts
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/posts, GET /feed
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts"
+Try request
+POST
+/v3/posts
+Post, or reply with reply_to
+posts:create
+https://api.rotur.dev
+/v3/posts
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:create
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/posts
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{
+  "id": "Qx7bT2mN9pLs",
+  "user": "kit",
+  "content": "Hello from my app",
+  "timestamp": 1790000000000,
+  "os": "Sketchpad",
+  "author": { "id": "7ebdf483-…", "username": "kit", "display_name": "Kit", "avatar_url": "https://avatars.rotur.dev/kit", "tier": "Free" },
+  "like_count": 0,
+  "reply_count": 0,
+  "repost_count": 0,
+  "view_count": 0,
+  "pounce_count": 0,
+  "viewer": { "liked": false, "reposted": false, "bookmarked": false, "voted": false, "pounced": false, "disliked": false },
+  "reply_to": null
+}
+Try request
+GET
+/v3/posts/:id
+One post
+Public
+https://api.rotur.dev
+/v3/posts/:id
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/posts/:id, GET /get_post
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/:id"
+Try request
+PATCH
+/v3/posts/:id
+Edit a post
+posts:manage
+https://api.rotur.dev
+/v3/posts/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:manage
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: PATCH /v2/posts/:id, GET /edit_post
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/posts/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id
+Delete a post
+posts:delete
+https://api.rotur.dev
+/v3/posts/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:delete
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/posts/:id, GET /delete
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/posts/attachments
+Stores one image or video for a post and returns its public address
+posts:create
+https://api.rotur.dev
+/v3/posts/attachments
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:create
+RATE LIMIT
+20 a minute
+STANDING
+Good standing
+
+Replaces: POST /v2/attachments
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/attachments" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/posts/limits
+How long posts can be, and other limits
+Public
+https://api.rotur.dev
+/v3/posts/limits
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/limits, GET /limits
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/limits"
+Try request
+GET
+/v3/posts/search
+Search posts
+Public
+https://api.rotur.dev
+/v3/posts/search
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+20 a minute (60 with a token)
+
+Replaces: GET /v2/posts/search, GET /search_posts
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/search"
+Try request
+GET
+/v3/posts/top
+The most liked posts lately
+Public
+https://api.rotur.dev
+/v3/posts/top
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+20 a minute (60 with a token)
+
+Replaces: GET /v2/posts/top, GET /top_posts
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/top"
+Try request
+GET
+/v3/posts/:id/replies
+A page of the replies directly to a post
+Public
+https://api.rotur.dev
+/v3/posts/:id/replies
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/posts/:id/replies
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/:id/replies"
+Try request
+POST
+/v3/posts/:id/replies
+Reply to a post
+posts:reply
+https://api.rotur.dev
+/v3/posts/:id/replies
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:reply
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/posts/:id/replies
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/:id/replies" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/posts/:id/thread
+A post with the conversation around it
+Public
+https://api.rotur.dev
+/v3/posts/:id/thread
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/posts/:id/thread
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/posts/:id/thread"
+Try request
+DELETE
+/v3/posts/:id/replies/:reply_id
+Lets a reply's author, or the author of the post it answers or of its conversation, take it down
+posts:delete
+https://api.rotur.dev
+/v3/posts/:id/replies/:reply_id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:delete
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/posts/:id/replies/:reply_id, GET /delete_reply
+
+PATH PARAMETERS
+id
+path
+required
+reply_id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/replies/:reply_id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Reactions & actions
+15
+POST
+/v3/posts/impressions
+Record what was on screen, for Claw's own apps
+posts:view
+https://api.rotur.dev
+/v3/posts/impressions
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/impressions
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/impressions" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v3/posts/:id/bookmark
+Bookmark a post
+posts:bookmark
+https://api.rotur.dev
+/v3/posts/:id/bookmark
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:bookmark
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: PUT /v2/posts/:id/bookmark, GET /bookmark
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/posts/:id/bookmark" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id/bookmark
+Remove a bookmark
+posts:bookmark
+https://api.rotur.dev
+/v3/posts/:id/bookmark
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:bookmark
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/posts/:id/bookmark, GET /unbookmark
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/bookmark" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/posts/:id/dislike
+Rate post
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/dislike
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: PUT /v2/posts/:id/dislike
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/posts/:id/dislike" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id/dislike
+Rate post
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/dislike
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: DELETE /v2/posts/:id/dislike
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/dislike" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/posts/:id/like
+Like a post
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/like
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: PUT /v2/posts/:id/like
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/posts/:id/like" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "Post rated successfully", "likes": ["kit"] }
+Try request
+DELETE
+/v3/posts/:id/like
+Take a like back
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/like
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: DELETE /v2/posts/:id/like
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/like" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/posts/:id/pin
+Pin a post to your profile
+posts:manage
+https://api.rotur.dev
+/v3/posts/:id/pin
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:manage
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: PUT /v2/posts/:id/pin, GET /pin_post
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/posts/:id/pin" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id/pin
+Unpin it
+posts:manage
+https://api.rotur.dev
+/v3/posts/:id/pin
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:manage
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: DELETE /v2/posts/:id/pin, GET /unpin_post
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/pin" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/posts/:id/pounce
+Pounce a post
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/pounce
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: PUT /v2/posts/:id/pounce
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/posts/:id/pounce" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id/pounce
+Take a pounce back
+posts:like
+https://api.rotur.dev
+/v3/posts/:id/pounce
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: DELETE /v2/posts/:id/pounce
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/pounce" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/posts/:id/repost
+Repost
+posts:repost
+https://api.rotur.dev
+/v3/posts/:id/repost
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:repost
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/posts/:id/repost, GET /repost
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/:id/repost" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/posts/:id/repost
+Takes back the caller's plain repost of a post
+posts:repost
+https://api.rotur.dev
+/v3/posts/:id/repost
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:repost
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/posts/:id/repost
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/posts/:id/repost" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/posts/:id/views
+Count a view, for Claw's own apps
+posts:view
+https://api.rotur.dev
+/v3/posts/:id/views
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/posts/:id/views, GET /view
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/:id/views" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/posts/:id/poll/votes
+Vote in a poll
+posts:vote
+https://api.rotur.dev
+/v3/posts/:id/poll/votes
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:vote
+RATE LIMIT
+60 a minute
+STANDING
+Not suspended
+
+Replaces: POST /v2/posts/:id/poll/votes, GET /vote_poll
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/posts/:id/poll/votes" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Feeds & profiles
+4
+GET
+/v3/feed/following
+Posts from people the account follows
+posts:view
+https://api.rotur.dev
+/v3/feed/following
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/feed/following, GET /following_feed
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/feed/following" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/feed/for-you
+Suggested posts
+Public
+https://api.rotur.dev
+/v3/feed/for-you
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/feed/for-you
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/feed/for-you"
+Try request
+GET
+/v3/users/:username/posts
+Someone's posts, pinned first
+Public
+https://api.rotur.dev
+/v3/users/:username/posts
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/posts
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/posts"
+Try request
+GET
+/v3/users/:username/replies
+A profile's Replies tab, newest first
+Public
+https://api.rotur.dev
+/v3/users/:username/replies
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/replies
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/replies"
+Try request
+Claw preferences
+11
+GET
+/v3/me/claw/bookmarks
+Your bookmarks
+posts:view
+https://api.rotur.dev
+/v3/me/claw/bookmarks
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:view
+
+Replaces: GET /v2/me/bookmarks, GET /bookmarks
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/bookmarks" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/claw/early-access
+Says whether the caller has opted in to claw's early access, and whether their activity is being used to personalise claw
+account:settings +1
+https://api.rotur.dev
+/v3/me/claw/early-access
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+account:settings
+posts:view
+
+Replaces: GET /v2/me/claw/early-access
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/early-access" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/claw/personalisation
+Says whether the caller has personalisation on, and whether claw is actually personalised for them now
+account:settings +1
+https://api.rotur.dev
+/v3/me/claw/personalisation
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+account:settings
+posts:view
+
+Replaces: GET /v2/me/claw/personalisation
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/personalisation" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/claw/pounces
+Says how many pounces the caller has left today
+posts:like +1
+https://api.rotur.dev
+/v3/me/claw/pounces
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+posts:like
+posts:view
+
+Replaces: GET /v2/me/pounces
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/pounces" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/claw/scheduled-posts
+Your posts waiting to be published
+posts:view
+https://api.rotur.dev
+/v3/me/claw/scheduled-posts
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:view
+
+Replaces: GET /v2/me/scheduled-posts, GET /scheduled
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/scheduled-posts" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/claw/show-fewer
+Authors and posts you asked to see less of
+posts:like
+https://api.rotur.dev
+/v3/me/claw/show-fewer
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/me/claw/show-fewer
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/show-fewer" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/claw/not-interested/:id
+Not interested in a post
+posts:like
+https://api.rotur.dev
+/v3/me/claw/not-interested/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+
+Replaces: PUT /v2/me/claw/not-interested/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/claw/not-interested/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/claw/not-interested/:id
+Undo that
+posts:like
+https://api.rotur.dev
+/v3/me/claw/not-interested/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/me/claw/not-interested/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/claw/not-interested/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/me/claw/scheduled-posts/:id
+Drops one of your posts before it's published
+posts:manage
+https://api.rotur.dev
+/v3/me/claw/scheduled-posts/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:manage
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/me/scheduled-posts/:id, GET /cancel_scheduled
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/claw/scheduled-posts/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/claw/show-fewer/:username
+See fewer posts from someone
+posts:like
+https://api.rotur.dev
+/v3/me/claw/show-fewer/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+
+Replaces: PUT /v2/me/claw/show-fewer/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/claw/show-fewer/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/claw/show-fewer/:username
+Undo that
+posts:like
+https://api.rotur.dev
+/v3/me/claw/show-fewer/:username
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+posts:like
+RATE LIMIT
+60 a minute
+
+Replaces: DELETE /v2/me/claw/show-fewer/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/claw/show-fewer/:username" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Replies
+
+Replies are posts with reply_to set. A post on /v3 carries counts, not its replies: reply_count also counts replies the caller isn't shown, so it can be more than they can read. Show the replies you were given, not reply_count.
+
+GET /v3/posts/:id/replies reads them, as {items, next_cursor, sort}, with next_cursor null when that's all of them. GET /v3/posts/:id/thread gives the same set as replies.items, next to ancestors and the post itself.
+
+Previous
+Signing
+Next
+Friends
+Edit this page on Git

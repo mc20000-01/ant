@@ -1,0 +1,83 @@
+# A live friends list
+# source: https://rotur.dev/docs/tutorials/live-friends-list
+
+Guides
+Tutorials
+A live friends list
+A live friends list
+
+Show which of someone's friends are online right now with Rotur's status socket, and keep it right when connections drop.
+
+Presence is what Rotur already knows: who is online, what they're doing, and what they're playing. Your app can watch the people on a profile or a member list and keep them up to date, without asking again and again.
+
+1. Connect
+
+A socket signs in as the person, so connect it while they're signed in, even if you never set a status.
+
+SDK
+const { user_id, username } = await rotur.connectSocket();
+
+The socket is at wss://api.rotur.dev/v3/status/ws. The SDK reconnects by itself and sends a heartbeat every 25 seconds, which is the reason to use it rather than the raw socket.
+
+A token that can only read the public profile can't sign in to the socket. If it refuses, check what the token holds with /v3/me/abilities.
+
+2. Get the list to watch
+
+Friends come from the account, or from your own list if it's your app's:
+
+SDK
+const { friends } = await rotur.friends.list();     // needs friends:view
+rotur.socket.watch(friends.map((f) => f.username ?? f.id));
+
+socket.watch() is in rotur-sdk 3.13 and later. watch takes usernames or IDs, and one connection can watch up to 100 people; past that Rotur answers watch limit reached. For a longer list, watch the ones on screen and unwatch the ones that scrolled away.
+
+3. Draw what arrives
+
+Rotur answers watch_ok with each person as they are now, then sends status_update when their presence, status or activities change.
+
+SDK
+rotur.socket.on("watch_ok", (msg) => {
+  setPerson(msg);                       // one person, as they are now
+});
+
+rotur.socket.on("status_update", (msg) => {
+  if (msg.room) return;                 // this one came from a room you share
+  setPerson(msg);                       // { user_id, username, presence, status, activities }
+});
+
+presence is one of online, idle, dnd and offline. Someone who is invisible looks offline, and you only hear about people whose presence you're allowed to see: anyone else is simply left out of watch_ok, the same way a name that doesn't exist is.
+
+Draw the dot from presence and the line under it from status, and a change arrives in the same message, so there's nothing to re-fetch.
+
+4. Set a status yourself
+
+The same connection sets the person's own status, which is worth doing while they're in your app: a friends list that shows you offline while you're using it is a bug someone will report.
+
+SDK
+rotur.socket.setStatus("Building something", "online");
+rotur.socket.setPlaying("My Game", { title: "Level 3", status: "In-game", url: "https://mygame.example" });
+
+Setting a status needs status:update or account:profile. Activities are only set over the socket, and setPlaying and setMusic are shortcuts for one:
+
+SDK
+rotur.socket.setMusic("My Player", { title: "Song", artist: "Artist", start: Date.now(), end: Date.now() + 180000 });
+rotur.socket.removeActivity("my-game");
+
+The activity's id is yours, and removeActivity takes it down; the card shows a timer while start and end say so, so a song and a level take the same shape.
+
+5. Survive a dropped connection
+
+A socket that reconnects is not a socket that's still watching the same people. The SDK watches everyone again when it reconnects, so what you have to keep is your own state, not theirs:
+
+Keep the list of who you're watching, so you can watch() again with it if you ever make a new connection.
+Treat offline and "not connected" as different things. Before watch_ok arrives you don't know, and a list that shows everyone offline for the first second looks broken.
+When the tab is hidden, keep the socket and stop drawing. Every presence change doesn't need to repaint a list nobody's looking at.
+Without the socket
+
+If you only need one person's status once, GET /v3/status/live?name=kit reads it, and PUT /v3/status/live sets yours. That's a page load, not a live list: for a list that stays right, the socket is the only way that doesn't hammer the API.
+
+Previous
+Sign in on a TV
+Next
+Sign-in button
+Edit this page on Git

@@ -1,0 +1,89 @@
+# Subscriptions and refunds
+# source: https://rotur.dev/docs/build/subscriptions
+
+Guides
+Money
+Subscriptions and refunds
+Subscriptions and refunds
+
+Charge credits every day, week, month or year from one approval, and refund payments.
+
+A subscription is a payment request with recurring. The person approves it once in Rotur's window, and Rotur charges the same amount, to the same people, every period until someone cancels.
+
+Start one
+
+Make the request on your server, then open it in their browser with rotur.pay(request), as for a one-off payment.
+
+curl
+OSL
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/payment-requests" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"payer": "<their Rotur ID>", "to": "kit", "amount": 10, "note": "Hosting: starter plan",
+       "reference": "server-7", "recurring": {"interval": "month", "interval_count": 1}}'
+
+interval is day, week, month or year. interval_count is from 1 up to a year: 365 days, 52 weeks, 12 months or 1 year. The first period is paid when they approve, and the window shows when it renews. A monthly period keeps its day of the month, or takes the month's last day when that month is shorter.
+
+When they approve, your webhook gets payment.completed and subscription.created, both carrying the subscription ID. Store it against your reference.
+
+Renewals
+
+Each renewal is charged shortly after current_period_end. When it's paid you get payment.completed and subscription.renewed.
+
+If it can't be paid, the subscription becomes past_due, you get subscription.past_due, and the person is told. Rotur tries again after 1 day, then 2 more days, then 2 more. They can also pay straight away on rotur.dev. If the last try fails, it ends with cancel_reason: payment_failed. A renewal paid late starts a new period from that day, so nobody pays for time that has already gone.
+
+Ending
+
+status is active, past_due or canceled. When one ends you get subscription.canceled with a cancel_reason:
+
+cancel_reason	Why
+payer	They cancelled on rotur.dev
+app	You cancelled it
+payment_failed	The last renewal try failed
+account_deleted	The payer's account was deleted or banned from Rotur
+app_unavailable	Your app was deleted or suspended
+access_denied	They can no longer use your app, for example because you banned them
+recipient_unavailable	Someone being paid can no longer be paid
+
+Cancel from your server. With no body it ends now; at_period_end lets it run to current_period_end:
+
+curl
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/subscriptions/$SUB/cancel" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" -d '{"at_period_end": true}'
+
+People see and cancel theirs under Billing on rotur.dev. Their cancel waits for the end of the paid period, and they can undo it until then; you get subscription.updated each time. Ended subscriptions are kept for a year.
+
+Look them up
+Route	
+GET /v3/apps/<app>/subscriptions	A page, { items, next_cursor }, newest first. Filter with ?status, ?reference and ?payer (a username or Rotur ID)
+GET /v3/apps/<app>/subscriptions/<id>	One subscription
+GET /v3/apps/<app>/payments	Payments to your app, newest first: { payments, has_more }. Page with ?before=<created_at>&limit= (up to 100), filter with ?subscription
+GET /v3/apps/<app>/payments/<id>	One payment, with its refunds
+
+With the payer's Sign in with Rotur token instead of your secret, these only show that person's.
+
+{
+  "id": "sub_5f2b8c…", "status": "active", "amount": 10, "note": "Hosting: starter plan", "reference": "server-7",
+  "interval": "month", "interval_count": 1, "payer": { "id": "7ebdf483-…" }, "to": { "id": "1c9e…", "username": "kit" },
+  "created_at": 1790000000000, "current_period_start": 1790000000000, "current_period_end": 1792592000000,
+  "cancel_at_period_end": false, "payment_request": "…", "last_payment_id": "…"
+}
+Refunds
+curl
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/payments/$PAYMENT/refunds" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" -d '{"amount": 5, "reason": "Order never arrived", "idempotency_key": "order-42"}'
+
+Leave out amount to refund everything left of the payment. The credits come back from the people who were paid, in proportion to their shares, so each of them has to be your app's owner or a manager. Refunds need your app's secret, not a token. Sending an idempotency_key again returns the first refund and moves nothing.
+
+The payer is told, and your webhook gets payment.refunded. Refunding doesn't cancel a subscription.
+
+code	Status	Why
+invalid_amount	400	Less than 0.01, or more than is left
+refund_not_allowed	403	Someone who was paid isn't on your app's team
+already_refunded	409	Nothing is left to refund
+insufficient_funds	409	Someone who was paid doesn't have the credits to give back
+payer_unavailable	409	The payer can't be refunded
+Previous
+Payments
+Next
+Files and storage
+Edit this page on Git

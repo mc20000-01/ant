@@ -1,0 +1,39 @@
+# Scratch extensions
+# source: https://rotur.dev/docs/sdk/scratch
+
+SDK
+More
+Scratch extensions
+Scratch extensions
+
+Rotur's extensions for TurboWarp, PenguinMod and other Scratch mods, built from the SDK.
+
+rotur.dev/scratch has Rotur's blocks for TurboWarp, PenguinMod and other Scratch mods. Each extension is one script built from rotur-sdk, so it signs in and calls the API the way the SDK does, and a new SDK release updates them.
+
+Loading them
+
+Load an extension from its address, such as https://rotur.dev/scratch/beam.js. MistWarp runs these without asking; in TurboWarp and other mods, tick Run without sandbox. Signing in needs the page itself. The first block that uses the account opens a dialog over the editor naming the project, and continues once the person presses Continue. If the site isn't signed in, or lacks a permission, rotur.dev's sign-in box opens in the dialog: blocks don't run from a click, so a popup would be blocked.
+
+Each project asks for itself, even when the site is already signed in for another project. After "Not now", the project's blocks act signed out until it runs "ask to allow".
+
+Every extension brings Rotur Core, the blocks about who is signed in, with it. They share one sign-in, one status socket and one Beam connection on the page, whichever script loads first, and all.js loads every extension at once. In MistWarp, which has every extension but Beam built in, a script loads MistWarp's own copy. The permissions a project's blocks use are asked for together at the first sign-in.
+
+The blocks
+
+The extension IDs, block opcodes and argument names are the ones MistWarp's built-in Rotur blocks use, so a project moves between MistWarp and other editors. They are only ever added to, never renamed or removed, and the SDK's tests fail if one changes.
+
+In MistWarp's code mode a block is a call named after its extension and opcode, with its arguments in the order the block shows them:
+
+roturBeam.whenTextReceived();
+say roturBeam.lastText();
+roturBeam.sendText(rotur.myUsername(), roturBeam.lastTextDevice());
+
+Editors that build the blocks in can import the same tables from the SDK:
+
+SDK
+import { SCRATCH_SCRIPTS, SHARED_EXTENSIONS, beam } from "rotur-sdk/scratch";
+Previous
+On the server
+Next
+Upgrading the SDK
+Edit this page on Git

@@ -218,6 +218,9 @@ function reply (res, status, type, body, extra = {}) {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*',
     'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+    /* Chrome's Private Network Access check: a page on a public origin may
+       only reach loopback when the preflight says this explicitly. */
+    'access-control-allow-private-network': 'true',
     'cache-control': 'no-store',
     ...extra
   };
@@ -231,6 +234,7 @@ const server = http.createServer((req, res) => {
       'access-control-allow-origin': '*',
       'access-control-allow-headers': '*',
       'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+      'access-control-allow-private-network': 'true',
       'access-control-max-age': '86400'
     });
     return res.end();

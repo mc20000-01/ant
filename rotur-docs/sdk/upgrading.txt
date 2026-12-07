@@ -1,0 +1,36 @@
+# Upgrading the SDK
+# source: https://rotur.dev/docs/sdk/upgrading
+
+SDK
+More
+Upgrading the SDK
+Upgrading the SDK
+
+Moving to rotur-sdk 3.2 from 1.x, 2.x or 3.0.
+
+Apps on Sign in with Rotur (new Rotur({ app }) and signIn()) don't need to change. This is for apps that get an account token with login(), performAuth() or their own popup to rotur.dev/auth. Nothing breaks if you don't move; moving gets you an immediate answer on Cancel, a token that can't be planted by a link, and the sign-in box.
+
+Everyone
+npm install rotur-sdk@^3.2.0.
+Sign in from a click, naming what you use: await rotur.login({ requires: ["validators:generate"] }). Apps not on .rotur.dev that call validators, files or posts must* name them.
+If you keep the token yourself, pick up a redirect on load: const back = await rotur.finishLogin().
+Delete any code that reads ?token= from the address.
+Call rotur.signOut() on sign-out.
+From older versions
+From	Change
+1.x	login({ system }) still works and takes requires and mode. Handle cancelled and popup_closed. Don't key people by the token: use the ID from rotur.me.get() or a validator
+2.x	performAuth({ popupOnly: true }) is performAuth({ mode: "popup" }). A blocked popup now sends the tab to rotur.dev rather than showing a frame
+3.0	new Rotur({ clientId }) is new Rotur({ app }); loggedIn and onAuthChange() are user and onChange(); rotur.payments.* is rotur.pay(); RoturApp comes from rotur-sdk/server
+Pages that sign in as they load
+
+A popup that isn't opened from a click is blocked. Put the sign-in box on the page instead, or show a button.
+
+Electron and custom schemes
+
+rotur.dev only answers http(s) pages. Load the page that signs in over http(s) (a local server works) and use mode: "popup".
+
+Previous
+Scratch extensions
+Next
+OSL
+Edit this page on Git

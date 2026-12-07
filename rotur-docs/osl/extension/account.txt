@@ -1,0 +1,43 @@
+# Account and storage
+# source: https://rotur.dev/docs/osl/extension/account
+
+OSL
+Rotur extension
+Account and storage
+Account and storage
+
+Read and set keys on the signed-in account, and keep your project's data on it.
+
+Account keys
+
+A Rotur account is an object of keys and values. Use these for things that belong to the person everywhere, like a display preference.
+
+Block	
+(get [KEY])	A key, from a copy kept up to date as it changes
+(set [KEY] to [VALUE])	Changes a key. Keys starting with sys. are Rotur's and can't be set
+<key [KEY] exists>	
+(get all keys), (get all values), (get account object)	The whole account
+when account updated	Fires when a key changes
+Project storage
+
+For your project's own data, such as saves and high scores, use storage. Pick an ID once after signing in, and every storage block works inside it, kept apart from other projects.
+
+when authenticated
+set storage id to [my-game]
+set key [highscore] to (score) in storage
+say (get key from storage [highscore])
+Block	
+set storage id to [ID], (storage id), <storage id has been set>	Which bag you're using
+(get key from storage [KEY]), set key [KEY] to [VALUE] in storage	Read and write
+<key [KEY] exists in storage>, delete key [KEY] from storage	
+(get all keys from storage), (get all values from storage), clear storage	
+(storage usage), (storage limit), (storage remaining)	In characters, for this ID
+(account storage usage), (account storage limit), (account storage remaining)	For the whole account
+
+Every storage block asks Rotur, so the person has to be online and signed in.
+
+Previous
+Connect and sign in
+Next
+Messages, friends and mail
+Edit this page on Git

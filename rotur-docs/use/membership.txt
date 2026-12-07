@@ -1,0 +1,29 @@
+# Membership
+# source: https://rotur.dev/docs/use/membership
+
+Use Rotur
+Your account
+Membership
+Membership
+
+What a Rotur membership adds, and how to manage or cancel one.
+
+A membership adds more to every Rotur app: more storage, longer posts, more daily credits and extra profile options. The current plans and what each includes are on rotur.dev/premium.
+
+Joining
+
+Choose a plan on rotur.dev/premium. You pay through Stripe, monthly or yearly. You can also give a membership as a gift; see Store and gifts.
+
+Managing it
+
+Open Membership & billing in your account to change your plan, update your card or cancel. Cancelling keeps the membership until the end of the period you've paid for.
+
+In apps
+
+Apps can ask Rotur which plan you're on, so they can give members their perks. They never see your payment details.
+
+Previous
+Credits
+Next
+Store and gifts
+Edit this page on Git

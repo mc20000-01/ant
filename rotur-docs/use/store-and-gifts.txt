@@ -1,0 +1,33 @@
+# Store and gifts
+# source: https://rotur.dev/docs/use/store-and-gifts
+
+Use Rotur
+Your account
+Store and gifts
+Store and gifts
+
+Cosmetics for your profile, and gifts you can send to anyone.
+
+The store
+
+The store sells cosmetics: frames, backgrounds, wallpapers and other looks for your profile, in credits. Once you own one, wear it from Profile in your account, and swap it whenever you like.
+
+Some cosmetics are limited, and some are made by people on Rotur, who earn credits when you buy them.
+
+Gifts
+
+You can give almost anything to someone else:
+
+A cosmetic. Choose Gift on it in the store and pick who it's for.
+A membership. Choose Gift on the membership page.
+Credits, as a gift code. Make a code worth some credits, with a note and an expiry date, and send the link to anyone. Whoever opens rotur.dev/gift/<code> first claims it.
+
+Apps such as originChats can start a gift for you too. You always confirm it on rotur.dev: the page shows what you pay, who it's for and which site gets the link, and asks for your password.
+
+Gifts you've sent and received are under Gifts. A credit gift nobody has claimed can be cancelled, and the credits come back.
+
+Previous
+Membership
+Next
+Files
+Edit this page on Git

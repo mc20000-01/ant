@@ -1,0 +1,342 @@
+# Notifications
+# source: https://rotur.dev/docs/api/notifications
+
+API Reference
+Apps & Platform
+Notifications
+Notifications
+
+The account's notification inbox and its settings.
+
+The inbox people see in Rotur's apps. It keeps 30 days, and counts towards the account's storage. To reach their devices, and for the daily limit and muting, see Push.
+
+Each notification has its type, and what goes with it beside the usual fields. Three are about plans and invites:
+
+invite_reward: an invite gave the account something, with the same invite object as in GET /v3/gifts/pending. Its actor is the friend for friend and the inviter for welcome; milestone and cosmetic have none.
+plan_reward: a plan gave the account something, with reason: pro_credits for Pro's credits for a paid month (with credits), or earned_plus for an earned week of Plus (with plus_days and plan_ends_at, when that Plus ends). It has no actor.
+plan_ending: a gifted plan, or Plus from invites, ends in two days, with tier and ends_at. It's sent once for each plan period.
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+Inbox
+7
+GET
+/v3/notifications
+The inbox, newest first, from the last 30 days by default
+notifications:view
+https://api.rotur.dev
+/v3/notifications
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/notifications, GET /notifications
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/notifications
+Put a notification in someone's inbox
+notifications:send
+https://api.rotur.dev
+/v3/notifications
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:send
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/notifications
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/notifications
+Clear the inbox, or with {"from": "<username>"} what one account sent or relayed
+notifications:view
+https://api.rotur.dev
+/v3/notifications
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/notifications, DELETE /notifications
+
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/notifications/:id
+Delete one
+notifications:view
+https://api.rotur.dev
+/v3/notifications/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/notifications/:id, DELETE /notifications/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/notifications/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/notifications/read
+Mark several read
+notifications:view
+https://api.rotur.dev
+/v3/notifications/read
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/notifications/read, POST /notifications/read
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/notifications/read" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/notifications/unread-count
+How many are unread
+notifications:view
+https://api.rotur.dev
+/v3/notifications/unread-count
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/notifications/unread-count
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/notifications/unread-count" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/notifications/:id/read
+Mark one read
+notifications:view
+https://api.rotur.dev
+/v3/notifications/:id/read
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/notifications/:id/read, PUT /notifications/:id/read
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/notifications/:id/read" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Preferences & quiet hours
+6
+GET
+/v3/me/claw/notifications
+Which Claw milestones and recaps the account gets
+notifications:view +1
+https://api.rotur.dev
+/v3/me/claw/notifications
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+notifications:view
+account:settings
+
+Replaces: GET /v2/me/claw/notifications
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/claw/notifications" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/claw/notifications
+Turn them on or off
+account:settings
+https://api.rotur.dev
+/v3/me/claw/notifications
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/me/claw/notifications
+
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/claw/notifications" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/me/notifications/preferences
+Which kinds of notification the account gets
+notifications:view
+https://api.rotur.dev
+/v3/me/notifications/preferences
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+
+Replaces: GET /v2/me/notifications/preferences
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/notifications/preferences" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/notifications/preferences
+Change them
+account:settings
+https://api.rotur.dev
+/v3/me/notifications/preferences
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/me/notifications/preferences
+
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/notifications/preferences" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/me/notifications/quiet-hours
+The account's quiet hours
+notifications:view
+https://api.rotur.dev
+/v3/me/notifications/quiet-hours
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+notifications:view
+
+Replaces: GET /v2/me/notifications/quiet-hours
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/notifications/quiet-hours" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/notifications/quiet-hours
+Change them
+account:settings
+https://api.rotur.dev
+/v3/me/notifications/quiet-hours
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/me/notifications/quiet-hours
+
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/notifications/quiet-hours" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Previous
+Apps
+Next
+Push
+Edit this page on Git

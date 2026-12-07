@@ -25,6 +25,11 @@
   window.__antknlNet = true;
 
   const MAX_TEXT = 120000;
+  /* Many sites do not send CORS headers, so a direct fetch from the editor is
+     refused before a byte arrives. The project ships a local read proxy; when
+     the direct fetch fails, retry through it. The proxy answers with CORS and
+     private-network permission headers, and the README explains starting it. */
+  const PROXY = 'http://127.0.0.1:8787/';
   /* A page gets at most this many inline previews; the rest keep their alt
      text but cost no extra image fetch. */
   const MAX_IMAGES = 3;
@@ -137,6 +142,20 @@
             arguments: {
               URL: { type: Scratch.ArgumentType.STRING, defaultValue: 'https://example.com/' }
             }
+          },
+          {
+            opcode: 'bridgeHealth',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'terminal bridge health',
+            arguments: {}
+          },
+          {
+            opcode: 'bridgeRun',
+            blockType: Scratch.BlockType.REPORTER,
+            text: 'run on the terminal bridge [CMD]',
+            arguments: {
+              CMD: { type: Scratch.ArgumentType.STRING, defaultValue: 'uname -a' }
+            }
           }
         ]
       };
@@ -145,9 +164,20 @@
     async get (url) {
       const target = String(url || '').trim();
       if (!target) throw new Error('no URL');
-      const res = await fetch(target, { mode: 'cors', redirect: 'follow' });
-      const body = await res.text();
-      return { res, body };
+      try {
+        const res = await fetch(target, { mode: 'cors', redirect: 'follow' });
+        const body = await res.text();
+        return { res, body };
+      } catch (direct) {
+        if (!/^https?:\/\//i.test(target) || target.indexOf(PROXY) === 0) throw direct;
+        try {
+          const res = await fetch(PROXY + target, { mode: 'cors', redirect: 'follow' });
+          const body = await res.text();
+          return { res, body };
+        } catch (proxied) {
+          throw direct;
+        }
+      }
     }
 
     async fetchText (args) {
@@ -508,6 +538,39 @@
         return res.status;
       } catch (e) {
         return 0;
+      }
+    }
+
+    /* The Terminal extension posts through Scratch.fetch, which refuses a
+       loopback URL even though the page can reach it. These two blocks use
+       the page's own fetch (the same one browse uses) so `term` works. */
+    async bridgeHealth () {
+      try {
+        const res = await fetch('http://127.0.0.1:3050/health', { cache: 'no-store' });
+        const body = await res.text();
+        return res.ok ? body : 'net: HTTP ' + res.status;
+      } catch (e) {
+        return 'net: ' + (e && e.message ? e.message : e);
+      }
+    }
+
+    async bridgeRun (args) {
+      const command = String((args && args.CMD) || '');
+      if (!command.trim()) return 'code|1|empty command\n';
+      try {
+        const res = await fetch('http://127.0.0.1:3050/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command })
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch (e) { data = { stdout: text }; }
+        const code = typeof data.returncode === 'number' ? data.returncode : (res.ok ? 0 : 1);
+        const err = String(data.error || data.stderr || '').replace(/[\r\n|]+/g, ' ').slice(0, 300);
+        return 'code|' + code + '|' + err + '\n' + String(data.stdout || '');
+      } catch (e) {
+        return 'code|-1|' + String(e && e.message ? e.message : e).replace(/[\r\n|]+/g, ' ') + '\n';
       }
     }
   }

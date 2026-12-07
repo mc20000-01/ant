@@ -1,0 +1,43 @@
+# Choose a sign-in
+# source: https://rotur.dev/docs/build/choose-a-sign-in
+
+Guides
+Get started
+Choose a sign-in
+Choose a sign-in
+
+Rotur has a few ways to sign people in. Here's which one fits what you're building.
+
+There are two kinds of sign-in, for two different jobs.
+
+Sign in with Rotur is for apps other people use. It's OAuth 2.0 underneath, and it's tied to your Rotur App, so Rotur enforces your bans, its age checks and parents' choices, and your app gets a users list, badges, reports and webhooks.
+
+Account tokens are for acting on an account directly: Rotur's own clients, tools you run on your own account, and devices that can't show a web page. They hold the permissions the person picks, and aren't tied to an app.
+
+Sign in with Rotur
+Way	Best for	Read
+The SDK's signIn()	Web apps in JavaScript	Quickstart
+signin.js	Any website, with one script tag	Sign-in button
+OAuth 2.0 with PKCE	Desktop apps, games, servers, any language	OAuth
+A link code with your app's client_id	TVs, consoles and command-line tools that can't open a browser	Sign in with Rotur by code
+Account tokens
+Way	Best for	Read
+The SDK's login()	Web pages that want a token with chosen permissions	Sign-in modes
+rotur.dev/auth by hand	The same, without the SDK	Sign-in modes
+A link code	TVs, consoles, command-line tools, OSL programs	Link a device
+Token Manager	Scripts on your own account	Tokens
+Side by side
+	Sign in with Rotur	Account token
+Needs a Rotur App	Yes	No
+What it can do	The permissions the person gives	The permissions the person gives
+How long it lasts	An hour, renewed until they sign out or leave your app	Until it's revoked, deleted or expires
+Rotur enforces your bans, age checks and parents' choices	Yes	No
+Users list, badges, reports, webhooks	Yes	No
+
+If you're building for other people, use Sign in with Rotur. The Developer Terms ask you to.
+
+Previous
+Tutorials
+Next
+Know who is calling
+Edit this page on Git

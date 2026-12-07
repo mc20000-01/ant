@@ -1,0 +1,46 @@
+# Signals
+# source: https://rotur.dev/docs/build/signals
+
+Guides
+Running an app
+Signals
+Signals
+
+Declare what your app does, and ask Rotur before messages and purchases, so parents' choices and teen defaults apply.
+
+Rotur handles age, parental controls and teen defaults, so your app never needs to know anyone's age. For that to work you do two things: declare what your app does, and ask a signal before someone messages or spends.
+
+Declarations
+
+The owner sets these on the app's Safety page. New apps declare nothing.
+
+Declaration	Turn on if	Then
+People can talk (communication)	People message each other	The message signal works, and parents' message limits apply
+Adults only (mature)	Content only adults should see	Under-18s, and anyone without a date of birth, can't sign in
+Spending (spending)	People spend credits or money	The purchase signal works, and parents' spending limits apply
+
+Update them before you add chat, mature content or payments. Only an owner known to be 18 or over can declare mature content.
+
+Asking
+
+A signal answers yes, or no with a sentence to show:
+
+{ "allowed": false, "code": "settings", "reason": "Rotur settings don't allow this message." }
+
+It never says whether anyone is a child, or whose setting said no. Show reason, and don't offer a way round it. Both people must be your users, and each signal needs its declaration (otherwise 409 with declaration_required).
+
+SDK
+curl
+const may = await app.signals.message("kit", "juniper");
+if (!may.allowed) return show(may.reason);
+Signal	code when no
+Message	banned (sender can't use your app), unavailable (recipient can't), blocked, settings
+Purchase	unavailable, settings
+
+For purchases, currency is credits or money. record: true counts an allowed credit purchase towards a parent's monthly limit, so send it when you're about to complete it. Money is refused whenever a parent has set any spending limit.
+
+Previous
+Reports
+Next
+Developer Terms
+Edit this page on Git

@@ -1,0 +1,88 @@
+# Rotur Connect
+# source: https://rotur.dev/docs/build/connect
+
+Guides
+Social
+Rotur Connect
+Rotur Connect
+
+Put a port on your computer at a public or private link, and reach the computer's shell and files from the browser, with the rotur CLI.
+
+Rotur Connect puts a port on your computer at a link like https://connect.rotur.dev/p/kit/dev/. You run rotur connect on the computer, then manage its forwards, shell and files at connect.rotur.dev.
+
+Set up
+
+rotur is the Rotur CLI, @rotur/cli on npm. It needs Node.js 18 or newer.
+
+npm install -g @rotur/cli
+rotur login      # shows a code to approve at rotur.dev/link
+rotur connect    # keeps this computer online until you stop it
+rotur connect --port 3000 --public --forward-name dev
+#   ✓ https://connect.rotur.dev/p/kit/dev → localhost:3000
+Option	Does
+-p, --port <port>	Forwards this local port once connected
+--public	Makes that forward open to anyone with the link
+--forward-name <name>	Names that forward. Its address is made from the name
+-n, --name <name>	This computer's name on the dashboard
+--shell, --no-shell	Lets the dashboard open a shell here, or stops it
+--files, --no-files	Lets the dashboard browse and send files here, or stops it
+-s, --server <url>	Another hub. Defaults to ROTUR_CONNECT_URL, then wss://connect.rotur.dev/ws
+--json	One JSON event per line instead of text
+
+Shell and file access start off, and only the computer itself can turn them on. Its choices and its device ID are kept in ~/.config/rotur/connect.json. Forwards are kept by connect.rotur.dev, so they come back when the computer reconnects. Files sent to it from another device go into its Downloads folder.
+
+Forwards
+
+A forward is /p/<username>/<name>/ on connect.rotur.dev. That prefix comes off before the request reaches your port: /p/kit/dev/api/users?q=1 arrives as /api/users?q=1. HTTP and WebSockets both work.
+
+Public forwards open for anyone with the link.
+Private forwards, the default, open only for you and people you share the computer with. In a browser they sign in to connect.rotur.dev. Anything else sends Authorization: Bearer with a Rotur token, or a validator for the key rotur-connect. Tokens in the address are refused.
+curl
+OSL
+curl https://connect.rotur.dev/p/kit/dev/api/health -H "Authorization: Bearer $ROTUR_TOKEN"
+
+Authorization and cookie headers are taken off in both directions, so the app on your port never sees anyone's Rotur token.
+
+To share a computer, open its Access tab on the dashboard and pick a Rotur account. Forwards, the shell and files are granted separately, and you can change or remove them there.
+
+When a forward can't answer, connect.rotur.dev does:
+
+Status	Why
+401	It's private, and the caller isn't signed in as someone allowed
+404	Nothing is forwarded at that address
+429	The owner is out of bandwidth
+502	The computer is offline, dropped off, or nothing is listening on the port
+504	The app on the port took more than a minute to answer
+Bandwidth
+
+Traffic through your forwards counts against your plan, by UTC day and month:
+
+Plan	A day	A month
+Free and Lite	1 GB	10 GB
+Plus	10 GB	100 GB
+Pro	50 GB	1,000 GB
+From a web page
+
+A page can host ports of its own, with no computer. https://connect.rotur.dev/sdk.js sets RoturConnect:
+
+HTML
+<script src="https://connect.rotur.dev/sdk.js"></script>
+<script type="module">
+  const rc = await RoturConnect.connect({ token, server: "wss://connect.rotur.dev/ws" });
+
+  rc.serve(8080, {
+    fetch: (request) => new Response(`Hello from ${new URL(request.url).pathname}`),
+    websocket: (socket) => (socket.onmessage = (event) => socket.send(`echo:${event.data}`)),
+  });
+
+  const forward = await rc.forward.add(rc.deviceId, 8080, { name: "browser-app", public: true });
+  console.log(forward.url);
+</script>
+
+The tab counts as a device on the dashboard. rc.forward.update(id, { name, public, port }) and rc.forward.remove(id) change its forwards, and rc.close() disconnects.
+
+Previous
+Embeds
+Next
+Migrate from systems
+Edit this page on Git

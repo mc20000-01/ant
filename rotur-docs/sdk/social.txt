@@ -1,0 +1,30 @@
+# Social
+# source: https://rotur.dev/docs/sdk/social
+
+SDK
+JavaScript SDK
+Social
+Social
+
+Posts, replies, friends, following and notifications in the SDK.
+
+Posts
+Friends
+Following
+Notifications
+const post = await rotur.posts.create("Hello from the SDK!");
+await rotur.posts.reply(post.id, "Nice post!");
+await rotur.posts.like(post.id);
+await rotur.posts.repost(post.id);
+const feed = await rotur.posts.feed(100, 0);
+const results = await rotur.posts.search("query");
+
+Profiles carry follower and following counts. Rotur doesn't publish who follows whom.
+
+Routes: Posts, Friends, Following, Notifications.
+
+Previous
+Account
+Next
+Economy
+Edit this page on Git

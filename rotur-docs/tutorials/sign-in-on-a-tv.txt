@@ -1,0 +1,75 @@
+# Sign in on a TV
+# source: https://rotur.dev/docs/tutorials/sign-in-on-a-tv
+
+Guides
+Tutorials
+Sign in on a TV
+Sign in on a TV
+
+Sign in on a TV, a console game or a command-line tool with a six-character code, and keep the token it gives you.
+
+A TV has no keyboard and a game console has no browser you can leave. So the device shows a code, the person types it on their phone, and the device picks up a token. It works the same for a terminal tool, and there's no app registration to do.
+
+1. Ask for a code
+curl
+curl -s "https://api.rotur.dev/v3/link/code?name=My%20App&permissions=account:view,posts:view"
+# { "code": "A1B2C3", "expires_in": 600 }
+
+name is what the person sees on their phone, so use the name they'd recognise, not your package name. permissions is what you'd like; they pick the final set.
+
+SDK
+const { code, expires_in } = await rotur.link.getCode({
+  name: "My TV app",
+  permissions: ["account:view", "posts:view"],
+});
+2. Show it where they can read it
+
+All caps, big, and with the address next to it:
+
+  Sign in at rotur.dev/link
+  Code:  A1B2C3
+
+A QR code of https://rotur.dev/auth?link_code=A1B2C3 saves them typing, which on a TV remote is most of the work.
+
+3. Poll until they approve
+curl
+until curl -sf "https://api.rotur.dev/v3/link/status?code=$CODE" > /dev/null; do sleep 3; done
+curl -s "https://api.rotur.dev/v3/link/user?code=$CODE"   # { "linked": true, "token": "rotur_st_…" }
+
+status answers 404 until they approve, then { "status": "linked" }. Poll every few seconds: the routes share a limit of 100 requests a minute per address, and a tight loop hits it before the code does.
+
+SDK
+const token = await rotur.link.pollUntilLinked(code);
+
+/v3/link/user hands the token over once and deletes the code, so store the token before you do anything else with it. Ask for it again and there's nothing there.
+
+4. Store the token properly
+
+Where it goes depends on what you're writing:
+
+Device	Where
+A command-line tool	A file only the user can read, ~/.config/myapp/token at mode 600
+A TV or console app	The device's own storage for your app; nothing world-readable, nothing in the repo
+Anything with a screen others can see	Nowhere. Link it per session instead
+
+The token is the person's account, limited to the permissions they picked. It works until it expires or they delete it, and they can revoke it from Apps & tokens whenever they like, so handle a 403 by linking again rather than by crashing.
+
+5. Use it
+curl -s https://api.rotur.dev/v3/me -H "Authorization: Bearer $TOKEN"
+SDK
+const rotur = new Rotur({ token });           // a linked token, no app ID
+const { username } = await rotur.me.get();
+
+That's it: the device is signed in as the person, with exactly the permissions they chose. If you need to know which account a device belongs to later, GET /v3/me answers with their ID, which never changes.
+
+When it goes wrong
+What you see	Why
+404 from status forever	The code expired after 10 minutes, or nobody entered it. Show a new one
+status is linked but /user has no token	The token was already collected once. Link again
+403 later, on a call that worked	The token was revoked or expired. Link again
+The person approved fewer permissions than you asked	They can. Nothing is granted that they didn't tick, so check what you got before you use it
+Previous
+Take a payment
+Next
+A live friends list
+Edit this page on Git

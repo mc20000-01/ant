@@ -1,0 +1,64 @@
+# Errors
+# source: https://rotur.dev/docs/build/errors
+
+API Reference
+Overview
+Errors
+Errors
+
+What Rotur's errors look like, the SDK's error classes, and what to show people when Rotur says no.
+
+Errors are JSON with an error sentence and a code. Match on code: the sentence is for people and can change. On /v3 every error has a code; some older /v2 answers only have error.
+
+{ "error": "Token lacks permission: posts:create", "code": "permission_missing" }
+When someone can't use your app
+
+If Rotur stops someone using your app, every place that finds out says so the same way: a code, an error written for the person, and for a ban reason and until (Unix ms, 0 if it doesn't end).
+
+code	Why
+app_banned	You banned them
+app_suspended	Rotur suspended your app
+app_adults_only	Your app is for adults, and they aren't known to be 18 or over
+parent_blocked_apps	A parent turned apps off
+parent_approval_needed	A parent hasn't approved your app yet
+account_unavailable, account_blocked	Their Rotur account can't use apps right now
+
+Show them error. Don't offer a way round it.
+
+In the SDK
+SDK
+import { ApiError, AuthError, RoturDeniedError, RoturPermissionError } from "rotur-sdk";
+
+try {
+  await rotur.me.transfer("kit", 1000);
+} catch (e) {
+  if (e instanceof ApiError) console.log(e.status, e.code, e.message, e.data);
+}
+Class	When
+ApiError	Rotur answered with an error
+AuthError	A sign-in didn't finish. See Sign-in modes
+RoturPermissionError	The person didn't give a permission the call needs. request() asks again, from a click
+RoturDeniedError	Rotur stopped this person using your app, and the SDK signed them out. onChange gets it too
+When a token stops working
+
+Access tokens expire, and Rotur can refuse one before then. The SDK refreshes a token a minute before it expires, and when a call comes back 401 or 403 Invalid authentication key it refreshes once and sends the call again, so most of the time you never see it.
+
+If the refresh token is refused too, the SDK signs the person out: rotur.user is null and onChange gets null. Show your sign-in button then. signIn() opens a popup, so call it from a click.
+
+A token without a refresh token, from new Rotur({ token }), setToken() or login(), can't be refreshed. When Rotur refuses it the call throws the ApiError, and the SDK asks GET /me whether the token is still good. If Rotur turns it away there too, the SDK signs the person out, the same as above. A 401 that wasn't about the token, an outage or a rate limit keeps them signed in.
+
+In 3.14.1 and earlier the SDK keeps the dead token instead, and signIn() hands back the old user without asking, so catch the error, signOut() and then signIn().
+
+Rate limits
+
+Over a limit, Rotur answers 429:
+
+{ "error": "Rate limit exceeded.", "code": "rate_limited", "reset_time": 1790000060, "remaining": 0 }
+
+with X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset headers. reset_time is in Unix seconds, unlike the milliseconds elsewhere. Limits count per account when you send a token, and per address when you don't. Each route in the API reference shows its limit.
+
+Previous
+Reference
+Next
+Permissions
+Edit this page on Git

@@ -1,0 +1,77 @@
+# Sign-in button
+# source: https://rotur.dev/docs/build/sign-in-button
+
+Guides
+Signing in
+Sign-in button
+Sign-in button
+
+A Sign in with Rotur button, and the browser's own "Continue as" prompt, from one script tag. No SDK, callback page or server.
+
+1. Set up your app
+
+Make an app at rotur.dev/account/apps/developer and copy its ID. The button works on http://localhost straight away. Before you launch, add your site's address under Redirect URIs. Apps made before 25 October 2026 start with This app can't keep a secret and Allow signing in from localhost unticked: tick both in its settings.
+
+2. Add the script and a button
+HTML
+<script src="https://rotur.dev/signin.js" data-client-id="app_YOUR_ID" data-on-sign-in="signedIn"></script>
+
+<div data-rotur-signin></div>
+
+<script>
+  function signedIn({ user, accessToken }) {
+    console.log("Signed in as", user.username, user.id);
+  }
+</script>
+
+Every element with data-rotur-signin becomes a Sign in with Rotur button. In Chrome, Edge and other Chromium browsers, people already signed in to Rotur also see a Continue as prompt in the corner of the page: the browser's own sign-in feature (FedCM). It isn't offered on http://localhost or 127.0.0.1, where only the button signs in.
+
+What you get
+{
+  user: {
+    id: "…",          // never changes: key people by this
+    username: "mist", // can change
+    name: "Mist",
+    picture: "https://avatars.rotur.dev/…",
+    profile: "https://rotur.dev/@mist",
+    email: "…"        // only with data-scope="profile account:email", and only for adults who allow it
+  },
+  accessToken: "…",   // works for an hour against /oauth/userinfo
+  expiresIn: 3600,
+  scope: "profile"
+}
+
+Keep people signed in with your own session. There's no refresh token here; to check again, sign them in again, which is silent for returning users in Chromium.
+
+Options
+
+Put these on the script tag, or on one button to change only that button.
+
+Attribute	Default	What it does
+data-client-id	(required)	Your app ID
+data-on-sign-in		A global function to call with the result
+data-on-error		A global function to call with an error. Cancelling is access_denied, closing the window is closed
+data-scope	profile	profile account:email also asks for the email address
+data-mode	browser	server hands your page a code for your server to swap with its secret
+data-prompt	on	off turns off the corner prompt
+data-theme	dark	light for a white button
+data-text	signin	continue says "Continue with Rotur"
+
+window.RoturSignIn has signIn(), prompt(), renderButton(element, options), onSignIn(callback) and signOut(). Call signOut() when someone signs out of your site, or the corner prompt may sign them straight back in.
+
+With a server
+
+Untick This app can't keep a secret (new apps start with it ticked) and add data-mode="server". Your page gets { code, codeVerifier, redirectUri }; your server swaps it at /oauth/token with its secret, as in OAuth.
+
+If it doesn't work
+Problem	Fix
+The window says "This app can't sign you in yet"	Add the address it names, with the right scheme and port, under Redirect URIs
+this app keeps a secret	Tick This app can't keep a secret, or use data-mode="server"
+The window never opens	signIn() must run straight from a click, not after an await
+The window never reports back	Change Cross-Origin-Opener-Policy: same-origin to same-origin-allow-popups
+Your site has a Content Security Policy	Allow script-src https://rotur.dev and connect-src https://api.rotur.dev
+Previous
+A live friends list
+Next
+Sign-in modes
+Edit this page on Git

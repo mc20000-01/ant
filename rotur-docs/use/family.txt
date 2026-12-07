@@ -1,0 +1,43 @@
+# Family
+# source: https://rotur.dev/docs/use/family
+
+Use Rotur
+Safety & privacy
+Family
+Family
+
+Parents and carers can link to a teen's account and choose what it can do.
+
+For teens
+
+Accounts for under-18s, and accounts without a date of birth, start with safer settings:
+
+notifications are quiet at night;
+in apps that check, only friends can message you;
+apps for adults can't be used;
+your email address and sign-in history are never shared with apps.
+For parents and carers
+
+A parent or carer with their own Rotur account can link to a teen's account. The teen sends an invite from Family in their account, and the parent opens the link.
+
+Once linked, the parent can choose:
+
+Control	Options
+Apps	Any app, only apps the parent approves, or none
+Messages	Who can message the teen in apps that check
+Spending	A monthly limit on credits, and whether money can be spent
+Chat servers	Which originChats servers the teen can join
+
+Apps never learn whether someone is a teen or that a parent made a choice. When something isn't allowed, Rotur says so in the same words it would for any other setting.
+
+Sub accounts
+
+You can also make accounts you own, such as a bot or an organisation account, under Apps & tokens › Sub-accounts in your account. They're labelled as bots or organisations wherever they appear.
+
+Any account can make up to 5 sub accounts in any 24 hours and have up to 100, whatever its plan. Adding an account you already run doesn't count toward the 5.
+
+Previous
+Safety
+Next
+Privacy and your data
+Edit this page on Git

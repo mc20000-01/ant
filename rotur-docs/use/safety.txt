@@ -1,0 +1,41 @@
+# Safety
+# source: https://rotur.dev/docs/use/safety
+
+Use Rotur
+Safety & privacy
+Safety
+Safety
+
+Blocking, reporting, and what your account's standing means.
+
+Block
+
+Block someone from their profile or under Profile › People in your account. It works across Rotur.
+
+Report
+
+Report a post, a profile, a group or something in an app with Report. Apps on Rotur have to let you report things, and either handle reports themselves or send them to Rotur. Reports about a child's safety, a threat to someone's life, self-harm or terrorism go straight to Rotur's safety team.
+
+If you reported something through Rotur, you're told whether action was taken, never what it was. The person you reported isn't told who reported them.
+
+Standing
+
+Every account has a standing:
+
+Standing	What it means
+Good	Nothing is limited
+Warning	Some things, like posting and changing your status, are paused until it recovers
+Suspended	The account can't use Rotur or its apps for a while
+Banned	The account can't be used
+
+Your standing, and why it changed, is under Sign-in & security › Account in your account. Warnings recover over time.
+
+If you're in danger
+
+Contact your local emergency services first. Then report what happened, so Rotur can act on it.
+
+Previous
+Notifications
+Next
+Family
+Edit this page on Git

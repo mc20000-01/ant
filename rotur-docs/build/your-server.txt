@@ -1,0 +1,51 @@
+# Your server
+# source: https://rotur.dev/docs/build/your-server
+
+Guides
+Your server
+Your server
+Your server
+
+Read the validator rotur.fetch sends, ask Rotur who made it, and keep a session. In Node.js, Go, Python, PHP, OSL and anything else.
+
+rotur.fetch sends Authorization: Rotur <validator> with each request. Your server asks Rotur who made it with one call, as in Validators. It needs no secret and no library.
+
+Each example answers GET /api/me with who is calling, or 401 with Rotur's error and code, and keeps a session so page loads and WebSockets know who it is too.
+
+Node.js
+Workers
+Go
+Python
+PHP
+OSL
+Any language
+import express from "express";
+import { roturSession } from "rotur-sdk/server";
+
+const app = express();
+
+// Sets req.rotur to { id, username, minor, avatar }, or answers 401 with why not.
+// With a secret it keeps a signed session cookie for 7 days, checked again every 5 minutes.
+app.use("/api", roturSession({ app: "app_0123456789abcdef", secret: process.env.SESSION_SECRET }));
+
+app.get("/api/me", (req, res) => res.json({ id: req.rotur.id, username: req.rotur.username }));
+
+app.listen(8080);
+
+In any other language:
+
+Read Authorization. If it starts with Rotur , the rest is the validator.
+Look it up in your cache, or make the call above, and keep a yes until its expires_at.
+With "valid": true, the caller is id. Start or update their session.
+Otherwise answer 401 with error and code, and end any session the request came with.
+With no validator, use the session. With no session, answer 401.
+Things to know
+A different origin? Allow the header with CORS: Access-Control-Allow-Headers: Authorization, Content-Type.
+Apache with PHP-FPM drops Authorization unless you add CGIPassAuth On.
+Sessions don't hear about bans. When you ban someone, end their sessions too.
+Try it by hand: copy the Authorization header from a request rotur.fetch made, and curl -i http://localhost:8080/api/me -H "Authorization: Rotur …". It works for 5 minutes.
+Previous
+Validators
+Next
+Webhooks
+Edit this page on Git

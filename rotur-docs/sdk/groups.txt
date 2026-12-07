@@ -1,0 +1,28 @@
+# Groups
+# source: https://rotur.dev/docs/sdk/groups
+
+SDK
+JavaScript SDK
+Groups
+Groups
+
+Communities, roles, events and products in the SDK.
+
+SDK
+const group = await rotur.groups.create("devs", "Developers", { description: "A group for devs", public: true, joinPolicy: "OPEN" });
+
+await rotur.groups.join("devs");
+await rotur.groups.represent("devs");
+const announcements = await rotur.groups.announcements("devs");
+const roles = await rotur.groups.roles("devs");
+await rotur.groups.assignRole("devs", userId, roleId);
+
+Groups have announcements, events, roles with permissions, tips and campaigns, and products sold for credits once or as subscriptions. Running a group needs groups:manage; reading one needs groups:view; members need groups:members.view.
+
+Routes: Groups.
+
+Previous
+Economy
+Next
+Beam
+Edit this page on Git

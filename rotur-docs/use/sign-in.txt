@@ -1,0 +1,38 @@
+# Sign in
+# source: https://rotur.dev/docs/use/sign-in
+
+Use Rotur
+Start
+Sign in
+Sign in
+
+Every way to sign in to Rotur, how to add a passkey, and what to do if you're locked out.
+
+Sign in at rotur.dev, or on any app's Sign in with Rotur button. Either way you see Rotur's own page at rotur.dev/auth, so check the address bar before typing your password.
+
+Ways to sign in
+Method	Set it up
+Username and password	When you create your account. Change it under Sign-in & security in your account
+Passkey	Under Security. A passkey uses your phone, computer or security key instead of a password
+Google, GitHub or Discord	Link them under Security, then use their buttons on the sign-in page
+Switching accounts
+
+Rotur remembers the accounts you've signed in with on this browser. Use the account menu to switch between them without signing out.
+
+On a TV, console or desktop app
+
+Some apps show a six-character code instead of a sign-in page. Open rotur.dev/link on your phone or computer, enter the code, and choose what the app may do. The app is signed in a moment later.
+
+Forgot your password
+
+Choose Forgot password on the sign-in page. Rotur emails you a link to set a new one.
+
+Something wrong
+
+If Rotur says your account can't sign in, it says why. Accounts that break the rules can be warned, suspended or banned; see Safety.
+
+Previous
+Create an account
+Next
+Apps you use
+Edit this page on Git

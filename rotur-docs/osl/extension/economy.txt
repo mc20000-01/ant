@@ -1,0 +1,39 @@
+# Credits, keys and badges
+# source: https://rotur.dev/docs/osl/extension/economy
+
+OSL
+Rotur extension
+Credits, keys and badges
+Credits, keys and badges
+
+Credits, keys and badges in Rotur.js.
+
+Credits
+Block	
+(get balance)	The signed-in account's credits
+(transfer [AMOUNT] to [USER])	Sends credits
+when balance changed	
+(get transactions), (transaction count)	
+
+To sell things in a project, a key is safer than taking credits with transfer: the person buys it from Rotur, and you check they own it.
+
+Keys
+Block	
+(my keys)	Keys the account owns
+<do I own key of id: [ITEM]>	Check before unlocking something
+(purchase key with id: [ITEM])	Buys a key
+(get key info for id: [ITEM]), (get key data for id: [ITEM])	
+
+Make and manage keys on rotur.dev.
+
+Badges
+Block	
+(all user badges), (total badge count)	The signed-in account's badges
+<does user have badge: [BADGE]>, (badge info [BADGE])	
+(all badges)	Every badge Rotur has
+redownload badges	Load them again
+Previous
+Messages, friends and mail
+Next
+In MistWarp
+Edit this page on Git

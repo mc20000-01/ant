@@ -1,0 +1,77 @@
+# Validators
+# source: https://rotur.dev/docs/build/validators
+
+Guides
+Your server
+Validators
+Validators
+
+A validator proves to your server who is signed in, without ever sending your server their token.
+
+Your server needs to know who sent each request. Sending it the person's token would give your server everything the token can do. A validator proves who they are and nothing more: it's made for one app, it can't call the API, and it lasts 5 minutes.
+
+Step through it. With a playground token that can make validators, it runs for real.
+
+Your app
+Rotur
+Your server
+1. Ask for a validator
+2. Rotur makes one
+3. Send it to your server
+4. Your server checks it
+5. Rotur says who it is
+1. Ask for a validator
+
+The page, signed in as the person, asks Rotur for a validator for your app. The SDK does this inside rotur.fetch().
+
+POST https://api.rotur.dev/v3/validators
+Authorization: Bearer <the person's token>
+
+{ "key": "app_123" }
+Back
+Next
+Sign in with the playground with validators:generate to make a real one.
+Make one
+SDK
+curl
+OSL
+// rotur.fetch makes one, adds it as a header, and reuses it until it's due.
+await rotur.fetch("/api/scores");
+
+// Or by hand:
+const { validator } = await rotur.validators.generate("app_0123456789abcdef");
+
+key is what the validator is for. A Sign in with Rotur token can always make validators for its own app ID, with no permission. Any other key needs validators:generate.
+
+Check one
+GET https://api.rotur.dev/v3/validators/verify?v=<validator>&key=<your app ID>
+
+URL-encode the validator: it has a comma. Rotur always answers 200; read valid.
+
+{ "valid": true, "id": "7ebdf483-5b9f-4b70-9edc-a1f2827391f9", "username": "kit", "minor": false, "expires_at": 1790000300000 }
+Field	
+id	Their Rotur ID. Never changes: key your data by it
+username	Can change
+minor	true for anyone not known to be 18 or over
+expires_at	Unix ms. Keep a yes until then, so each validator is checked once
+origin	The site it was made on, if any. Add &origin=https://your.site to only accept validators made there
+
+A no has valid: false, a code and an error sentence you can show the person:
+
+code	Why
+invalid_validator	Wrong, expired, or made for another key
+app_banned	You banned them. reason and until say why and until when
+app_suspended	Rotur suspended your app
+app_adults_only	Your app is for adults and they aren't known to be 18 or over
+parent_blocked_apps, parent_approval_needed	A parent turned apps off, or hasn't approved yours
+account_unavailable, account_blocked	Their account can't use apps right now
+
+Don't cache a no. Anything but a 200 means the check didn't happen: ask the browser to retry.
+
+Your server has the whole check, with sessions, in several languages.
+
+Previous
+Tokens
+Next
+Your server
+Edit this page on Git

@@ -1,0 +1,22 @@
+# Reference
+# source: https://rotur.dev/docs/reference
+
+API Reference
+Overview
+Reference
+Reference
+
+The spec sheet: every endpoint, SDK call, permission, error and file format. For learning how the parts fit, start with the tutorials.
+
+You want	Go to
+An endpoint, with what it needs and what it returns	API
+A call in the JavaScript SDK	SDK
+What a permission lets an app do	Permissions
+What an error code means	Errors
+The layout of an OriginFS file	The OriginFS format
+To try a call with a real token	Playground
+Previous
+API reference
+Next
+Errors
+Edit this page on Git

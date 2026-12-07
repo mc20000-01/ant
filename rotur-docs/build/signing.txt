@@ -1,0 +1,47 @@
+# Signing and encryption
+# source: https://rotur.dev/docs/build/signing
+
+Guides
+Data & live updates
+Signing and encryption
+Signing and encryption
+
+Sign content as a Rotur account, check signatures, and encrypt for someone, with Ed25519 keys Rotur publishes.
+
+Every Rotur account has an Ed25519 signing key. Rotur publishes the public half, so anyone can check that a message really came from an account, and encrypt something only that account can read.
+
+Check a signature
+
+Public: no token needed.
+
+SDK
+const valid = await rotur.signing.verify(
+  { author_id: packet.author_id, key_id: packet.key_id, signature: packet.signature, username: packet.username },
+  packet.content,
+);
+
+The SDK fetches and caches the public key, checks it belongs to the claimed account, makes canonical JSON of the content and verifies the signature. The keys themselves are at GET /v3/users/<username>/signing-key.
+
+Sign
+
+Signing reads the account's private key, so it needs signing:private, which asks for the password.
+
+SDK
+OSL
+const proof = await rotur.signing.sign((authorId) => ["my-app.message.v1", authorId, message]);
+Encrypt for someone
+SDK
+const envelope = await rotur.signing.encrypt({ user_id, key_id, username }, { message: "only you can read this" });
+const content = await rotur.signing.decrypt(envelope);
+
+Rotur's Ed25519 keys are converted to X25519, and the envelope is AES-GCM, tied to one key ID. Decrypt stored envelopes before rotating a key: the API only returns the current private key.
+
+Device keys
+
+An app can register its own device key for an account with signing:keys, so the device signs without ever reading the account's private key. See Signing.
+
+Previous
+Push notifications
+Next
+Posting to Claw
+Edit this page on Git

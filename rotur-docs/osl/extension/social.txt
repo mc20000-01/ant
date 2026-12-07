@@ -1,0 +1,55 @@
+# Messages, friends and mail
+# source: https://rotur.dev/docs/osl/extension/social
+
+OSL
+Rotur extension
+Messages, friends and mail
+Messages, friends and mail
+
+Send messages between projects, see who's connected, sync variables, mail and friends.
+
+Messages between projects
+
+Projects send each other packets on ports: named rooms on the connection. Both people must be connected and signed in, and on the same port.
+
+send message [Hello] to user [kit] on port: [chat] from port: [chat]
+
+when message received
+if <(number of packets on port [chat]) > [0]> then
+  say ([payload v] of first packet on port [chat])
+  set [last v] to (pop first of port [chat])
+end
+Block	
+send message [PAYLOAD] to user [USER] on port: [TARGET] from port: [SOURCE]	Leave USER empty to send to everyone on the port
+when message received	Fires for each packet
+(get packets from port [TARGET]), (first packet on port [TARGET])	Read the queue
+([DATA] of first packet on port [TARGET])	origin (who sent it), payload, and the sender's client details
+(number of packets on port [TARGET]), (pop first of port [TARGET])	
+delete all packets on port [TARGET], delete all packets	
+Who's connected
+Block	
+(connected users)	Everyone on your designation
+<user [USER] connected on designation: [DESIGNATION]>	Only your own designation can be checked
+when a user connects, when a user disconnects	With (last user to join) and (last user to leave)
+(client username), (my client object)	You
+Synced variables
+
+sync variable with [USER] of [KEY] to [VALUE] keeps a value the same for you and one other player, for things like positions in a two-player game. Read it with (get synced variable with [USER] of [KEY]).
+
+Mail
+Block	
+(send mail with subject: [] and message: [] to: [])	
+(get mail list), (get body of mail at index [ID])	
+delete mail at index [ID], delete all mail	
+when mail received	
+Friends
+Block	
+(get friend list), (get friend count), (get friend requests)	
+(send friend request to []), (accept friend request from []), (decline friend request from []), (remove friend [])	
+(get friend status of [])	
+when friend request received, when friend request accepted	
+Previous
+Account and storage
+Next
+Credits, keys and badges
+Edit this page on Git

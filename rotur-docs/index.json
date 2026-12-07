@@ -1,0 +1,618 @@
+{
+  "source": "https://rotur.dev/docs",
+  "pulled": "2026-12-07T00:59:25.756Z",
+  "pages": [
+    {
+      "route": "/docs",
+      "title": "Rotur docs",
+      "file": "index.txt",
+      "chars": 1655
+    },
+    {
+      "route": "/docs/api",
+      "title": "API reference",
+      "file": "api.txt",
+      "chars": 3685
+    },
+    {
+      "route": "/docs/api/account",
+      "title": "Account",
+      "file": "api/account.txt",
+      "chars": 20885
+    },
+    {
+      "route": "/docs/api/apps",
+      "title": "Apps",
+      "file": "api/apps.txt",
+      "chars": 18462
+    },
+    {
+      "route": "/docs/api/cosmetics",
+      "title": "Cosmetics",
+      "file": "api/cosmetics.txt",
+      "chars": 6926
+    },
+    {
+      "route": "/docs/api/credits",
+      "title": "Credits",
+      "file": "api/credits.txt",
+      "chars": 6162
+    },
+    {
+      "route": "/docs/api/emojis",
+      "title": "Emojis",
+      "file": "api/emojis.txt",
+      "chars": 2453
+    },
+    {
+      "route": "/docs/api/files",
+      "title": "Files",
+      "file": "api/files.txt",
+      "chars": 4805
+    },
+    {
+      "route": "/docs/api/following",
+      "title": "Following",
+      "file": "api/following.txt",
+      "chars": 2578
+    },
+    {
+      "route": "/docs/api/friends",
+      "title": "Friends",
+      "file": "api/friends.txt",
+      "chars": 6408
+    },
+    {
+      "route": "/docs/api/gifts",
+      "title": "Gifts",
+      "file": "api/gifts.txt",
+      "chars": 6723
+    },
+    {
+      "route": "/docs/api/groups",
+      "title": "Groups",
+      "file": "api/groups.txt",
+      "chars": 33526
+    },
+    {
+      "route": "/docs/api/keys",
+      "title": "Keys",
+      "file": "api/keys.txt",
+      "chars": 4540
+    },
+    {
+      "route": "/docs/api/link",
+      "title": "Link",
+      "file": "api/link.txt",
+      "chars": 2736
+    },
+    {
+      "route": "/docs/api/listens",
+      "title": "Listening history",
+      "file": "api/listens.txt",
+      "chars": 12357
+    },
+    {
+      "route": "/docs/api/network",
+      "title": "Network",
+      "file": "api/network.txt",
+      "chars": 3789
+    },
+    {
+      "route": "/docs/api/notifications",
+      "title": "Notifications",
+      "file": "api/notifications.txt",
+      "chars": 6765
+    },
+    {
+      "route": "/docs/api/oauth",
+      "title": "OAuth",
+      "file": "api/oauth.txt",
+      "chars": 1581
+    },
+    {
+      "route": "/docs/api/posts",
+      "title": "Posts",
+      "file": "api/posts.txt",
+      "chars": 18960
+    },
+    {
+      "route": "/docs/api/push",
+      "title": "Push",
+      "file": "api/push.txt",
+      "chars": 10397
+    },
+    {
+      "route": "/docs/api/signing",
+      "title": "Signing",
+      "file": "api/signing.txt",
+      "chars": 2628
+    },
+    {
+      "route": "/docs/api/status",
+      "title": "Status",
+      "file": "api/status.txt",
+      "chars": 630
+    },
+    {
+      "route": "/docs/api/storage",
+      "title": "Storage",
+      "file": "api/storage.txt",
+      "chars": 2374
+    },
+    {
+      "route": "/docs/api/systems",
+      "title": "Systems",
+      "file": "api/systems.txt",
+      "chars": 3977
+    },
+    {
+      "route": "/docs/api/tokens",
+      "title": "Tokens",
+      "file": "api/tokens.txt",
+      "chars": 2171
+    },
+    {
+      "route": "/docs/api/validators",
+      "title": "Validators",
+      "file": "api/validators.txt",
+      "chars": 359
+    },
+    {
+      "route": "/docs/build",
+      "title": "Guides",
+      "file": "build.txt",
+      "chars": 2261
+    },
+    {
+      "route": "/docs/build/apps-api",
+      "title": "The apps API",
+      "file": "build/apps-api.txt",
+      "chars": 1775
+    },
+    {
+      "route": "/docs/build/bans",
+      "title": "Bans",
+      "file": "build/bans.txt",
+      "chars": 1258
+    },
+    {
+      "route": "/docs/build/choose-a-sign-in",
+      "title": "Choose a sign-in",
+      "file": "build/choose-a-sign-in.txt",
+      "chars": 1839
+    },
+    {
+      "route": "/docs/build/claw",
+      "title": "Posting to Claw",
+      "file": "build/claw.txt",
+      "chars": 1920
+    },
+    {
+      "route": "/docs/build/connect",
+      "title": "Rotur Connect",
+      "file": "build/connect.txt",
+      "chars": 3911
+    },
+    {
+      "route": "/docs/build/developer-terms",
+      "title": "Developer Terms",
+      "file": "build/developer-terms.txt",
+      "chars": 1713
+    },
+    {
+      "route": "/docs/build/embeds",
+      "title": "Embeds",
+      "file": "build/embeds.txt",
+      "chars": 8436
+    },
+    {
+      "route": "/docs/build/errors",
+      "title": "Errors",
+      "file": "build/errors.txt",
+      "chars": 3086
+    },
+    {
+      "route": "/docs/build/files-and-storage",
+      "title": "Files and storage",
+      "file": "build/files-and-storage.txt",
+      "chars": 1642
+    },
+    {
+      "route": "/docs/build/link-devices",
+      "title": "Link a device",
+      "file": "build/link-devices.txt",
+      "chars": 3866
+    },
+    {
+      "route": "/docs/build/migrate-from-systems",
+      "title": "Migrate from systems",
+      "file": "build/migrate-from-systems.txt",
+      "chars": 1264
+    },
+    {
+      "route": "/docs/build/oauth",
+      "title": "OAuth",
+      "file": "build/oauth.txt",
+      "chars": 6487
+    },
+    {
+      "route": "/docs/build/originfs",
+      "title": "The OriginFS format",
+      "file": "build/originfs.txt",
+      "chars": 4186
+    },
+    {
+      "route": "/docs/build/payments",
+      "title": "Payments",
+      "file": "build/payments.txt",
+      "chars": 3231
+    },
+    {
+      "route": "/docs/build/permissions",
+      "title": "Permissions",
+      "file": "build/permissions.txt",
+      "chars": 5369
+    },
+    {
+      "route": "/docs/build/playground",
+      "title": "Playground",
+      "file": "build/playground.txt",
+      "chars": 1459
+    },
+    {
+      "route": "/docs/build/push",
+      "title": "Push notifications",
+      "file": "build/push.txt",
+      "chars": 1119
+    },
+    {
+      "route": "/docs/build/quickstart",
+      "title": "Quickstart",
+      "file": "build/quickstart.txt",
+      "chars": 2852
+    },
+    {
+      "route": "/docs/build/realtime",
+      "title": "Realtime",
+      "file": "build/realtime.txt",
+      "chars": 7220
+    },
+    {
+      "route": "/docs/build/reports",
+      "title": "Reports",
+      "file": "build/reports.txt",
+      "chars": 2314
+    },
+    {
+      "route": "/docs/build/set-up-your-app",
+      "title": "Set up your app",
+      "file": "build/set-up-your-app.txt",
+      "chars": 3129
+    },
+    {
+      "route": "/docs/build/sign-in-button",
+      "title": "Sign-in button",
+      "file": "build/sign-in-button.txt",
+      "chars": 3453
+    },
+    {
+      "route": "/docs/build/sign-in-modes",
+      "title": "Sign-in modes",
+      "file": "build/sign-in-modes.txt",
+      "chars": 4143
+    },
+    {
+      "route": "/docs/build/signals",
+      "title": "Signals",
+      "file": "build/signals.txt",
+      "chars": 1896
+    },
+    {
+      "route": "/docs/build/signing",
+      "title": "Signing and encryption",
+      "file": "build/signing.txt",
+      "chars": 1658
+    },
+    {
+      "route": "/docs/build/subscriptions",
+      "title": "Subscriptions and refunds",
+      "file": "build/subscriptions.txt",
+      "chars": 4804
+    },
+    {
+      "route": "/docs/build/tokens",
+      "title": "Tokens",
+      "file": "build/tokens.txt",
+      "chars": 2672
+    },
+    {
+      "route": "/docs/build/users-and-badges",
+      "title": "Users and badges",
+      "file": "build/users-and-badges.txt",
+      "chars": 2958
+    },
+    {
+      "route": "/docs/build/validators",
+      "title": "Validators",
+      "file": "build/validators.txt",
+      "chars": 2688
+    },
+    {
+      "route": "/docs/build/webhooks",
+      "title": "Webhooks",
+      "file": "build/webhooks.txt",
+      "chars": 3983
+    },
+    {
+      "route": "/docs/build/your-server",
+      "title": "Your server",
+      "file": "build/your-server.txt",
+      "chars": 1959
+    },
+    {
+      "route": "/docs/osl",
+      "title": "OSL",
+      "file": "osl.txt",
+      "chars": 1451
+    },
+    {
+      "route": "/docs/osl/extension",
+      "title": "The Rotur extension",
+      "file": "osl/extension.txt",
+      "chars": 1263
+    },
+    {
+      "route": "/docs/osl/extension/account",
+      "title": "Account and storage",
+      "file": "osl/extension/account.txt",
+      "chars": 1571
+    },
+    {
+      "route": "/docs/osl/extension/connect",
+      "title": "Connect and sign in",
+      "file": "osl/extension/connect.txt",
+      "chars": 1880
+    },
+    {
+      "route": "/docs/osl/extension/economy",
+      "title": "Credits, keys and badges",
+      "file": "osl/extension/economy.txt",
+      "chars": 946
+    },
+    {
+      "route": "/docs/osl/extension/mistwarp",
+      "title": "In MistWarp",
+      "file": "osl/extension/mistwarp.txt",
+      "chars": 1769
+    },
+    {
+      "route": "/docs/osl/extension/social",
+      "title": "Messages, friends and mail",
+      "file": "osl/extension/social.txt",
+      "chars": 2128
+    },
+    {
+      "route": "/docs/osl/originchats",
+      "title": "originChats bots",
+      "file": "osl/originchats.txt",
+      "chars": 742
+    },
+    {
+      "route": "/docs/osl/rotur",
+      "title": "OSL and Rotur",
+      "file": "osl/rotur.txt",
+      "chars": 2638
+    },
+    {
+      "route": "/docs/osl/server",
+      "title": "A server in OSL",
+      "file": "osl/server.txt",
+      "chars": 1720
+    },
+    {
+      "route": "/docs/reference",
+      "title": "Reference",
+      "file": "reference.txt",
+      "chars": 511
+    },
+    {
+      "route": "/docs/sdk",
+      "title": "The SDK",
+      "file": "sdk.txt",
+      "chars": 1493
+    },
+    {
+      "route": "/docs/sdk/account",
+      "title": "Account",
+      "file": "sdk/account.txt",
+      "chars": 853
+    },
+    {
+      "route": "/docs/sdk/beam",
+      "title": "Beam",
+      "file": "sdk/beam.txt",
+      "chars": 996
+    },
+    {
+      "route": "/docs/sdk/economy",
+      "title": "Economy",
+      "file": "sdk/economy.txt",
+      "chars": 677
+    },
+    {
+      "route": "/docs/sdk/groups",
+      "title": "Groups",
+      "file": "sdk/groups.txt",
+      "chars": 768
+    },
+    {
+      "route": "/docs/sdk/scratch",
+      "title": "Scratch extensions",
+      "file": "sdk/scratch.txt",
+      "chars": 2216
+    },
+    {
+      "route": "/docs/sdk/server",
+      "title": "On the server",
+      "file": "sdk/server.txt",
+      "chars": 1078
+    },
+    {
+      "route": "/docs/sdk/social",
+      "title": "Social",
+      "file": "sdk/social.txt",
+      "chars": 602
+    },
+    {
+      "route": "/docs/sdk/upgrading",
+      "title": "Upgrading the SDK",
+      "file": "sdk/upgrading.txt",
+      "chars": 1718
+    },
+    {
+      "route": "/docs/tutorials",
+      "title": "Tutorials",
+      "file": "tutorials.txt",
+      "chars": 731
+    },
+    {
+      "route": "/docs/tutorials/claw-bot",
+      "title": "A Claw bot",
+      "file": "tutorials/claw-bot.txt",
+      "chars": 3516
+    },
+    {
+      "route": "/docs/tutorials/know-who-is-calling",
+      "title": "Know who is calling",
+      "file": "tutorials/know-who-is-calling.txt",
+      "chars": 4147
+    },
+    {
+      "route": "/docs/tutorials/live-friends-list",
+      "title": "A live friends list",
+      "file": "tutorials/live-friends-list.txt",
+      "chars": 4084
+    },
+    {
+      "route": "/docs/tutorials/save-progress",
+      "title": "Save progress",
+      "file": "tutorials/save-progress.txt",
+      "chars": 3960
+    },
+    {
+      "route": "/docs/tutorials/sign-in-on-a-tv",
+      "title": "Sign in on a TV",
+      "file": "tutorials/sign-in-on-a-tv.txt",
+      "chars": 3283
+    },
+    {
+      "route": "/docs/tutorials/take-a-payment",
+      "title": "Take a payment",
+      "file": "tutorials/take-a-payment.txt",
+      "chars": 5026
+    },
+    {
+      "route": "/docs/use",
+      "title": "Use Rotur",
+      "file": "use.txt",
+      "chars": 1072
+    },
+    {
+      "route": "/docs/use/apps",
+      "title": "Apps you use",
+      "file": "use/apps.txt",
+      "chars": 1592
+    },
+    {
+      "route": "/docs/use/claw",
+      "title": "Claw and Pounce",
+      "file": "use/claw.txt",
+      "chars": 1011
+    },
+    {
+      "route": "/docs/use/create-an-account",
+      "title": "Create an account",
+      "file": "use/create-an-account.txt",
+      "chars": 1356
+    },
+    {
+      "route": "/docs/use/credits",
+      "title": "Credits",
+      "file": "use/credits.txt",
+      "chars": 1285
+    },
+    {
+      "route": "/docs/use/family",
+      "title": "Family",
+      "file": "use/family.txt",
+      "chars": 1477
+    },
+    {
+      "route": "/docs/use/files",
+      "title": "Files",
+      "file": "use/files.txt",
+      "chars": 1052
+    },
+    {
+      "route": "/docs/use/friends-and-following",
+      "title": "Friends and following",
+      "file": "use/friends-and-following.txt",
+      "chars": 942
+    },
+    {
+      "route": "/docs/use/groups",
+      "title": "Groups",
+      "file": "use/groups.txt",
+      "chars": 911
+    },
+    {
+      "route": "/docs/use/membership",
+      "title": "Membership",
+      "file": "use/membership.txt",
+      "chars": 814
+    },
+    {
+      "route": "/docs/use/notifications",
+      "title": "Notifications",
+      "file": "use/notifications.txt",
+      "chars": 1418
+    },
+    {
+      "route": "/docs/use/organisations",
+      "title": "Organisations",
+      "file": "use/organisations.txt",
+      "chars": 12376
+    },
+    {
+      "route": "/docs/use/privacy",
+      "title": "Privacy and your data",
+      "file": "use/privacy.txt",
+      "chars": 820
+    },
+    {
+      "route": "/docs/use/profile",
+      "title": "Your profile",
+      "file": "use/profile.txt",
+      "chars": 1129
+    },
+    {
+      "route": "/docs/use/safety",
+      "title": "Safety",
+      "file": "use/safety.txt",
+      "chars": 1233
+    },
+    {
+      "route": "/docs/use/sign-in",
+      "title": "Sign in",
+      "file": "use/sign-in.txt",
+      "chars": 1337
+    },
+    {
+      "route": "/docs/use/store-and-gifts",
+      "title": "Store and gifts",
+      "file": "use/store-and-gifts.txt",
+      "chars": 1139
+    }
+  ]
+}

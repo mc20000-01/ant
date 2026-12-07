@@ -1,0 +1,28 @@
+# On the server
+# source: https://rotur.dev/docs/sdk/server
+
+SDK
+JavaScript SDK
+On the server
+On the server
+
+rotur-sdk/server checks who is calling, manages your app with its secret, and verifies webhooks.
+
+SDK
+import { roturSession, verifyValidator, RoturApp, verifyWebhook } from "rotur-sdk/server";
+Export	Does	Page
+roturSession(options)	Express and Connect middleware: sets req.rotur or answers 401	Your server
+roturSession.fromRequest(request, options)	The same for Request/Response servers	Your server
+verifyValidator(validator, app)	Just the check. Resolves to the person with ok: true, or the refusal	Validators
+new RoturApp(id, secret)	The apps API: users, badges, bans, reports, signals, payments	The apps API
+verifyWebhook(secret, headers, rawBody)	Checks a webhook's signature and age; resolves to the event or null	Webhooks
+
+verifyValidator caches a yes until it expires and a no for a minute. Anything but a 200 from Rotur throws an ApiError, so an outage isn't taken as a no.
+
+Your server needs no app secret to check who is calling. Keep the secret for RoturApp.
+
+Previous
+Beam
+Next
+Scratch extensions
+Edit this page on Git

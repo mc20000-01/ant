@@ -1,0 +1,145 @@
+# Organisations
+# source: https://rotur.dev/docs/use/organisations
+
+Use Rotur
+Your account
+Organisations
+Organisations
+
+Organisations on Rotur: shared apps, bots, balance and plans, with members and permissions.
+
+An organisation is a Rotur account for a team, project or group. It has its own @name, profile page, balance, plan, apps and bots, and people can join it without sharing a password. An org can't sign in on its own: members open it from their own account.
+
+Every organisation has a page at rotur.dev/@<name>. Its members appear there when they choose to, and its apps and bots are listed for anyone to see.
+
+Creating one
+
+Go to rotur.dev/orgs/new. Choose a username and, if you like, a display name. You become the organisation's first admin.
+
+The same page takes ?return_to=https://git.rotur.dev/ from roturGIT: after creating the org, it sends you back to the organisation's page there. No other return address is answered.
+
+An organisation can own apps and bot sub accounts. It can't be a sub account, join another organisation, or be signed in to directly.
+
+Turning an account into one
+
+If your team already shares an account, you can make it an organisation instead of starting a new one. Go to rotur.dev/orgs/convert signed in as yourself, and sign in to the shared account when asked: you stay signed in as yourself, and signing in to it only proves it's yours. Type its username to confirm, and you become its admin. Then invite the people who should share it; each gets an invitation to accept.
+
+It keeps its username, followers, posts, profile, badges, cosmetics, credits, transactions, apps and bots. It loses every way to sign in to it: its password, passkeys, linked sign-ins, tokens, sessions, email addresses and date of birth. From then on, members act for it from their own accounts. An admin can turn it back into an account later, from its Danger zone.
+
+It can't be done for the account you're signed in with (nobody would be left to run it), for a bot (its owner can release it first), for an account that's in an organisation (leave it first), for one that belongs to someone under 18 unless you are too, for one linked to a parent or carer, for one waiting on email verification, for a banned, age-restricted or network-admin account, or while it has a plan paid by card.
+
+Members and permissions
+
+Each member has one or more permissions:
+
+Permission	What it allows
+admin	Everything, including members, invitations, settings and deleting the org. Implies all the others.
+billing	Spend the shared balance, send gifts, start or cancel Lite, and manage or cancel the plan.
+apps	Manage the org's apps, bots and tokens.
+profile	Edit the org's display name, bio, links, avatar and banner.
+
+A member with no permissions can see everything in the org but change nothing. An organisation always has at least one admin: the last one can't leave or lose admin. One account can be an admin of up to 20 organisations, so an invitation or change that would make it a 21st is refused.
+
+Invite someone by email or username from the org's settings. An email invitation sends a link to /orgs/invite/<token>; a username invitation waits in their account. Invitations expire after 7 days and an admin can revoke one before it's accepted.
+
+Settings
+
+Members open Settings on the org's page. What they see follows their permissions:
+
+Profile: name, bio, links, avatar and banner.
+Members: who is in the org, their permissions, invitations, and your own place in the public member list.
+Balance: the shared balance, deposits from your own account, credits or gifts sent as the org, and every transaction with who did it.
+Plan: the org's own plan. Any member can pay for Plus or Pro with their card; the payer, or someone with billing, manages it in the billing portal. Lite is paid each month in credits from the org's balance, so starting or cancelling it takes billing. Moving up to Plus or Pro ends Lite and returns the credits for the rest of its month.
+Apps: apps the org owns, making a new one in it, and moving one in from your account or from another org you're an admin of.
+Bots: make a bot, move one of yours in, show or replace its token, or delete it.
+Tokens: scoped tokens that act as the org, for automation.
+Danger zone: turn the org back into an account, or delete it.
+Turning it into an account keeps its name, profile, balance and apps, and Lite if it has it. Its members lose access, anything signed in as it is signed out, and its tokens and its bots' tokens stop working. Its apps and its bots' apps lose their teams, secrets, webhooks, redirect URIs, and the “can't keep a secret” and localhost settings, so they need setting up again, and the webhooks on access keys it made are removed. It and its bots also leave the teams of other accounts' apps.
+As an account of its own, only whoever reads the email address you give can sign in: they give it a password with “Forgot your password?” on the sign-in page, which verifies the address too, then accept the terms and give a date of birth. It keeps its bots. If the address isn't verified within a week, it's let go and the account comes back to you as an organisation, if you can still be an admin of one (you're an admin of fewer than 20). You lose access in the meantime.
+As one of your bots, it joins your sub accounts. A bot can't have bots, so the org's bots have to be deleted first, or make it an account of its own instead, which keeps them.
+A plan paid by card has to end first, and the org's roturGIT repositories, its README one included, have to be moved or deleted, as an account can't keep them. “Check again” asks roturGIT straight away.
+Deleting it needs it to own no apps or bots. Anything left in its balance goes to the admin who deletes it.
+
+Below those are the pages any account has, used as the org: its notifications, roturMail, appearance, website, payments, activity, storage, products and websites. You stay signed in as yourself while you use them; only what those pages do is done as the org.
+
+Apps and bots
+
+An app an organisation owns shows an org badge in your apps. Members with apps manage it as its owner, even if they're also listed as one of its managers; other members get a read-only view. An organisation can own up to 10 apps, like any account. The same goes for bots: the org owns them, and they pool with the org's plan.
+
+Apps and bots can be moved in from a personal account, and apps from another organisation too. An app can't be moved back to a personal account. Bots you own can also be moved from your sub accounts. Once moved, the organisation owns them.
+
+The API
+
+The /orgs endpoints are under the same /v2 base as the rest of the API. They take the signed-in member's own main token or browser session. Errors are {error, code}, like every other route. A member without the permission a route needs gets 403 with {"code":"org_permission_missing","permission":"<perm>"}, whichever route it is.
+
+The manage view's plan has tier, active, period, renews_at, cancels (it ends at renews_at instead of renewing), payer (only while a card plan runs) and lite_price (Lite's monthly price in credits).
+
+Route	Auth	What it does
+POST /v2/orgs	member	Make an org, as {username, display_name?}. The creator becomes admin.
+POST /v2/orgs/adopt	member	Turn an account you hold into an org with you as its admin, as {token}: that account's main token. Refuses cannot_convert_self, already_org, already_sub_account, in_orgs, minor_account, age_unknown_account, has_family_links, claim_pending, account_unavailable, plan_active, org_rate_limit and org_limit, and 403 invalid_token for anything but a main token.
+GET /v2/me/orgs	member	The orgs you're in and your pending invitations.
+GET /v2/orgs/:name	public	The org's page: profile, public members, apps, bots and whether you're a member.
+GET /v2/orgs/:name/manage	member	Everything in it: balance, all members and permissions, invitations, apps, bots and plan.
+PATCH /v2/orgs/:name	profile	Change display_name, bio or links.
+POST /v2/orgs/:name/invites	admin	Invite by email or username, with perms.
+DELETE /v2/orgs/:name/invites/:id	admin	Revoke an invitation.
+GET /v2/orgs/invites/:token	public	Preview an invitation.
+POST /v2/orgs/invites/:token/accept	member	Accept it. Declining is /decline.
+PATCH /v2/orgs/:name/members/:id	admin, or self	Change a member's perms; a member changes their own public.
+DELETE /v2/orgs/:name/members/:id	admin, or self	Remove a member; a member leaves.
+GET /v2/orgs/:name/activity	member	The org's credit transactions, each with the member who acted.
+POST /v2/orgs/:name/plan/checkout	member	Start a Stripe checkout for {tier, period}.
+POST /v2/orgs/:name/plan/portal	payer or billing	Open the Stripe billing portal.
+POST /v2/keys/<lite key>/buy	billing, acting	Start Lite from the org's balance, sent with X-Rotur-Org. /cancel stops it renewing.
+GET /v2/orgs/:name/bots	member	The org's bots.
+POST /v2/orgs/:name/bots	apps	Make a bot sub account, as {username}.
+POST /v2/orgs/:name/bots/:id/token	apps	Show a bot's token. /token/rotate replaces it; DELETE removes the bot.
+GET /v2/orgs/:name/tokens	apps	Tokens that act as the org. POST makes one, DELETE /:id removes it.
+POST /v2/me/sub-accounts/:id/move	member	Move a bot you own into an org, as {org}.
+POST /v2/apps	apps	Make an app in an org with org in the body, alongside the app's details.
+POST /v2/apps/:id/transfer	owner	Move an app into an org where you have apps, as {org}. Moving one out of an org also takes admin in that org. 409 app_limit if the org already owns 10.
+DELETE /v2/orgs/:name	admin	Delete the org, once it owns no apps or bots.
+POST /v2/orgs/:name/convert	admin	Turn the org back into an account, as {"to":"account","email":…,"confirm":"<username>"}, or into a bot of yours, as {"to":"sub_account","confirm":"<username>"}. Its refusals are listed below.
+
+What POST /v2/orgs/:name/convert can refuse with:
+
+409 plan_active while a plan paid by card runs, and 409 has_git_repos while it has roturGIT repositories.
+409 has_sub_accounts when it would become a bot but has bots, and 409 sub_account_limit when you have no room for another.
+409 email_in_use, 400 invalid_email or 400 rotur_address for the address given.
+400 invalid_target or 400 confirm_mismatch for the rest of the body.
+403 sub_account_cannot_own when you're signed in as a sub account.
+403 org_permission_missing if you stopped being an admin meanwhile, or 403 not_org_member if you were removed.
+404 org_not_found once it isn't an org, or 400 not_org if another conversion finished at the same moment.
+403 clearnet_only on the onion address, and 429 rate_limited after a few tries in a row.
+503 check_failed when Stripe or roturGIT can't be asked.
+
+The manage view's convert_blocked says which of plan_active and has_git_repos stands in the way, or is empty. For repositories it goes by the sizes roturGIT reports every 15 minutes. Admins can ask with ?check=git to have roturGIT asked directly (503 check_failed if it can't be), and that answer counts for 15 minutes after.
+
+Acting as an organisation
+
+Send `X-Rotur-Org: <org username or id>` on any authenticated request to act as the org. It is only accepted from a member's own main token or browser session, never from a scoped token, OAuth token or app. The API swaps the current account for the org and limits the request to what that member may do in it. A request also can't use it to reach main-token-only routes such as changing sign-in details.
+
+curl https://api.rotur.dev/v2/me/transfers \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "X-Rotur-Org: myorg" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"alex","amount":5,"note":"Thanks"}'
+
+If you aren't a member, the API answers 403 with {"code":"not_org_member"}. If the header names something that isn't an org, it answers 400 with {"code":"not_org"}.
+
+While acting, a token gets the org's read access, plus what the member's permissions add:
+
+Org permission	Adds
+any member	account, credits, keys, gifts, items, cosmetics, storage, files, groups, emojis, following and posts reads
+profile	profile and status edits, cosmetics, emojis, posts
+billing	credits, gifts, keys, items and cosmetics spending
+apps	tokens, files and storage management
+admin	every permission above
+
+Organisation tokens can only be given permissions their creator could use while acting, so a token can never exceed the member who made it.
+
+Previous
+Your profile
+Next
+Credits
+Edit this page on Git

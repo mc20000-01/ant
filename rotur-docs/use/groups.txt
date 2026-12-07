@@ -1,0 +1,31 @@
+# Groups
+# source: https://rotur.dev/docs/use/groups
+
+Use Rotur
+People
+Groups
+Groups
+
+Communities on Rotur, with roles, events and their own shop.
+
+A group is a community with its own page at rotur.dev/groups/<tag>. Find groups on rotur.dev/groups, or from someone's profile.
+
+Joining
+
+Open groups let anyone join. Others take requests, or are invite only. You can show one group on your profile, which Rotur calls representing it.
+
+What groups have
+Announcements from the people who run it.
+Events, with times and details.
+Roles, which give members permissions and perks.
+Tips and campaigns, where members put credits towards the group or a goal.
+Products, which the group sells for credits, once or as a subscription.
+Starting one
+
+Anyone in good standing can create a group. It costs 15 credits. As the owner you choose who can join, set up roles, and can pass ownership to someone else.
+
+Previous
+Friends and following
+Next
+Claw and Pounce
+Edit this page on Git

@@ -1,0 +1,33 @@
+# Notifications
+# source: https://rotur.dev/docs/use/notifications
+
+Use Rotur
+People
+Notifications
+Notifications
+
+Where Rotur notifies you, and how to make it quieter.
+
+Rotur gathers notifications from every app in one inbox, under Notifications in your account, and can send them to your devices. Notifications are kept for 30 days and count towards your storage. You can clear your inbox and your push history at any time.
+
+Push notifications
+
+Turn on push for a browser or device from the notifications page. Apps can only send you push notifications if you've allowed them.
+
+Muting
+
+Mute someone from a notification in your inbox, or from Apps and senders. Nothing they send reaches you, in your inbox or as a push, and what they'd already sent leaves your inbox and delivery history. You can mute an app the same way from your delivery history. Notices from Rotur itself, such as security alerts, can't be muted. Only 100 notifications a day that someone sends you through an app are kept, unless you've allowed them to push to you, so nobody can fill up your storage with them.
+
+Quiet hours
+
+Set hours when nothing buzzes. Notifications still arrive in your inbox, ready for later. Quiet hours are on by default for under-18s and accounts without a date of birth.
+
+Choosing what you get
+
+The notifications page lists each kind of notification, such as follows, replies and Claw milestones. Switch off any you don't want.
+
+Previous
+Claw and Pounce
+Next
+Safety
+Edit this page on Git

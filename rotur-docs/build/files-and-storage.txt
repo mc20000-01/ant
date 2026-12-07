@@ -1,0 +1,40 @@
+# Files and storage
+# source: https://rotur.dev/docs/build/files-and-storage
+
+Guides
+Data & live updates
+Files and storage
+Files and storage
+
+Two places to keep data on someone's account: their files, and key-value storage for your app.
+
+	Files	Storage
+What	The person's originOS file system	Small key-value bags, one per ID you choose
+Good for	Documents, desktops, things people open in many apps	Settings, saves and progress for your app
+Permissions	files:view, files:manage, files:delete, or files:app for your own folder	storage:view, storage:manage, storage:delete
+Storage
+SDK
+curl
+OSL
+await rotur.storage.set("my-game", "level", 3);
+const level = await rotur.storage.getKey("my-game", "level");
+await rotur.storage.delete("my-game", "level");
+const { usage, max } = await rotur.storage.usage();
+Files
+
+Files are originOS (OFSF) entries: arrays of 14 values, [type, name, location, data, …, uuid]. The OriginFS format lists every field and command.
+
+SDK
+const entries = await rotur.files.index(); // contents over 50 KB left out
+const file = await rotur.files.getByPath("origin/(c) users/kit/documents/notes.txt");
+await rotur.files.update([{ command: "UUIDr", uuid, idx: 4, dta: "new contents" }]);
+
+With files:app, a token only reaches the folder for the app that issued it, never the rest of the person's files. Ask for that if your app only needs its own space.
+
+Files and storage share one allowance with everything else the account keeps on Rotur, including what Rotur's own apps such as MistWarp keep, its profile picture and banner, and its tokens. Its size depends on the person's membership. GET /v3/storage/usage shows what uses it.
+
+Previous
+Subscriptions and refunds
+Next
+Realtime
+Edit this page on Git

@@ -1,0 +1,123 @@
+# Tokens
+# source: https://rotur.dev/docs/api/tokens
+
+API Reference
+Identity & Auth
+Tokens
+Tokens
+
+What a token is and what it may do.
+
+Any token can ask what it may do. Listing and managing an account's tokens needs tokens:manage, which no app can hold, so those routes only work signed in on rotur.dev and aren't listed here. See Tokens.
+
+All
+GET
+POST
+Collapse all
+GET
+/v3/auth/check
+Whether a token works, and whose it is
+account:view
+https://api.rotur.dev
+/v3/auth/check
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+
+Replaces: GET /v2/auth/check, GET /check_auth
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/auth/check" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/abilities
+What this token may do: its type, name and permissions
+Bearer token
+https://api.rotur.dev
+/v3/me/abilities
+Link
+Source
+AUTH
+Bearer token
+
+Replaces: GET /v2/me/abilities, GET /me/able
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/abilities" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/tokens/:id
+One token on the account. A token may read itself
+Bearer token
+https://api.rotur.dev
+/v3/tokens/:id
+Link
+Source
+AUTH
+Bearer token
+
+Replaces: GET /v2/tokens/:id, GET /tokens/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/tokens/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/tokens/permissions
+Every permission, and the preset groups of them
+Public
+https://api.rotur.dev
+/v3/tokens/permissions
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/tokens/permissions, GET /tokens/permissions
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/tokens/permissions"
+Try request
+POST
+/v3/tokens/self/revoke
+Lets a token end itself without the account key, so an app (an embed signing out, a page done with it) can throw it away, not just forget it
+Bearer token
+https://api.rotur.dev
+/v3/tokens/self/revoke
+Link
+Source
+AUTH
+Bearer token
+
+Replaces: POST /v2/tokens/self/revoke
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/tokens/self/revoke" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Previous
+OAuth
+Next
+Validators
+Edit this page on Git

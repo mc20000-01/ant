@@ -1,0 +1,108 @@
+# Rotur docs snapshot
+
+Source: https://rotur.dev/docs
+
+102 pages.
+
+- [Rotur docs](index.txt) — `/docs`
+- [API reference](api.txt) — `/docs/api`
+- [Account](api/account.txt) — `/docs/api/account`
+- [Apps](api/apps.txt) — `/docs/api/apps`
+- [Cosmetics](api/cosmetics.txt) — `/docs/api/cosmetics`
+- [Credits](api/credits.txt) — `/docs/api/credits`
+- [Emojis](api/emojis.txt) — `/docs/api/emojis`
+- [Files](api/files.txt) — `/docs/api/files`
+- [Following](api/following.txt) — `/docs/api/following`
+- [Friends](api/friends.txt) — `/docs/api/friends`
+- [Gifts](api/gifts.txt) — `/docs/api/gifts`
+- [Groups](api/groups.txt) — `/docs/api/groups`
+- [Keys](api/keys.txt) — `/docs/api/keys`
+- [Link](api/link.txt) — `/docs/api/link`
+- [Listening history](api/listens.txt) — `/docs/api/listens`
+- [Network](api/network.txt) — `/docs/api/network`
+- [Notifications](api/notifications.txt) — `/docs/api/notifications`
+- [OAuth](api/oauth.txt) — `/docs/api/oauth`
+- [Posts](api/posts.txt) — `/docs/api/posts`
+- [Push](api/push.txt) — `/docs/api/push`
+- [Signing](api/signing.txt) — `/docs/api/signing`
+- [Status](api/status.txt) — `/docs/api/status`
+- [Storage](api/storage.txt) — `/docs/api/storage`
+- [Systems](api/systems.txt) — `/docs/api/systems`
+- [Tokens](api/tokens.txt) — `/docs/api/tokens`
+- [Validators](api/validators.txt) — `/docs/api/validators`
+- [Guides](build.txt) — `/docs/build`
+- [The apps API](build/apps-api.txt) — `/docs/build/apps-api`
+- [Bans](build/bans.txt) — `/docs/build/bans`
+- [Choose a sign-in](build/choose-a-sign-in.txt) — `/docs/build/choose-a-sign-in`
+- [Posting to Claw](build/claw.txt) — `/docs/build/claw`
+- [Rotur Connect](build/connect.txt) — `/docs/build/connect`
+- [Developer Terms](build/developer-terms.txt) — `/docs/build/developer-terms`
+- [Embeds](build/embeds.txt) — `/docs/build/embeds`
+- [Errors](build/errors.txt) — `/docs/build/errors`
+- [Files and storage](build/files-and-storage.txt) — `/docs/build/files-and-storage`
+- [Link a device](build/link-devices.txt) — `/docs/build/link-devices`
+- [Migrate from systems](build/migrate-from-systems.txt) — `/docs/build/migrate-from-systems`
+- [OAuth](build/oauth.txt) — `/docs/build/oauth`
+- [The OriginFS format](build/originfs.txt) — `/docs/build/originfs`
+- [Payments](build/payments.txt) — `/docs/build/payments`
+- [Permissions](build/permissions.txt) — `/docs/build/permissions`
+- [Playground](build/playground.txt) — `/docs/build/playground`
+- [Push notifications](build/push.txt) — `/docs/build/push`
+- [Quickstart](build/quickstart.txt) — `/docs/build/quickstart`
+- [Realtime](build/realtime.txt) — `/docs/build/realtime`
+- [Reports](build/reports.txt) — `/docs/build/reports`
+- [Set up your app](build/set-up-your-app.txt) — `/docs/build/set-up-your-app`
+- [Sign-in button](build/sign-in-button.txt) — `/docs/build/sign-in-button`
+- [Sign-in modes](build/sign-in-modes.txt) — `/docs/build/sign-in-modes`
+- [Signals](build/signals.txt) — `/docs/build/signals`
+- [Signing and encryption](build/signing.txt) — `/docs/build/signing`
+- [Subscriptions and refunds](build/subscriptions.txt) — `/docs/build/subscriptions`
+- [Tokens](build/tokens.txt) — `/docs/build/tokens`
+- [Users and badges](build/users-and-badges.txt) — `/docs/build/users-and-badges`
+- [Validators](build/validators.txt) — `/docs/build/validators`
+- [Webhooks](build/webhooks.txt) — `/docs/build/webhooks`
+- [Your server](build/your-server.txt) — `/docs/build/your-server`
+- [OSL](osl.txt) — `/docs/osl`
+- [The Rotur extension](osl/extension.txt) — `/docs/osl/extension`
+- [Account and storage](osl/extension/account.txt) — `/docs/osl/extension/account`
+- [Connect and sign in](osl/extension/connect.txt) — `/docs/osl/extension/connect`
+- [Credits, keys and badges](osl/extension/economy.txt) — `/docs/osl/extension/economy`
+- [In MistWarp](osl/extension/mistwarp.txt) — `/docs/osl/extension/mistwarp`
+- [Messages, friends and mail](osl/extension/social.txt) — `/docs/osl/extension/social`
+- [originChats bots](osl/originchats.txt) — `/docs/osl/originchats`
+- [OSL and Rotur](osl/rotur.txt) — `/docs/osl/rotur`
+- [A server in OSL](osl/server.txt) — `/docs/osl/server`
+- [Reference](reference.txt) — `/docs/reference`
+- [The SDK](sdk.txt) — `/docs/sdk`
+- [Account](sdk/account.txt) — `/docs/sdk/account`
+- [Beam](sdk/beam.txt) — `/docs/sdk/beam`
+- [Economy](sdk/economy.txt) — `/docs/sdk/economy`
+- [Groups](sdk/groups.txt) — `/docs/sdk/groups`
+- [Scratch extensions](sdk/scratch.txt) — `/docs/sdk/scratch`
+- [On the server](sdk/server.txt) — `/docs/sdk/server`
+- [Social](sdk/social.txt) — `/docs/sdk/social`
+- [Upgrading the SDK](sdk/upgrading.txt) — `/docs/sdk/upgrading`
+- [Tutorials](tutorials.txt) — `/docs/tutorials`
+- [A Claw bot](tutorials/claw-bot.txt) — `/docs/tutorials/claw-bot`
+- [Know who is calling](tutorials/know-who-is-calling.txt) — `/docs/tutorials/know-who-is-calling`
+- [A live friends list](tutorials/live-friends-list.txt) — `/docs/tutorials/live-friends-list`
+- [Save progress](tutorials/save-progress.txt) — `/docs/tutorials/save-progress`
+- [Sign in on a TV](tutorials/sign-in-on-a-tv.txt) — `/docs/tutorials/sign-in-on-a-tv`
+- [Take a payment](tutorials/take-a-payment.txt) — `/docs/tutorials/take-a-payment`
+- [Use Rotur](use.txt) — `/docs/use`
+- [Apps you use](use/apps.txt) — `/docs/use/apps`
+- [Claw and Pounce](use/claw.txt) — `/docs/use/claw`
+- [Create an account](use/create-an-account.txt) — `/docs/use/create-an-account`
+- [Credits](use/credits.txt) — `/docs/use/credits`
+- [Family](use/family.txt) — `/docs/use/family`
+- [Files](use/files.txt) — `/docs/use/files`
+- [Friends and following](use/friends-and-following.txt) — `/docs/use/friends-and-following`
+- [Groups](use/groups.txt) — `/docs/use/groups`
+- [Membership](use/membership.txt) — `/docs/use/membership`
+- [Notifications](use/notifications.txt) — `/docs/use/notifications`
+- [Organisations](use/organisations.txt) — `/docs/use/organisations`
+- [Privacy and your data](use/privacy.txt) — `/docs/use/privacy`
+- [Your profile](use/profile.txt) — `/docs/use/profile`
+- [Safety](use/safety.txt) — `/docs/use/safety`
+- [Sign in](use/sign-in.txt) — `/docs/use/sign-in`
+- [Store and gifts](use/store-and-gifts.txt) — `/docs/use/store-and-gifts`

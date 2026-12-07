@@ -1,0 +1,25 @@
+# Validators
+# source: https://rotur.dev/docs/api/validators
+
+API Reference
+Identity & Auth
+Validators
+Validators
+
+Make and check validators.
+
+How validators work, and how to check them on your server, is in Validators.
+
+POST
+/v3/validators
+Make a validator for a key
+Bearer token
+GET
+/v3/validators/verify
+Check a validator: who made it, and whether it's still good
+Public
+Previous
+Tokens
+Next
+Link
+Edit this page on Git

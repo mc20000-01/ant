@@ -1,0 +1,131 @@
+# OAuth
+# source: https://rotur.dev/docs/build/oauth
+
+Guides
+Signing in
+OAuth
+OAuth
+
+Sign in with Rotur is OAuth 2.0 with PKCE. Use it directly from a desktop app, a game, a server, or any language.
+
+The SDK and signin.js run this for you. Use it directly when you can't use them. It's OAuth 2.0 with the authorisation code grant, refresh tokens and PKCE (S256, required for every app). It isn't OpenID Connect: there's no ID token and no openid scope.
+
+What	Address
+Authorisation	GET https://api.rotur.dev/oauth/authorize
+Token	POST https://api.rotur.dev/oauth/token
+User info	GET https://api.rotur.dev/oauth/userinfo
+Server metadata	GET https://api.rotur.dev/.well-known/oauth-authorization-server
+
+Most OAuth libraries work: turn PKCE on, use sub as the user ID, and remove openid if your library adds it.
+
+Send the person to Rotur
+Parameter	
+response_type	code
+client_id	Your app ID, app_…
+redirect_uri	One of your redirect URIs, exactly as registered
+code_challenge	Base64url SHA-256 of your verifier, no padding
+code_challenge_method	S256
+scope	Space-separated. Defaults to profile. See Scopes
+state	A random value you check when they come back
+response_mode	query (default), or web_message for a popup that posts the code to its opener
+
+The verifier is 43 to 128 characters: 32 random bytes, base64url-encoded, gives 43.
+
+fetch
+const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+const state = crypto.randomUUID();
+sessionStorage.setItem("rotur_pkce", JSON.stringify({ verifier, state }));
+
+location.href = "https://api.rotur.dev/oauth/authorize?" + new URLSearchParams({
+  response_type: "code",
+  client_id: "app_0123456789abcdef",
+  redirect_uri: "https://example.com/callback",
+  scope: "profile offline_access",
+  state,
+  code_challenge: challenge,
+  code_challenge_method: "S256",
+});
+
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+Rotur signs them in and shows what your app is asking for. They come back to your redirect URI with ?code=…&state=…&iss=https://api.rotur.dev, or with ?error=access_denied. Check state first. They have 10 minutes.
+
+If someone can't use your app, Rotur tells them why on its own screen. Your app only sees access_denied.
+
+If your app isn't set up for the redirect_uri you sent (an unknown client_id, or an address you haven't registered), Rotur can't send anything there. The browser shows what to add instead, and a web_message popup posts { type: "rotur:signin", error: "app_setup", error_description, state } to its opener.
+
+Swap the code
+
+POST /oauth/token with a form body (not JSON). A code works once, for 5 minutes.
+
+Confidential
+Public
+curl https://api.rotur.dev/oauth/token \
+  -u "app_0123456789abcdef:$ROTUR_APP_SECRET" \
+  -d grant_type=authorization_code \
+  -d code="$CODE" \
+  -d redirect_uri=https://example.com/callback \
+  -d code_verifier="$VERIFIER"
+{
+  "access_token": "rotur_st_…",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "profile offline_access",
+  "refresh_token": "rrt_…"
+}
+
+scope is what you actually got, which can be less than you asked. People can switch permissions off, and Rotur leaves out account:email for anyone not known to be 18 or over.
+
+Public or confidential? Apps that run in a browser or on someone's computer send only client_id; new apps are set up for that. Apps that swap codes on a server you control can untick This app can't keep a secret, then send the secret with HTTP Basic. Never ship a secret in a page or a download.
+
+Refresh
+
+Access tokens last an hour. With offline_access, post grant_type=refresh_token and the refresh_token, authenticating as above. You always get a new refresh token: keep it and throw the old one away. Refresh tokens stop after 60 days unused, when the person leaves your app, or when a refresh is refused because they can't use it. A person can be signed in this way on up to 10 devices.
+
+Who signed in
+curl
+curl https://api.rotur.dev/oauth/userinfo -H "Authorization: Bearer $ACCESS_TOKEN"
+{
+  "sub": "7ebdf483-5b9f-4b70-9edc-a1f2827391f9",
+  "username": "kit",
+  "name": "Kit",
+  "picture": "https://avatars.rotur.dev/7ebdf483-5b9f-4b70-9edc-a1f2827391f9",
+  "profile": "https://rotur.dev/@kit"
+}
+
+Key people by sub. With account:email, adults who share it add email and email_verified.
+
+Scopes
+Scope	Gives
+profile	Who signed in. Always included
+offline_access	A refresh token
+A permission, like posts:create or account:email	That permission, as the person. See Permissions
+auto	Every permission your app is known to use
+
+Each scope has one name: the one you ask for, the one scope gives back, and the one the person's account lists against your app, where they can turn permissions off. The standard email is accepted too and comes back as account:email.
+
+Rotur remembers the permissions each app uses: when you or a manager approve a sign-in that asks for one, it's added. auto asks for that whole list, so everyone else is asked once. The SDK asks for auto offline_access.
+
+With only profile and account:email, an access token reads who signed in and makes validators for your own app. Everything else needs a permission scope.
+
+Errors from the token endpoint
+error	Why
+invalid_client	Wrong app ID or secret, or no secret from an app that has This app can't keep a secret unticked. error_description says which
+invalid_grant	The code was used, expired or is for another app, redirect_uri doesn't match, the verifier is wrong, or the person can't use your app. error_description says which
+unsupported_grant_type	Send authorization_code or refresh_token
+Desktop and command-line apps
+
+Redirect URIs must be https://, or http:// on localhost or 127.0.0.1. Custom schemes like myapp:// aren't allowed. Listen on any free local port, such as http://127.0.0.1:53111/callback, open the authorisation URL in the browser, and read the code when it comes back. With Allow signing in from localhost on, as it is for new apps, any localhost or 127.0.0.1 address works without registering it; otherwise register one, and any port of it works. If the device can't open a browser at all, link it with a code.
+
+Signing out
+
+There's no revoke endpoint for apps. End your own session and drop the tokens; an access token stops within the hour. Tokens stop at once when the person leaves your app or you delete it.
+
+Previous
+Sign-in modes
+Next
+Link a device
+Edit this page on Git

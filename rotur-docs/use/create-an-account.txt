@@ -1,0 +1,29 @@
+# Create an account
+# source: https://rotur.dev/docs/use/create-an-account
+
+Use Rotur
+Start
+Create an account
+Create an account
+
+Make a Rotur account in a minute, with a password, a passkey or another account you already have.
+
+Go to rotur.dev and choose Create account, or choose Create one on any app's Rotur sign-in screen. Making an account from inside an app works the same way, and that app becomes the one you "joined through", which can show as a badge on your profile. You can hide that badge.
+
+What Rotur asks for
+A username. It's how people find you, at rotur.dev/@yourname. You can change it later; apps keep track of you by an ID that never changes.
+A way to sign in. A password of at least 8 characters, or a Google, GitHub or Discord account. You can add a passkey once you're in.
+An email address, which Rotur checks with a link. It's used to get you back into your account, and apps only see it if you're 18 or over and you choose to share it.
+Your date of birth. Rotur uses it to apply the minimum age where you live and to set up teen protections. Apps never see it, or your age.
+If you're under 18
+
+Your account starts with safer settings: quiet hours for notifications, and messages from friends only in apps that support it. A parent or carer can link to your account to choose more. See Family.
+
+Next
+Make your profile yours.
+Sign in to an app with Rotur.
+Previous
+Use Rotur
+Next
+Sign in
+Edit this page on Git

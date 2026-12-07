@@ -1,0 +1,846 @@
+# Account
+# source: https://rotur.dev/docs/api/account
+
+API Reference
+Identity & Auth
+Account
+Account
+
+The signed-in account, public profiles, badges and privacy settings.
+
+GET /v3/me answers with the account, holding back fields the token isn't allowed to read: with only a profile scope it's the public profile. PATCH /v3/me changes one key at a time, as {"key": "bio", "value": "hello"}.
+
+All
+GET
+POST
+PUT
+PATCH
+DELETE
+Collapse all
+Your account
+7
+GET
+/v3/me
+The signed-in account, as far as the token may read it
+Bearer token
+https://api.rotur.dev
+/v3/me
+Link
+Source
+AUTH
+Bearer token
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/me, GET /me, GET /get_user, GET /get_user_new
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PATCH
+/v3/me
+Change one key on the account, as {key, value}
+account:profile
+https://api.rotur.dev
+/v3/me
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:profile
+
+Replaces: PATCH /v2/me, POST /me/update, PATCH /users
+
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/me" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "User key updated successfully", "username": "kit", "key": "bio", "value": "hello" }
+Try request
+GET
+/v3/me/benefits
+The account's plan and what it includes
+account:view
+https://api.rotur.dev
+/v3/me/benefits
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+
+Replaces: GET /v2/me/benefits, GET /me/benefits
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/benefits" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/linked-accounts
+Linked accounts (Google, GitHub, Discord, Steam) and the website, with which can sign in
+account:view
+https://api.rotur.dev
+/v3/me/linked-accounts
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+
+Replaces: GET /v2/me/linked-accounts, GET /me/linked_accounts
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/linked-accounts" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/privacy
+The account's privacy settings
+account:settings
+https://api.rotur.dev
+/v3/me/privacy
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: GET /v2/me/privacy
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/privacy" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/profile
+The signed-in account's public profile
+Bearer token
+https://api.rotur.dev
+/v3/me/profile
+Link
+Source
+AUTH
+Bearer token
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/me/profile
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/profile" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/owned-by/:id
+{owned}: whether the account is a sub account of the account with that ID. It confirms an owner the app already knows; it never says who the owner is
+account:view
+https://api.rotur.dev
+/v3/me/owned-by/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+RATE LIMIT
+10 every 60 minutes
+
+Replaces: GET /v2/me/owned-by/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/owned-by/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Public profiles
+4
+GET
+/v3/users/:username
+Someone's public profile
+Public
+https://api.rotur.dev
+/v3/users/:username
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username, GET /v2/users/:username/profile, GET /profile, GET /profile/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username"
+Try request
+GET
+/v3/users/:username/card
+A PNG card of someone's profile, for link previews
+Public
+https://api.rotur.dev
+/v3/users/:username/card
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/card, GET /profile/:username/card.png
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/card"
+Try request
+GET
+/v3/users/:username/exists
+Whether a username is taken
+Public
+https://api.rotur.dev
+/v3/users/:username/exists
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/exists, GET /exists
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/exists"
+Try request
+GET
+/v3/users/:username/groups
+The groups someone is in
+Public
+https://api.rotur.dev
+/v3/users/:username/groups
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/groups
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/groups"
+Try request
+Badges
+4
+GET
+/v3/badges/catalogue
+Every badge anyone can earn, with its levels
+Public
+https://api.rotur.dev
+/v3/badges/catalogue
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/badges/catalogue
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/badges/catalogue"
+EXAMPLE RESPONSE
+JSON
+{
+  "items": [
+    {
+      "id": "rich",
+      "name": "Rich",
+      "how_to_earn": "Have credits in your Rotur account",
+      "unit": "credits",
+      "tiers": [
+        { "level": 1, "threshold": 200, "label": "200 credits", "icon": "scale 0.86 c #22c55e w 22 dot 0 0 …", "description": "Awarded for having 200+ credits" },
+        { "level": 2, "threshold": 1000, "label": "1,000 credits", "icon": "…", "description": "Awarded for having 1,000+ credits" },
+        { "level": 3, "threshold": 5000, "label": "5,000 credits", "icon": "…", "description": "Awarded for having 5,000+ credits" }
+      ],
+      "you": { "level": 2, "progress": 1150, "next": 5000 }
+    },
+    {
+      "id": "membership",
+      "name": "Membership",
+      "how_to_earn": "Join a Rotur membership plan",
+      "tiers": [{ "level": 1, "label": "Lite", "icon": "…", "description": "This user has Rotur Lite membership" }]
+    }
+  ],
+  "next_cursor": null
+}
+Try request
+GET
+/v3/badges/mine
+The account's badges
+account:view
+https://api.rotur.dev
+/v3/badges/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/badges, GET /badges
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/badges/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/badges/preferences
+Which badges the account shows, and in what order
+account:view
+https://api.rotur.dev
+/v3/me/badges/preferences
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:view
+
+Replaces: GET /v2/me/badges/preferences
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/badges/preferences" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/me/badges/preferences
+Reorder or hide badges
+account:profile
+https://api.rotur.dev
+/v3/me/badges/preferences
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:profile
+
+Replaces: PUT /v2/me/badges/preferences
+
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/badges/preferences" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Email
+7
+GET
+/v3/me/email
+The account's mail addresses, its domains, whether it can send and receive email, how much it may send today, and its footer
+account:settings
+https://api.rotur.dev
+/v3/me/email
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/me/email
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/email" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PATCH
+/v3/me/email
+Change the footer added to sent email, as {footer_enabled, footer_text}. An empty footer_text puts back Rotur's own
+account:settings
+https://api.rotur.dev
+/v3/me/email
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PATCH /v2/me/email
+
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/me/email" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/me/emails
+The account's primary email address and its secondary ones
+account:email
+https://api.rotur.dev
+/v3/me/emails
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:email
+
+Replaces: GET /v2/me/emails, GET /me/emails
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/emails" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/mail
+{id, username, mail}: who the token is for, and whether it may "read" or "send" their mail (mail:read, mail:send)
+Bearer token
+https://api.rotur.dev
+/v3/me/mail
+Link
+Source
+AUTH
+Bearer token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/me/mail
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/mail" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PATCH
+/v3/me/email/domains/:domain
+Turn a domain's catch-all on or off, as {catch_all}
+account:settings
+https://api.rotur.dev
+/v3/me/email/domains/:domain
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PATCH /v2/me/email/domains/:domain
+
+PATH PARAMETERS
+domain
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/me/email/domains/:domain" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v3/me/email/domains/:domain/addresses
+Keep an address at one of the account's domains, as {address}: the part before the @
+account:settings
+https://api.rotur.dev
+/v3/me/email/domains/:domain/addresses
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/me/email/domains/:domain/addresses
+
+PATH PARAMETERS
+domain
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/email/domains/:domain/addresses" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/email/domains/:domain/addresses/:address
+Stop keeping an address at one of the account's domains
+account:settings
+https://api.rotur.dev
+/v3/me/email/domains/:domain/addresses/:address
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/me/email/domains/:domain/addresses/:address
+
+PATH PARAMETERS
+domain
+path
+required
+address
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/email/domains/:domain/addresses/:address" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Encryption
+8
+GET
+/v3/me/encryption-backup
+The backup and its etag, or 404 no_backup
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-backup
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+
+Replaces: GET /v2/me/encryption-backup
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/encryption-backup" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+EXAMPLE RESPONSE
+JSON
+{
+  "backup": { "v": 1, "memoryKiB": 65536, "passes": 3, "lanes": 1, "salt": "oKGio6SlpqeoqaqrrK2urw", "iv": "sLGys7S1tre4ubq7", "data": "…" },
+  "etag": "\"9d4f…\""
+}
+Try request
+PUT
+/v3/me/encryption-backup
+Replace the backup, or make the first, naming the version it replaces
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-backup
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+
+Replaces: PUT /v2/me/encryption-backup
+
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/me/encryption-backup" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/encryption-backup
+Remove the backup, naming the version it removes
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-backup
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+
+Replaces: DELETE /v2/me/encryption-backup
+
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/encryption-backup" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/encryption-keys
+The account's encryption keys. An app only sees its own
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-keys
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+
+Replaces: GET /v2/me/encryption-keys
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/encryption-keys" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/me/encryption-keys
+Publish a public key, as {public_key, name}
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-keys
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+RATE LIMIT
+10 every 10 minutes
+
+Replaces: POST /v2/me/encryption-keys
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/me/encryption-keys" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{
+  "key_id": "rotur_ek_MAyclgO5Kks57TlY",
+  "algorithm": "X25519",
+  "public_key": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo",
+  "public_key_jwk": { "kty": "OKP", "crv": "X25519", "x": "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo", "ext": true, "key_ops": [] },
+  "created_at": 1762516000000,
+  "revoked_at": null,
+  "retired_at": null,
+  "user_id": "…",
+  "username": "kit",
+  "name": "originChats"
+}
+Try request
+DELETE
+/v3/me/encryption-keys/:keyid
+Revoke one of the app's keys
+encryption:keys
+https://api.rotur.dev
+/v3/me/encryption-keys/:keyid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+encryption:keys
+
+Replaces: DELETE /v2/me/encryption-keys/:keyid
+
+PATH PARAMETERS
+keyid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/encryption-keys/:keyid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/users/:username/encryption-keys
+Someone's current keys, from every app
+Public
+https://api.rotur.dev
+/v3/users/:username/encryption-keys
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/encryption-keys
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/encryption-keys"
+Try request
+GET
+/v3/users/:username/encryption-keys/:keyid
+One of someone's keys by ID, to read what was encrypted with it. 410 once it's revoked
+Public
+https://api.rotur.dev
+/v3/users/:username/encryption-keys/:keyid
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/encryption-keys/:keyid
+
+PATH PARAMETERS
+username
+path
+required
+keyid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/encryption-keys/:keyid"
+Try request
+Badges catalogue
+
+GET /v3/badges/catalogue lists Rotur's own badges that anyone can earn, in the order profiles show them, each with its levels: what a level takes, and the icon and description the badge has at it. Badge text is in English. It needs no token, and signed out it can be cached for five minutes. With a token, each badge the account has carries you: its level, its progress and, while the progress counts up to one, the next level's threshold. continues marks a badge that keeps levelling up past its last listed level, a level each unit. App badges, systems' badges, the Official badge and badges given by hand aren't listed.
+
+Invites
+
+Anyone can invite people with their profile's invite link, https://rotur.dev/@<name>/join. Signing up through it sends the inviter's username as referrer (on POST /create_user, POST /auth/rotur, POST /v3/accounts and OAuth onboarding). A referrer that doesn't exist, is banned or suspended, is a sub-account, or is the new account itself is ignored without an error.
+
+A friend counts once their email is verified and they've used Rotur on 3 different days (UTC), and isn't the inviter's own other account. The new account gets a week of Plus when its email is verified. An inviter earns once their account is 30 days old and they've used Rotur on 10 different days; before then the link still works, and friends still get their week. Each friend who counts gives the inviter a week of Plus, up to 12 weeks a calendar year, or 15 credits once they've had those, or if they have any plan other than Plus from a gift or an invite (up to 10 friends a month). Caps are counted per person, across their linked accounts. Plus from invites stacks, ends by itself and never charges. 1, 3, 10 and 25 friends are milestones, with the inviter badge, items from the invites collection and, at 10, a month of Plus or 50 credits.
+
+GET /v3/me/invites answers with the account's link, who invited it (null if nobody did), its counts, what's left of this year's Plus weeks and this month's credit thank-yous, the milestones, and the people who joined through the link, newest first. state is pending or qualified; referrals that didn't count, and deleted accounts, aren't listed. active_days counts the days they've used Rotur, up to 3. paying is true when the account pays for a plan; credits_instead is true when rewards are credits in place of Plus. inviter says whether the account's invites count yet, and how far it is.
+
+{
+  "link": "https://rotur.dev/@mist/join",
+  "invited_by": { "username": "kit", "display_name": "Kit", "avatar": "https://avatars.rotur.dev/kit" },
+  "counts": { "joined": 4, "pending": 1, "qualified": 3 },
+  "plus_weeks": { "used": 3, "cap": 12, "year": 2026 },
+  "credits_friends": { "used": 0, "cap": 10, "month": "2026-10" },
+  "paying": false,
+  "credits_instead": false,
+  "inviter": { "eligible": true, "account_days": 400, "active_days": 212, "needs_account_days": 30, "needs_active_days": 10 },
+  "milestones": [
+    { "at": 1, "reached": true, "badge_level": 1 },
+    { "at": 3, "reached": true, "badge_level": 2, "cosmetics": ["invite_overlay"] },
+    { "at": 10, "reached": false, "badge_level": 3, "cosmetics": ["invite_background"], "plus_days": 30 },
+    { "at": 25, "reached": false, "badge_level": 4, "cosmetics": ["invite_wallpaper"] }
+  ],
+  "people": [
+    { "username": "alex", "display_name": "Alex", "avatar": "https://avatars.rotur.dev/alex", "state": "pending", "joined_at": 1790172800000, "qualified_at": 0, "active_days": 2 }
+  ]
+}
+
+Rewards show up in GET /v3/gifts/pending (see Gifts) and as an invite_reward notification (see Notifications).
+
+Encryption keys
+
+Each device of an end-to-end encrypted app makes an X25519 key pair and publishes the public half with encryption:keys. Anyone can list an account's keys, from every app, to encrypt for all of its devices. Under /v3/me, an app or token sees and revokes only its own keys. Publishing a key that's already listed answers it again with 200, and a new one with 201.
+
+public_key is base64url, and MUST be a canonical X25519 key: 32 bytes, below 2^255 − 19 with the top bit clear, and not a low-order point. A key ID is rotur_ek_ and the first 12 bytes of the public key's SHA-256, in base64url.
+
+Publishing is refused with:
+
+Status	code	When
+403	encryption_key_needs_app	The token isn't a Rotur app's. Only apps publish encryption keys.
+409	encryption_key_revoked	The key was revoked. Make a new one.
+409	encryption_key_taken	Another app or token published this key.
+409	too_many_keys	The account already has 8 keys in use. The answer has limit and scope. Revoke one to add another.
+Encryption key backup
+
+An account has one backup of its private encryption keys, shared by every app that holds them. The app seals it under a passphrase the person chooses before it's sent, so Rotur can't open it. It needs encryption:keys.
+
+Every write names the version it replaces: If-Match with the etag from the last read or write, or If-None-Match: * when there's none yet. A write over a backup another device has changed since gets 412 backup_changed. Read again, merge, and write again. A write without either header gets 428 precondition_required. Read past any HTTP cache, or the etag is out of date and every write is refused.
+
+Only 404 with "code": "no_backup" means nothing is backed up. Rotur keeps only a backup written as the spec describes, with exactly v, memoryKiB, passes, lanes, salt, iv and data, Argon2id at 64–256 MiB and 3–10 passes. Anything else gets 400 invalid_backup. A body over 1 MiB gets 413, and a full account gets 507 storage_full. A replaced or removed backup is kept as a version the person can restore from their account page.
+
+How a client encrypts messages with these keys, seals the backup and checks what it receives, with code in TypeScript and Python, is in originChats' end-to-end encryption guide.
+
+Email
+
+An account on Lite or above can have its own rotur.page address, and an account can be given more addresses or keep them at domains it owns. GET /v3/me/email says which it has, and whether it can send and receive. These routes need account:settings, except GET /v3/me/emails, which needs account:email and is for adults only, and GET /v3/me/mail, which takes any token.
+
+Previous
+Playground
+Next
+OAuth
+Edit this page on Git

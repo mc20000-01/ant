@@ -1,0 +1,98 @@
+# OAuth
+# source: https://rotur.dev/docs/api/oauth
+
+API Reference
+Identity & Auth
+OAuth
+OAuth
+
+Sign in with Rotur's OAuth 2.0 endpoints.
+
+How these fit together is in OAuth. /oauth/authorize is where you send a person's browser, not something to call from code.
+
+All
+GET
+POST
+Collapse all
+GET
+/.well-known/oauth-authorization-server
+Server metadata, for OAuth libraries that configure themselves
+Public
+https://api.rotur.dev
+/.well-known/oauth-authorization-server
+Link
+Source
+AUTH
+Public
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/.well-known/oauth-authorization-server"
+Try request
+GET
+/oauth/authorize
+Start Sign in with Rotur: the person's browser goes here
+Public
+https://api.rotur.dev
+/oauth/authorize
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+5 every 10 seconds
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/oauth/authorize"
+Try request
+POST
+/oauth/token
+Swap a code or a refresh token for an access token
+Public
+https://api.rotur.dev
+/oauth/token
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/oauth/token" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{
+  "access_token": "rotur_st_…",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "profile offline_access",
+  "refresh_token": "rrt_…"
+}
+Try request
+GET
+/oauth/userinfo
+Who an access token belongs to
+Public
+https://api.rotur.dev
+/oauth/userinfo
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/oauth/userinfo"
+Try request
+Previous
+Account
+Next
+Tokens
+Edit this page on Git

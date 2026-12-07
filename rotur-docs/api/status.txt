@@ -1,0 +1,33 @@
+# Status
+# source: https://rotur.dev/docs/api/status
+
+API Reference
+Social & Claw
+Status
+Status
+
+Live status and presence.
+
+See Realtime.
+
+PUT /v3/status/live takes status, presence or both. Activities are set over the WebSocket.
+
+GET /v3/status/live answers with username, status, presence and activities, 404 with no status for someone whose presence you aren't allowed to see, and 404 with user not found for a name nobody has.
+
+GET
+/v3/status/live
+Someone's live status and presence, by ?name=
+Public
+PUT
+/v3/status/live
+Set the account's status and presence
+account:profile
+WS
+/v3/status/ws
+The status WebSocket
+Public
+Previous
+Groups
+Next
+Listening history
+Edit this page on Git

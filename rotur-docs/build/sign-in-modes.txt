@@ -1,0 +1,77 @@
+# Sign-in modes
+# source: https://rotur.dev/docs/build/sign-in-modes
+
+Guides
+Signing in
+Sign-in modes
+Sign-in modes
+
+Get an account token with the permissions your page needs, in a popup, a full-page redirect or a sign-in box on your page.
+
+rotur.login() in rotur-sdk 3.2 signs someone in on rotur.dev and hands your page a token holding the permissions they chose. Pick the permissions with the permission picker.
+
+SDK
+import { Rotur } from "rotur-sdk";
+
+const rotur = new Rotur();
+
+signInButton.onclick = async () => {
+  await rotur.login({ requires: ["account:view", "validators:generate"] });
+  // rotur.token is the token, rotur.granted is what the person allowed
+};
+The four modes
+mode	What happens
+"auto" (default)	A popup from the click. If the browser blocks it, this tab goes to rotur.dev and comes back. Installed web apps and in-app browsers go straight to rotur.dev in the tab, because a popup can't hand its answer back there
+"popup"	Only the popup. Rejects with popup_blocked if it's blocked
+"redirect"	This tab goes to rotur.dev. The token comes back in the address's fragment (#rotur_token=…) with a random state the SDK checks
+"embed"	A small "Sign in with Rotur" box from rotur.dev inside a container on your page
+
+A redirect comes back to the same page. new Rotur() finishes it as the page loads: it checks the state, takes the token out of the address and puts the address back. The next login() resolves with it, so a page that signs in on load doesn't loop.
+
+SDK
+const back = await rotur.finishLogin(); // { token, permissions, id } or null
+The sign-in box
+SDK
+await rotur.login({ mode: "embed", container: "#signin", requires: ["files:view", "files:manage"], theme: "light" });
+
+Other sites may frame only the box at rotur.dev/auth/embed and the store. The box only answers the page it's on. Someone who already let your site in, with the same or more permissions, is signed in with no click. Anything new opens rotur.dev in a popup from the box's button, where passkeys and Google, GitHub and Discord work. In Chromium the button only works once the box has been fully visible for half a second, so a page can't hide it under something and trick a click.
+
+signOut() makes the next box ask who's signing in.
+
+When it doesn't finish
+
+login() rejects with an AuthError whose code is:
+
+code	Why
+cancelled	They pressed Cancel
+popup_closed	They closed the window
+popup_blocked	mode: "popup", or a page inside another site's frame, and the browser blocked the popup
+state_mismatch	The page came back with a sign-in this browser didn't start. Nothing was signed in
+timeout, aborted	15 minutes passed for a popup, or your signal aborted
+Permissions and the password
+
+Rotur asks for the password before giving credits:transfer, credits:manage, account:settings, gifts:create, items:buy, cosmetics:buy, cosmetics:gift or signing:private. Name them in requires if you need them, and check rotur.granted afterwards: the person can still switch them off. No app can have tokens:manage or account:delete.
+
+Pages that send no requires get every permission an app can have on *.rotur.dev (the password ones off), and only account:view anywhere else.
+
+Without the SDK
+
+Send the person to https://rotur.dev/auth in a popup or the whole tab:
+
+Parameter	
+return_to	Your page. The token only ever goes to this origin
+requires	Comma-separated permissions
+state	16 to 128 random URL-safe characters. It comes back with the answer
+response_mode	fragment: a full-page answer comes back as #rotur_token=…&state=… rather than in the query
+signup	1 opens the create-account screen first
+select_account	1 lets them pick another account
+
+A popup posts { type: "rotur-auth-token", token, permissions, id, state } or { type: "rotur-auth-cancelled", state } to the page that opened it, from https://rotur.dev, and closes. A full-page sign-in comes back to return_to with #rotur_token=…&rotur_permissions=…&rotur_token_id=…&state=…, or #rotur_error=access_denied&state=….
+
+Only accept messages whose origin is https://rotur.dev, from the window you opened, carrying your state. Check the state before using a token from the address, then remove it from the address.
+
+Previous
+Sign-in button
+Next
+OAuth
+Edit this page on Git

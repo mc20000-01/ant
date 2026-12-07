@@ -1,0 +1,33 @@
+# Friends and following
+# source: https://rotur.dev/docs/use/friends-and-following
+
+Use Rotur
+People
+Friends and following
+Friends and following
+
+Friends, following, and blocking, and how they differ.
+
+Following
+
+Follow anyone to see their posts in your following feed. It's one-way: they don't have to follow you back. Profiles show how many people follow someone and how many they follow, not who.
+
+Friends
+
+Friends is two-way. Send a request from someone's profile, and once they accept, you're friends in every Rotur app. Apps with your permission can see your friends, for example to show them first in a chat app.
+
+Some apps only let friends message under-18s. Teens' accounts start that way.
+
+Blocking
+
+Blocking someone stops them messaging you in apps that check, and keeps you apart across Rotur. They aren't told. Manage blocks under Profile › People in your account, or from their profile.
+
+Notes
+
+Plus members can keep a private note on anyone, shown only to them.
+
+Previous
+Files
+Next
+Groups
+Edit this page on Git

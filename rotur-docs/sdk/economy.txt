@@ -1,0 +1,28 @@
+# Economy
+# source: https://rotur.dev/docs/sdk/economy
+
+SDK
+JavaScript SDK
+Economy
+Economy
+
+Gifts, cosmetics and keys in the SDK.
+
+Gifts
+Cosmetics
+Keys
+await rotur.gifts.create(500, { note: "Happy birthday!", expiresInHrs: 48 });
+const { gift } = await rotur.gifts.get("code");
+await rotur.gifts.claim("code");
+
+To take payments in your app, don't spend people's credits directly: use rotur.pay, which they approve in Rotur's window.
+
+Keys are things people buy from you: a feature, a plan, a membership. Rotur keeps 10% of each sale. The marketplace has closed and its items are gone: the API has no item routes any more, so rotur.items calls fail.
+
+Routes: Gifts, Cosmetics, Keys.
+
+Previous
+Social
+Next
+Groups
+Edit this page on Git

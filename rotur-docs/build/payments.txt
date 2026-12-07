@@ -1,0 +1,66 @@
+# Payments
+# source: https://rotur.dev/docs/build/payments
+
+Guides
+Money
+Payments
+Payments
+
+Take Rotur credits and start gifts. People approve each one in Rotur's own window, and your server hears when it's paid.
+
+People pay in credits and approve each payment in Rotur's window with their password. Your app never needs permission to spend their credits.
+
+From the page
+SDK
+const { status } = await rotur.pay({ to: "kit", amount: 5, note: "Sticker pack" });
+// "paid", "declined", "cancelled", "expired", or "closed"
+
+Call it from a click. to is a username or Rotur ID, amount is 0.01 to 1,000,000 credits, and note (up to 160 characters) says what it's for. This is fine for tips. Don't unlock anything on it alone: a page can be changed to say paid.
+
+When your server delivers something
+The page asks your server for an order with rotur.fetch.
+Your server makes a payment request with its secret, naming the payer and your order ID as reference, and sends the answer back.
+The page passes it to rotur.pay(request), which opens it for approval.
+When they pay, your webhook gets payment.completed with your reference. Deliver then. Without a webhook, GET /v3/apps/<app>/payment-requests/<id> tells you its status.
+curl
+SDK
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/payment-requests" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"payer": "<their Rotur ID>", "to": "kit", "amount": 5, "note": "Sticker pack", "reference": "order-42"}'
+
+A request lasts 15 minutes. Cancel a pending one with POST …/payment-requests/<id>/cancel.
+
+To charge every month, or to give credits back, see Subscriptions and refunds.
+
+A pay link
+SDK
+import { payLink } from "rotur-sdk";
+
+payLink("kit", { amount: 5, note: "Thanks for the stream" });
+// https://rotur.dev/pay/kit?amount=5&note=Thanks+for+the+stream
+Gifts
+
+Gifts work the same way. Your app starts one and the person confirms it in Rotur's window with their password, so it never needs permission to make gifts.
+
+SDK
+const gift = await rotur.gift({ kind: "credits", amount: 10, note: "Happy birthday", for: "kit" });
+// gift.status: "created", "paid-later", "cancelled", or "closed"
+if (gift.status === "created") post(gift.claim_url);
+
+kind is "credits" with an amount, or "subscription" with a tier ("Plus" or "Pro") and a period ("month" or "year"). note is up to 50 characters, and for is who it's for. The window shows what it costs, who it's for and your site's address, because the link it hands back is a code anyone can claim. A membership is paid for on Stripe next, in the same window: it resolves "paid-later" with the link straight away, and the gift can be claimed once the payment goes through.
+
+From your server, POST /v3/apps/<app>/gift-requests with giver, then rotur.gift(request) in their browser. GET /v3/apps/<app>/gift-requests/<id> has the gift link once it's made. A return address only ever gets the request and its status, never the link.
+
+SDK
+import { giftLink } from "rotur-sdk";
+
+giftLink("Kx82…"); // https://rotur.dev/gift?code=Kx82…
+Spending limits
+
+A parent can limit what a teen spends. Rotur checks when they approve. If your app sells things without a payment request, ask the purchase signal first.
+
+Previous
+Developer Terms
+Next
+Subscriptions and refunds
+Edit this page on Git

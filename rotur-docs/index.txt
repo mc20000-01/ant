@@ -1,0 +1,67 @@
+# Rotur docs
+# source: https://rotur.dev/docs
+
+Rotur docs
+
+One account for every Rotur app. These docs show you how to use it, how to build on it, and how to write OSL, Rotur's own language.
+
+Search 374 API endpoints, guides, SDK methods, OSL…
+⌘K
+374 endpoints
+API Reference
+
+Every HTTP and WebSocket endpoint on api.rotur.dev, grouped by domain with examples.
+
+Browse API Reference
+35 pages
+Guides
+
+Quickstart, step-by-step tutorials, signing in, your server, payments, data and social.
+
+Browse Guides
+9 pages
+SDK
+
+The JavaScript & TypeScript client (rotur-sdk), server helpers and Scratch.
+
+Browse SDK
+10 pages
+OSL
+
+Rotur's own compiled language with Rotur built in, plus the TurboWarp/MistWarp extension.
+
+Browse OSL
+17 pages
+Use Rotur
+
+Your account, connected apps, membership, privacy and staying safe.
+
+Browse Use Rotur
+OSL, Rotur's language
+
+OSL is the language Rotur is built in, and it has Rotur built in. It compiles to a single native program, and import "std:rotur" gives you a signed-in client for the whole API.
+
+OSL
+Run it
+import "std:rotur"
+
+*rotur.client client = rotur.load()
+if !client.hasToken() (
+  client.login()
+)
+
+log client.posts().create("Hello from OSL").unwrap()
+
+Start with OSL, or read the full language reference at osl.mistium.com.
+
+Popular pages
+You want to	Read
+Add Sign in with Rotur to a website	Quickstart
+Know who is calling your server	Validators
+See what a permission lets an app do	Permissions
+Look up an endpoint	API reference
+Use Rotur in a TurboWarp or MistWarp project	The Rotur extension
+Remove an app's access to your account	Apps you use
+Get help
+
+Ask in the official originChats server at originchats.com. Report security problems to security@rotur.dev.

@@ -1,0 +1,21 @@
+# originChats bots
+# source: https://rotur.dev/docs/osl/originchats
+
+OSL
+Language
+originChats bots
+originChats bots
+
+originChats bots in OSL, signed in with a Rotur account.
+
+originChats is Rotur's chat app, and its servers sign people in with Rotur validators. OSL's std:originchats package connects a bot to a server: it handles the handshake, gets a validator with the bot's Rotur token, signs in and reconnects by itself.
+
+Give the bot its own account: make a sub account of yours, so it shows as a bot. Then give the package that account's token.
+
+The package's methods and events are documented at osl.mistium.com, under the web and networking packages. The OSL repository has a working example in examples/apps/originchats_bot.osl.
+
+Previous
+A server in OSL
+Next
+The Rotur extension
+Edit this page on Git

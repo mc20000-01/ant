@@ -407,7 +407,7 @@ def @draw_all() {
     status_dirty = 0;
     @draw_status();
   }
-  if web_on == 1 { @draw_scrollbar(); }
+  if (web_on == 1 || sb_on == 1) && sys_scrollbar == 1 { @draw_scrollbar(); }
 }
 
 /* Visible columns in a line: {0}..{7} markers take no space. */
@@ -780,6 +780,7 @@ def @draw_text_row(p_text, p_r) {
   local col = 1;
   local ch = "";
   local d = "";
+  local dcode = 0;
   local clr = t_ink;
   local sc1 = 0;
   local sc2 = 0;
@@ -802,40 +803,43 @@ def @draw_text_row(p_text, p_r) {
     ch = text.letter(i);
     if ch == "{" && i + 2 <= n && text.letter(i + 2) == "}" {
       d = text.letter(i + 1);
+      /* Scratch's = ignores case, so {u} used to match the U branch and forced
+         uppercase. Compare ASCII codes: U=85/u=117, L=76/l=108, and so on. */
+      dcode = keylog.glyphIndex(CH: d) + 31;
       if length(d) == 1 && contains("0123456789", d) {
         clr = item(t_pal, 1 * d + 1);
         i += 3;
-      } else if d == "~" {
+      } else if dcode == 126 {
         ul = 1;
         i += 3;
-      } else if d == "^" {
+      } else if dcode == 94 {
         ul = 0;
         i += 3;
-      } else if d == "I" {
+      } else if dcode == 73 {
         sl = 1;
         i += 3;
-      } else if d == "i" {
+      } else if dcode == 105 {
         sl = 0;
         i += 3;
-      } else if d == "U" {
+      } else if dcode == 85 {
         cs = 1;
         i += 3;
-      } else if d == "L" {
+      } else if dcode == 76 {
         cs = 2;
         i += 3;
-      } else if d == "u" {
+      } else if dcode == 117 {
         cs = 0;
         i += 3;
-      } else if d == "B" {
+      } else if dcode == 66 {
         wt = 1;
         i += 3;
-      } else if d == "b" {
+      } else if dcode == 98 {
         wt = 0;
         i += 3;
-      } else if d == "T" {
+      } else if dcode == 84 {
         wt = 2;
         i += 3;
-      } else if d == "t" {
+      } else if dcode == 116 {
         wt = 0;
         i += 3;
       } else {
@@ -876,8 +880,10 @@ def @draw_glyph2(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_wt) {
   /* Blank cells need no glyph, and the glyph list is 95 entries long: test
      them before searching it instead of after. */
   if length(p_ch) == 0 || contains(" ", p_ch) { return; }
-  i = indexOf(font_chars, p_ch);
-  if i == 0 { return; }
+  /* indexOf() is case-insensitive in Scratch, so it returned the uppercase
+     row for every letter. keylog's glyphIndex uses the ASCII code instead. */
+  i = keylog.glyphIndex(CH: p_ch);
+  if i < 1 { return; }
   if p_cs == 1 && i >= 66 && i <= 91 { i -= 32; }
   if p_cs == 2 && i >= 34 && i <= 59 { i += 32; }
   @draw_idx(i, p_col, p_y, p_clr, p_sl, p_wt);
@@ -1179,7 +1185,7 @@ def @web_sb_drag() {
   local span = 0;
   local frac = 0;
   local ns = 0;
-  if web_on == 0 || maxs <= 0 { web_sb_down = 0; return; }
+  if web_on == 0 || maxs <= 0 || sys_scrollbar == 0 { web_sb_down = 0; return; }
   if mouseDown() == 0 { web_sb_down = 0; return; }
   if x <= right + 1 { web_sb_down = 0; return; }
   if x > right + 14 { web_sb_down = 0; return; }
@@ -1207,7 +1213,8 @@ def @web_sb_drag() {
    all keep it correct. */
 def @draw_scrollbar() {
   local total = tty_log.length + 1;
-  local maxs = total - tty_rows;
+  local rows = tty_rows;
+  local pos = tty_scroll;
   local right = t_x0 + tty_cols * t_adv;
   local x = right + 8;
   local top = t_top + t_line / 2;
@@ -1217,17 +1224,25 @@ def @draw_scrollbar() {
   local span = 0;
   local frac = 0;
   local by = 0;
-  if web_on == 0 || maxs <= 0 { return; }
+  local maxs = 0;
+  if web_on == 0 && sb_on == 0 { return; }
+  if web_on == 0 { total = sb_total; rows = sb_rows; pos = sb_off; }
+  maxs = total - rows;
+  if maxs <= 0 { return; }
   /* Keep the track inside the stage: on a wider custom stage (size=WxH) the
      old 234 test parked it on top of the console's right edge. */
   if x > stage_w / 2 - 6 { x = right + 3; }
   if h < 8 { return; }
-  thumb = round(h * tty_rows / total);
+  thumb = round(h * rows / total);
   if thumb < 8 { thumb = 8; }
   if thumb > h { thumb = h; }
   span = h - thumb;
   if span < 1 { span = 1; }
-  frac = round((maxs - tty_scroll) / maxs * 1000) / 1000;
+  /* Flipped: the console counts scrollback back from the live line, so the
+     bottom of the track is position 0 (newest / first row), not the top. */
+  frac = round(pos / maxs * 1000) / 1000;
+  if frac < 0 { frac = 0; }
+  if frac > 1 { frac = 1; }
   by = bot + round(frac * span);
   penUp;
   pen.setPenColorToColor(COLOR: t_bg);

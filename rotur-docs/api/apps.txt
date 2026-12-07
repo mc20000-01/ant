@@ -1,0 +1,1018 @@
+# Apps
+# source: https://rotur.dev/docs/api/apps
+
+API Reference
+Apps & Platform
+Apps
+Apps
+
+Your app's users, badges, bans, reports, signals and payments, with its ID and secret.
+
+Call these from your server with HTTP Basic: your app's ID and a secret. See The apps API. Routes only your team can use, signed in on rotur.dev (secrets, webhooks, declarations, the team), are left out.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+App & users
+7
+GET
+/v3/apps/:app
+Your app's settings
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/official
+List official apps
+Public
+https://api.rotur.dev
+/v3/apps/official
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/official
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/official"
+Try request
+GET
+/v3/apps/:app/contacts
+Contacts
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/contacts
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/contacts
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/contacts" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/:app/public
+An app's public name, icon and description
+Public
+https://api.rotur.dev
+/v3/apps/:app/public
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/public
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/public"
+Try request
+GET
+/v3/apps/:app/users
+Your users, most recently active first
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/users
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/users
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/users" \
+  -u "$APP_ID:$APP_SECRET"
+EXAMPLE RESPONSE
+JSON
+{ "users": [{ "id": "7ebdf483-…", "username": "kit", "avatar": "https://avatars.rotur.dev/…", "joined_at": 1790000000000, "last_used_at": 1790086400000 }], "total": 42, "offset": 0 }
+PUT
+/v3/apps/:app/users/:user/aura
+Set user aura
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/users/:user/aura
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/apps/:app/users/:user/aura
+
+PATH PARAMETERS
+app
+path
+required
+user
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/apps/:app/users/:user/aura" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+GET
+/v3/apps/:app/users/:user/plan
+Which Rotur plan one of your users is on
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/users/:user/plan
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/users/:user/plan
+
+PATH PARAMETERS
+app
+path
+required
+user
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/users/:user/plan" \
+  -u "$APP_ID:$APP_SECRET"
+Badges
+6
+GET
+/v3/apps/:app/badges
+Your badge definitions
+Public
+https://api.rotur.dev
+/v3/apps/:app/badges
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/badges
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/badges"
+Try request
+POST
+/v3/apps/:app/badges
+Define a badge
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/badges
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/badges
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/badges" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+PUT
+/v3/apps/:app/badges/:badge
+Replace a badge definition
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/badges/:badge
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/apps/:app/badges/:badge
+
+PATH PARAMETERS
+app
+path
+required
+badge
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/apps/:app/badges/:badge" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+DELETE
+/v3/apps/:app/badges/:badge
+Delete a badge
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/badges/:badge
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/apps/:app/badges/:badge
+
+PATH PARAMETERS
+app
+path
+required
+badge
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/apps/:app/badges/:badge" \
+  -u "$APP_ID:$APP_SECRET"
+PUT
+/v3/apps/:app/badges/:badge/users/:username
+Set someone's progress on a badge
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/badges/:badge/users/:username
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/apps/:app/badges/:badge/users/:username, PATCH /v2/apps/:app/badges/:badge/users/:username
+
+PATH PARAMETERS
+app
+path
+required
+badge
+path
+required
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/apps/:app/badges/:badge/users/:username" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+DELETE
+/v3/apps/:app/badges/:badge/users/:username
+Take a badge back
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/badges/:badge/users/:username
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/apps/:app/badges/:badge/users/:username
+
+PATH PARAMETERS
+app
+path
+required
+badge
+path
+required
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/apps/:app/badges/:badge/users/:username" \
+  -u "$APP_ID:$APP_SECRET"
+Bans, reports & signals
+9
+GET
+/v3/apps/:app/bans
+Bans still in force
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/bans
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/bans
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/bans" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/:app/reports
+Your app's reports, newest first
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/reports
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/reports
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/reports" \
+  -u "$APP_ID:$APP_SECRET"
+POST
+/v3/apps/:app/reports
+File a report
+App or token
+https://api.rotur.dev
+/v3/apps/:app/reports
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/reports
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/reports" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "report_id": "Qm9vX2FyZV9yZXBvcnQ", "status": "open", "escalated": false }
+Try request
+PUT
+/v3/apps/:app/bans/:user
+Ban someone, or change their ban
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/bans/:user
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: PUT /v2/apps/:app/bans/:user
+
+PATH PARAMETERS
+app
+path
+required
+user
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/apps/:app/bans/:user" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "id": "1f2e3d4c-…", "username": "grimtag", "reason": "Harassing other artists", "note": "Third warning", "created_at": 1790000000000, "expires_at": 1791000000000, "by": "app" }
+DELETE
+/v3/apps/:app/bans/:user
+Lift a ban
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/bans/:user
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: DELETE /v2/apps/:app/bans/:user
+
+PATH PARAMETERS
+app
+path
+required
+user
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/apps/:app/bans/:user" \
+  -u "$APP_ID:$APP_SECRET"
+POST
+/v3/apps/:app/signals/message
+May one user message another?
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/signals/message
+Link
+Source
+AUTH
+App Basic auth
+
+Replaces: POST /v2/apps/:app/signals/message
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/signals/message" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "allowed": false, "code": "settings", "reason": "Rotur settings don't allow this message." }
+POST
+/v3/apps/:app/signals/purchase
+May a user spend this?
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/signals/purchase
+Link
+Source
+AUTH
+App Basic auth
+
+Replaces: POST /v2/apps/:app/signals/purchase
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/signals/purchase" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+POST
+/v3/apps/:app/reports/:report/escalate
+Send a report to Rotur
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/reports/:report/escalate
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/reports/:report/escalate
+
+PATH PARAMETERS
+app
+path
+required
+report
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/reports/:report/escalate" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+POST
+/v3/apps/:app/reports/:report/resolve
+Close a report as resolved or dismissed
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/reports/:report/resolve
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/reports/:report/resolve
+
+PATH PARAMETERS
+app
+path
+required
+report
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/reports/:report/resolve" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Payments, gifts & subscriptions
+14
+GET
+/v3/gift-requests/:request
+Get gift request for giver
+Public
+https://api.rotur.dev
+/v3/gift-requests/:request
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/gift-requests/:request
+
+PATH PARAMETERS
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/gift-requests/:request"
+Try request
+GET
+/v3/payment-requests/:request
+A payment request, as the person paying sees it
+Public
+https://api.rotur.dev
+/v3/payment-requests/:request
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/payment-requests/:request
+
+PATH PARAMETERS
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/payment-requests/:request"
+Try request
+POST
+/v3/apps/:app/gift-requests
+Create gift request
+App or token
+https://api.rotur.dev
+/v3/apps/:app/gift-requests
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/gift-requests
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/gift-requests" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/apps/:app/payment-requests
+Ask someone to pay
+App or token
+https://api.rotur.dev
+/v3/apps/:app/payment-requests
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/payment-requests
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/payment-requests" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/apps/:app/payments
+Payments made to your app
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/payments
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/payments
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/payments" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/:app/subscriptions
+Subscriptions to your app
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/subscriptions
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/subscriptions
+
+PATH PARAMETERS
+app
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/subscriptions" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/:app/gift-requests/:request
+Get app gift request
+App or token
+https://api.rotur.dev
+/v3/apps/:app/gift-requests/:request
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/gift-requests/:request
+
+PATH PARAMETERS
+app
+path
+required
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/gift-requests/:request" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/apps/:app/payment-requests/:request
+A payment request and its status
+App or token
+https://api.rotur.dev
+/v3/apps/:app/payment-requests/:request
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/payment-requests/:request
+
+PATH PARAMETERS
+app
+path
+required
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/payment-requests/:request" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/apps/:app/payments/:payment
+One payment
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/payments/:payment
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/payments/:payment
+
+PATH PARAMETERS
+app
+path
+required
+payment
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/payments/:payment" \
+  -u "$APP_ID:$APP_SECRET"
+GET
+/v3/apps/:app/subscriptions/:subscription
+One subscription
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/subscriptions/:subscription
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/apps/:app/subscriptions/:subscription
+
+PATH PARAMETERS
+app
+path
+required
+subscription
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/apps/:app/subscriptions/:subscription" \
+  -u "$APP_ID:$APP_SECRET"
+POST
+/v3/apps/:app/gift-requests/:request/cancel
+Cancel gift request
+App or token
+https://api.rotur.dev
+/v3/apps/:app/gift-requests/:request/cancel
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/gift-requests/:request/cancel
+
+PATH PARAMETERS
+app
+path
+required
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/gift-requests/:request/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/apps/:app/payment-requests/:request/cancel
+Cancel a pending payment request
+App or token
+https://api.rotur.dev
+/v3/apps/:app/payment-requests/:request/cancel
+Link
+Source
+AUTH
+App or token
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/payment-requests/:request/cancel
+
+PATH PARAMETERS
+app
+path
+required
+request
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/payment-requests/:request/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/apps/:app/payments/:payment/refunds
+Refund a payment
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/payments/:payment/refunds
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/payments/:payment/refunds
+
+PATH PARAMETERS
+app
+path
+required
+payment
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/payments/:payment/refunds" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+POST
+/v3/apps/:app/subscriptions/:subscription/cancel
+Cancel a subscription
+App Basic auth
+https://api.rotur.dev
+/v3/apps/:app/subscriptions/:subscription/cancel
+Link
+Source
+AUTH
+App Basic auth
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/apps/:app/subscriptions/:subscription/cancel
+
+PATH PARAMETERS
+app
+path
+required
+subscription
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/apps/:app/subscriptions/:subscription/cancel" \
+  -u "$APP_ID:$APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Insights
+
+GET /v3/apps/:app/insights?range=7d|30d|90d|365d (default 30d) is your app's numbers over time, as the Insights page in your developer workspace shows them. Only the owner and managers can read it, signed in on rotur.dev; app credentials get app_team_only.
+
+Each series has a point per day. Counts of people are counts only, never who, and a count from 1 to 4 is null: a null on or after a series' since is one of those, and before since there's no data. Sign-ups from before per-app counting began (collection_started_at) are worked out from the join dates of people who still use the app, up to reconstructed_until. Weeks start on Monday, UTC, and only weeks and months that began after counting did are listed. credits_earned is payments in the range less refunds given in it.
+
+{
+  "range": "30d", "days": 30, "from": "2026-09-25", "to": "2026-10-24", "today": "2026-10-24",
+  "collection_started_at": 1792843200000, "minimum_count": 5,
+  "series": {
+    "signups": { "kind": "daily", "unit": "count", "source": "reconstructed_then_recorded", "since": "2026-03-02", "reconstructed_until": "2026-10-23",
+      "points": [{ "date": "2026-09-25", "value": 12 }, { "date": "2026-09-26", "value": null }], "summary": { "current": 214, "previous": 180 } },
+    "removals": { "…": "…" }, "active_users": { "…": "…" }, "requests": { "…": "…" }, "errors": { "…": "…" }, "rate_limited": { "…": "…" }
+  },
+  "weekly_active": [{ "week": "2026-10-19", "active": 61 }],
+  "monthly_active": [{ "month": "2026-10", "active": null }],
+  "routes": [{ "route": "GET /v3/me", "requests": 5210 }],
+  "totals": { "users": 412, "active_users_7d": 88, "active_users_30d": 190 },
+  "payments": { "credits_earned": 340.5, "payments_completed": 31, "subscribers_gained": 9, "subscribers_lost": null }
+}
+Previous
+Keys
+Next
+Notifications
+Edit this page on Git

@@ -1,0 +1,49 @@
+# OSL
+# source: https://rotur.dev/docs/osl
+
+OSL
+Language
+OSL
+
+OSL is Rotur's own language. It compiles to a single native program, and Rotur is built into its standard library.
+
+OSL is the language Rotur's own services are written in, from originChats to the MistWarp API. The compiler turns .osl source into Go and builds one native executable, so what you ship needs nothing installed beside it.
+
+OSL
+import "std:serve"
+
+*serve.Router app = serve.new()
+
+app.get("/", def(*serve.Context c) -> (
+  c.text(200, "Hello from OSL")
+))
+
+app.run(":8080")
+Install
+Install
+curl -fsSL https://gosl.mistium.com | sh
+osl version
+
+OSL builds with Go, so install a current Go toolchain on the machine you compile on. The programs you build don't need it.
+
+Run
+osl run main.osl            # while you work
+osl compile main.osl -o app # a binary to ship
+
+One thing to learn first: OSL arrays and strings start at 1, not 0.
+
+OSL and Rotur
+You want to	Read
+Sign in and call the Rotur API from OSL	OSL and Rotur
+Check who is calling your OSL server	A server in OSL
+Write an originChats bot	originChats bots
+Use Rotur in TurboWarp or MistWarp	The Rotur extension
+The language
+
+The full guide and the standard library live at [osl.mistium.com](https://osl.mistium.com): types, control flow, functions, errors and results, and every package from serve and db to raylib. Its source is Mistium/OSL-Docs, and the compiler is at git.rotur.dev/osl/.go.
+
+Previous
+Upgrading the SDK
+Next
+OSL and Rotur
+Edit this page on Git

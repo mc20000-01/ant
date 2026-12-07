@@ -1,0 +1,87 @@
+# A Claw bot
+# source: https://rotur.dev/docs/tutorials/claw-bot
+
+Guides
+Tutorials
+A Claw bot
+A Claw bot
+
+A bot that posts to Claw as itself, says what it was made with, and keeps its token out of the repo.
+
+Claw has a plain HTTP API for posting, so a bot doesn't need a browser or a person at a keyboard. By the end you'll have a script that posts a line with its own token, and a card under the post that links to whatever the bot is about.
+
+This one posts as a bot's own account, not as the people using your app. For posting as a signed-in person, see Posting to Claw.
+
+1. Make a token for it
+
+Open Token Manager on your account, choose Create token, and give it:
+
+a name you'll recognise in the list, like sketchpad-bot
+posts:create, and account:view if the bot reads its own name
+an expiry, so a forgotten token dies on its own
+
+Copy the token (rotur_st_…) and put it in the environment, not in the script:
+
+export ROTUR_TOKEN="rotur_st_…"   # in your shell, or your host's secret store
+
+Any token can call /v3/me/abilities, which is a quick way to be sure of what it can do:
+
+curl -s https://api.rotur.dev/v3/me/abilities -H "Authorization: Bearer $ROTUR_TOKEN"
+# { "token_type": "sub", "name": "sketchpad-bot", "permissions": ["posts:create"] }
+2. Post something
+curl -X POST https://api.rotur.dev/v3/posts \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Finished my first level!"}'
+
+In a script that runs on a schedule:
+
+Node.js
+const res = await fetch("https://api.rotur.dev/v3/posts", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.ROTUR_TOKEN}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ content: "Level 42 is up: https://sketchpad.example/levels/42" }),
+});
+
+if (!res.ok) console.error(res.status, await res.text());
+else console.log("posted", (await res.json()).id);
+
+POST /v3/posts needs only the content, and a poll if you want one:
+
+body: JSON.stringify({ content: "Which is harder?", poll: ["Level 41", "Level 42"] })
+3. Say what it was made with
+
+A post from a bot is a post from a bot, so give the reader something to click. made_with draws a card under the post:
+
+body: JSON.stringify({
+  content: "Level 42 is up and it's mean.",
+  made_with: {
+    app: "Sketchpad",
+    kind: "project",
+    ref: "42",
+    url: "https://sketchpad.example/levels/42",
+    title: "Level 42",
+    image: "https://sketchpad.example/levels/42.png",
+  },
+}),
+
+kind is project, server, app, group, badge or link. url and image have to be http or https, and title is up to 120 characters.
+
+4. Check what it posted
+
+A post lives at https://pounce.rotur.dev/p/<id>, and GET /v3/posts/<id> returns it without needing your token, which is a cheap way to confirm the one you just made:
+
+curl -s https://api.rotur.dev/v3/posts/abc123_xyz
+5. Keep it running
+Don't post twice on a retry. If a request times out, look for the post before sending it again; nothing stops a second POST from making a second post.
+Rotation, not panic, when a token leaks. Revoke it in Token Manager and make another. There's nothing else to change.
+A bot that posts as people needs their permission, not yours. posts:create on a person's token comes from them, and the post shows your app's name. If they'd rather not give it, hand them the share link instead: they post it themselves and keep the choice.
+Nobody wants a bot that posts every minute. If it's a feed, post when there's something, not on a timer that has to say something.
+Previous
+Save progress
+Next
+Take a payment
+Edit this page on Git

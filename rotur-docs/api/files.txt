@@ -1,0 +1,306 @@
+# Files
+# source: https://rotur.dev/docs/api/files
+
+API Reference
+Apps & Platform
+Files
+Files
+
+The account's originOS file system.
+
+Entries are OFSF arrays of 14 values; The OriginFS format explains them. files:app limits a token to its own app's folder. See Files and storage.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+POST
+/v3/files
+Change files, as a list of commands
+files:manage +1
+https://api.rotur.dev
+/v3/files
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:manage
+files:app
+
+Replaces: POST /v2/files, POST /files
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/files" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/files
+Delete every file
+files:delete
+https://api.rotur.dev
+/v3/files
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+files:delete
+
+Replaces: DELETE /v2/files, DELETE /files
+
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/files" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/files/by-uuid
+One file, by its ID
+files:view +1
+https://api.rotur.dev
+/v3/files/by-uuid
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/by-uuid, GET /v2/files, GET /files/by-uuid, GET /files, GET /read-file
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/by-uuid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/files/by-uuid
+Several files, by their IDs
+files:view +1
+https://api.rotur.dev
+/v3/files/by-uuid
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: POST /v2/files/by-uuid, POST /files/by-uuid
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/files/by-uuid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/files/entries
+Every entry, with contents
+files:view +1
+https://api.rotur.dev
+/v3/files/entries
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/entries, GET /files/entries, GET /read-files
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/entries" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/files/index
+Every entry, with contents over 50 KB left out
+files:view +1
+https://api.rotur.dev
+/v3/files/index
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/index, GET /files/index, GET /read-index
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/index" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/files/path-index
+Paths and their IDs
+files:view +1
+https://api.rotur.dev
+/v3/files/path-index
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/path-index, GET /files/path-index
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/path-index" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/files/stats
+Sizes of several files
+files:view +1
+https://api.rotur.dev
+/v3/files/stats
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: POST /v2/files/stats, POST /files/stats
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/files/stats" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/files/usage
+How much space is used
+files:view +1
+https://api.rotur.dev
+/v3/files/usage
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/usage, GET /files/usage
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/usage" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/files/:uuid/content
+A file's raw bytes
+files:view +1
+https://api.rotur.dev
+/v3/files/:uuid/content
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/:uuid/content
+
+PATH PARAMETERS
+uuid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/:uuid/content" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/files/:uuid/content
+Replace a file's content with the request body
+files:manage +1
+https://api.rotur.dev
+/v3/files/:uuid/content
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:manage
+files:app
+
+Replaces: PUT /v2/files/:uuid/content
+
+PATH PARAMETERS
+uuid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/files/:uuid/content" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/files/by-path/*path
+One file, by its path
+files:view +1
+https://api.rotur.dev
+/v3/files/by-path/*path
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+files:view
+files:app
+
+Replaces: GET /v2/files/by-path/*path, GET /files/by-path/*path
+
+PATH PARAMETERS
+path
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/files/by-path/*path" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Push
+Next
+Storage
+Edit this page on Git

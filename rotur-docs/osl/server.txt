@@ -1,0 +1,65 @@
+# A server in OSL
+# source: https://rotur.dev/docs/osl/server
+
+OSL
+Language
+A server in OSL
+A server in OSL
+
+An OSL web server that knows who is calling, using Rotur validators.
+
+Your page calls your server with rotur.fetch, which sends Authorization: Rotur <validator>. The server asks Rotur who made it. No secret needed.
+
+OSL
+import "std:serve"
+import "std:requests"
+import "std:json"
+
+string appId = "app_0123456789abcdef"
+
+def whoIsCalling(*serve.Context c) object (
+  string header = c.header("Authorization").<string>("")
+  if !header.startsWith("Rotur ") (
+    return {valid: false, error: "Sign in with Rotur first"}
+  )
+  auto res = requests.get("https://api.rotur.dev/v3/validators/verify", {
+    query: {v: header.replaceFirst("Rotur ", ""), key: appId}
+  })
+  return json.parse(res["body"], {type: "object"}).unwrap()
+)
+
+*serve.Router app = serve.new()
+
+app.get("/api/me", def(*serve.Context c) -> (
+  object caller = whoIsCalling(c)
+  if caller["valid"] != true (
+    c.json(401, {error: caller["error"], code: caller["code"]})
+    return
+  )
+  c.json(200, {id: caller["id"], username: caller["username"]})
+))
+
+app.run(":8080")
+
+Keep a yes until its expires_at so each validator is checked once, and key your data by id. The answer's fields and the reasons for a no are in Validators.
+
+With your app's secret
+
+For badges, bans and the rest of the apps API, send your app's ID and secret with HTTP Basic:
+
+OSL
+import "std:env"
+
+string auth = "Basic " ++ (appId ++ ":" ++ env.get("ROTUR_APP_SECRET")).btoa()
+requests.put("https://api.rotur.dev/v3/apps/" ++ appId ++ "/badges/streak/users/kit", {
+  headers: {Authorization: auth},
+  json: {delta: 1}
+})
+
+For the serve package itself, see osl.mistium.com.
+
+Previous
+OSL and Rotur
+Next
+originChats bots
+Edit this page on Git

@@ -1,0 +1,32 @@
+# Account
+# source: https://rotur.dev/docs/sdk/account
+
+SDK
+JavaScript SDK
+Account
+Account
+
+The signed-in account, other people's profiles, and avatars, in the SDK.
+
+Me
+Profiles
+Emojis
+await rotur.me.get();                     // the account, as far as your permissions allow
+await rotur.me.update("bio", "hello world");
+await rotur.me.transfer("kit", 100, "a note");
+await rotur.me.claimDaily();
+const { badges, preferences } = await rotur.me.badges();
+await rotur.me.block("username");
+await rotur.me.blocked();                 // usernames
+await rotur.me.apps();                    // apps this account uses
+await rotur.me.abilities();               // what this token may do
+
+rotur.me.get() returns the fields the token's permissions allow: without account:view it's the public profile. Key people by id, not username.
+
+Routes: Account, Credits, Emojis.
+
+Previous
+The SDK
+Next
+Social
+Edit this page on Git

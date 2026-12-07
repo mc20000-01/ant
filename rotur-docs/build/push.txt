@@ -1,0 +1,36 @@
+# Push notifications
+# source: https://rotur.dev/docs/build/push
+
+Guides
+Data & live updates
+Push notifications
+Push notifications
+
+Send push notifications to people's devices, with their permission.
+
+Rotur delivers Web Push to people's devices. Your app can send to someone once they've allowed it.
+
+Receive them in your app
+
+Register a browser's push subscription with Rotur. This needs notifications:receive.
+
+SDK
+const { public_key } = await rotur.push.vapidKeys();
+const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: public_key });
+const { endpoint, keys } = subscription.toJSON();
+await rotur.push.register(endpoint, keys.p256dh, keys.auth, "my-app", deviceFingerprint);
+Send one
+
+Sending needs notifications:send, and the person must have allowed your app as a sender.
+
+SDK
+curl
+await rotur.push.send("kit", "my-app", { title: "Your turn", body: "Juniper played a card" });
+
+People can block any sender, and quiet hours hold notifications back without losing them. Every route is under Push. For the in-app inbox rather than devices, see Notifications.
+
+Previous
+Realtime
+Next
+Signing and encryption
+Edit this page on Git

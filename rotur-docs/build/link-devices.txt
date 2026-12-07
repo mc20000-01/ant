@@ -1,0 +1,60 @@
+# Link a device
+# source: https://rotur.dev/docs/build/link-devices
+
+Guides
+Signing in
+Link a device
+Link a device
+
+Sign in a TV app, console game, command-line tool or OSL program with a six-character code.
+
+Your program shows a code. The person enters it at rotur.dev/link on their phone or computer, picks what to allow, and your program collects a token. No browser needed on the device, and no app registration.
+
+The flow
+GET /v3/link/code?name=My%20App&permissions=account:view,posts:view gives { "code": "A1B2C3", "expires_in": 600 }.
+Show the code, and the address rotur.dev/link. A link straight to https://rotur.dev/auth?link_code=A1B2C3 saves them typing it.
+Poll GET /v3/link/status?code=A1B2C3 every few seconds. It answers 404 until they approve, then { "status": "linked" }.
+Collect the token once with GET /v3/link/user?code=A1B2C3: { "linked": true, "token": "rotur_st_…" }. This deletes the code, so store the token.
+
+Codes last 10 minutes. The person picks the final permissions; permissions is only what you ask for. A device never gets tokens:manage or account:delete.
+
+curl
+SDK
+OSL
+CODE=$(curl -s "https://api.rotur.dev/v3/link/code?name=My%20Tool&permissions=account:view" | jq -r .code)
+echo "Enter $CODE at https://rotur.dev/link"
+until curl -sf "https://api.rotur.dev/v3/link/status?code=$CODE" > /dev/null; do sleep 3; done
+TOKEN=$(curl -s "https://api.rotur.dev/v3/link/user?code=$CODE" | jq -r .token)
+
+The status and collect routes share the default rate limit of 100 requests a minute per address, so poll every few seconds, not in a tight loop.
+
+Sign in with Rotur by code
+
+A Rotur App can use the same code to get OAuth tokens instead: the person approves your app on the usual Sign in with Rotur screen, with its name and icon, and you get an access token (and a refresh token with offline_access) exactly as /oauth/token gives them. Your app needs no redirect URI for this.
+
+GET /v3/link/code?client_id=app_…&scope=profile%20offline_access gives { "code": "A1B2C3", "secret": "…", "expires_in": 600, "verification_uri": "https://rotur.dev/link", "verification_uri_complete": "https://rotur.dev/link?code=A1B2C3" }. Keep secret to yourself: it's what collects the tokens, so someone who only sees the code can't.
+Show the code and rotur.dev/link, as above.
+Poll GET /v3/link/user?code=A1B2C3&secret=… every few seconds. It answers 404 with the code authorization_pending until they approve, 403 with access_denied if they turn it down, 401 with invalid_client for a wrong secret or client credentials, a plain 404 once the code has expired, and then, once:
+{ "linked": true, "access_token": "…", "token_type": "Bearer", "expires_in": 3600, "scope": "profile offline_access", "refresh_token": "…" }
+
+The consent screen shows the code and asks the person to allow it only if your app shows that code, since anyone could otherwise send them a code they didn't start. An app that can keep a secret (not marked public) also sends its client credentials there, as HTTP Basic auth, just as it would to /oauth/token. Refresh the access token at /oauth/token with grant_type=refresh_token as usual.
+
+curl
+START=$(curl -s "https://api.rotur.dev/v3/link/code?client_id=$APP_ID&scope=profile%20offline_access")
+CODE=$(echo "$START" | jq -r .code); SECRET=$(echo "$START" | jq -r .secret)
+echo "Enter $CODE at https://rotur.dev/link"
+while :; do
+  # An app that isn't public adds its client credentials: -u "$APP_ID:$APP_SECRET"
+  RESPONSE=$(curl -s -w '\n%{http_code}' "https://api.rotur.dev/v3/link/user?code=$CODE&secret=$SECRET")
+  STATUS=$(echo "$RESPONSE" | tail -n1); TOKENS=$(echo "$RESPONSE" | sed '$d')
+  [ "$STATUS" = 200 ] && break
+  # Anything but "still waiting" ends it: turned down, expired or refused.
+  [ "$(echo "$TOKENS" | jq -r .code)" = authorization_pending ] || { echo "$TOKENS"; exit 1; }
+  sleep 3
+done
+echo "$TOKENS" | jq -r .access_token
+Previous
+OAuth
+Next
+Tokens
+Edit this page on Git

@@ -1,0 +1,36 @@
+# Bans
+# source: https://rotur.dev/docs/build/bans
+
+Guides
+Running an app
+Bans
+Bans
+
+Keep someone out of your app, for a while or for good. Rotur enforces it.
+
+A ban keeps one Rotur account out of your app:
+
+their tokens for your app stop working at once;
+they can't sign in again until it ends;
+they see "You've been banned from your app", with your reason and when it ends. Never who banned them.
+
+You can ban anyone, even someone who hasn't used your app yet. You can't ban your own team. Bans only cover your app: for anything that breaks Rotur's rules or the law, also send a report.
+
+SDK
+curl
+await app.bans.add("grimtag", { reason: "Harassing other artists", note: "Third warning", expiresAt: 1791000000000 });
+await app.bans.remove("grimtag");
+Field	
+reason	Required. The banned person sees this. Up to 300 characters
+note	Private to your team. Up to 1000 characters
+expires_at	When it ends, in Unix ms. Leave it out for good
+
+GET /v3/apps/<app>/bans lists bans still in force. Lifting a ban lets them sign in again straight away; old tokens stay revoked.
+
+There's no need to look up one person's ban: while it lasts, their sign-in and their validators come back with app_banned. If you keep your own sessions, end theirs when you ban them.
+
+Previous
+Users and badges
+Next
+Reports
+Edit this page on Git

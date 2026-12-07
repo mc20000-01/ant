@@ -1,0 +1,38 @@
+# Developer Terms
+# source: https://rotur.dev/docs/build/developer-terms
+
+Guides
+Running an app
+Developer Terms
+Developer Terms
+
+What the Developer Terms ask of your app, as a checklist.
+
+You accept the Developer Terms when you create your first app. This is a checklist, not a replacement: if they disagree, the terms win.
+
+Before you launch
+Publish a privacy policy and show it before people sign in.
+Let people report content and users: your own form or Rotur's report page.
+Set a [webhook](/docs/build/webhooks) if you store anything about people.
+Declare truthfully whether people can talk, whether there's mature content and whether people spend. See Signals.
+Ask signals before messages and purchases, and don't offer a way round a no.
+Keep secrets on your server.
+Sign people in with Sign in with Rotur, not by asking for a token. Rotur's checks only cover Sign in with Rotur.
+While it runs
+Look at reports promptly, take down what breaks your rules, Rotur's Terms or the law, and close every report.
+Send illegal content to Rotur straight away. Never copy or forward child sexual abuse material, not even to Rotur.
+Delete data within 30 days of user.deleted, user.left or user.banned.
+Answer privacy requests within a month, if you turned them on.
+Update your declarations before adding chat, mature content or payments.
+Never
+Ask for anyone's age or date of birth, or try to work it out.
+Contact an under-18 outside your app or Rotur, or encourage them to move elsewhere.
+Sell what you get from Rotur, use it for advertising, or combine it to profile people.
+
+Rotur can suspend or remove an app that breaks the terms. To ask for a decision to be looked at again, email mist@rotur.dev. Security problems: security@rotur.dev.
+
+Previous
+Signals
+Next
+Payments
+Edit this page on Git

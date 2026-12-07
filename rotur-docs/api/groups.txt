@@ -1,0 +1,1866 @@
+# Groups
+# source: https://rotur.dev/docs/api/groups
+
+API Reference
+Social & Claw
+Groups
+Groups
+
+Communities, with members, roles, events, announcements, tips and products.
+
+Groups are addressed by their tag. Reading a group needs groups:view, its member list groups:members.view, and running it groups:manage.
+
+All
+GET
+POST
+PUT
+PATCH
+DELETE
+Collapse all
+Groups
+19
+POST
+/v3/groups
+Create group
+groups:manage
+https://api.rotur.dev
+/v3/groups
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+STANDING
+Good standing
+
+Replaces: POST /v2/groups, POST /groups/create
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag
+Get group
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag, GET /groups/:grouptag
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag"
+Try request
+PATCH
+/v3/groups/:grouptag
+Update group
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PATCH /v2/groups/:grouptag
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/groups/:grouptag" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag
+Delete group
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag, DELETE /groups/:grouptag
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/mine
+Get my groups
+groups:view
+https://api.rotur.dev
+/v3/groups/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/mine, GET /groups/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/search
+Search groups
+Public
+https://api.rotur.dev
+/v3/groups/search
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/search, GET /groups/search
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/search"
+Try request
+GET
+/v3/groups/top
+The biggest groups
+Public
+https://api.rotur.dev
+/v3/groups/top
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/top, GET /groups/top
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/top"
+Try request
+GET
+/v3/groups/:grouptag/activity
+What's happened in a group lately
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/activity
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/activity, GET /groups/:grouptag/activity
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/activity"
+Try request
+GET
+/v3/groups/:grouptag/banner
+Get group banner
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/banner
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/banner, GET /groups/:grouptag/banner
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/banner"
+Try request
+POST
+/v3/groups/:grouptag/banner
+Upload group banner
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/banner
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/banner, POST /groups/:grouptag/banner
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/banner" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/icon
+Get group icon
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/icon
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/icon.jpg, GET /groups/:grouptag/icon.jpg
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/icon"
+Try request
+POST
+/v3/groups/:grouptag/icon
+Upload group icon
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/icon
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/icon, POST /groups/:grouptag/icon
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/icon" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/join
+Join group
+groups:join
+https://api.rotur.dev
+/v3/groups/:grouptag/join
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:join
+
+Replaces: POST /v2/groups/:grouptag/join, POST /groups/:grouptag/join
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/join" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/leave
+Leave group
+groups:leave
+https://api.rotur.dev
+/v3/groups/:grouptag/leave
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:leave
+
+Replaces: POST /v2/groups/:grouptag/leave, POST /groups/:grouptag/leave
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/leave" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v3/groups/:grouptag/profile
+Show group on profile
+account:settings
+https://api.rotur.dev
+/v3/groups/:grouptag/profile
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/groups/:grouptag/profile
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/groups/:grouptag/profile" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/profile
+Hide group from profile
+account:settings
+https://api.rotur.dev
+/v3/groups/:grouptag/profile
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: DELETE /v2/groups/:grouptag/profile
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/profile" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/report
+Report group
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/report
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: POST /v2/groups/:grouptag/report, POST /groups/:grouptag/report
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/report" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v3/groups/:grouptag/represent
+Show this group on the account's profile
+account:settings
+https://api.rotur.dev
+/v3/groups/:grouptag/represent
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: PUT /v2/groups/:grouptag/represent, POST /groups/:grouptag/rep
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/groups/:grouptag/represent" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/represent
+Stop showing it
+account:settings
+https://api.rotur.dev
+/v3/groups/:grouptag/represent
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: DELETE /v2/groups/:grouptag/represent, POST /groups/:grouptag/disrep
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/represent" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Members & bans
+13
+GET
+/v3/groups/:grouptag/bans
+Get group bans
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/bans
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: GET /v2/groups/:grouptag/bans, GET /groups/:grouptag/bans
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/bans" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/:grouptag/members
+Get group members list
+groups:members.view
+https://api.rotur.dev
+/v3/groups/:grouptag/members
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:members.view
+
+Replaces: GET /v2/groups/:grouptag/members, GET /groups/:grouptag/members
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/members" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/:grouptag/bans/:userid
+Whether someone is banned from a group
+groups:members.view
+https://api.rotur.dev
+/v3/groups/:grouptag/bans/:userid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:members.view
+
+Replaces: GET /v2/groups/:grouptag/bans/:userid, GET /groups/:grouptag/bans/:userid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/bans/:userid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/:grouptag/members/:userid
+Get group member info
+groups:members.view
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:members.view
+
+Replaces: GET /v2/groups/:grouptag/members/:userid, GET /groups/:grouptag/members/:userid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/members/:userid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/groups/:grouptag/members/:userid
+Kick group member
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/members/:userid, DELETE /groups/:grouptag/members/:userid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/members/:userid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/groups/:grouptag/members/:userid/ban
+Ban group member
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/ban
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PUT /v2/groups/:grouptag/members/:userid/ban, POST /groups/:grouptag/members/:userid/ban
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/ban" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/members/:userid/ban
+Unban group member
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/ban
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/members/:userid/ban, DELETE /groups/:grouptag/members/:userid/ban
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/ban" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/:grouptag/members/:userid/benefits
+The perks someone's roles give them
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/benefits
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/members/:userid/benefits, GET /groups/:grouptag/members/:userid/benefits
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/benefits" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/groups/:grouptag/members/:userid/owner
+Transfer group ownership
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/owner
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/transfer/:userid, POST /groups/:grouptag/transfer/:userid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/owner" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/members/:userid/permissions
+What someone may do in a group
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/permissions
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/members/:userid/permissions, GET /groups/:grouptag/members/:userid/permissions
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/permissions" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/:grouptag/members/:userid/roles
+Get user roles
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/roles
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/members/:userid/roles, GET /groups/:grouptag/members/:userid/roles
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/roles" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/groups/:grouptag/members/:userid/roles/:roleid
+Assign role
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/roles/:roleid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PUT /v2/groups/:grouptag/members/:userid/roles/:roleid, POST /groups/:grouptag/members/:userid/roles/:roleid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+roleid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/roles/:roleid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/members/:userid/roles/:roleid
+Remove role
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/members/:userid/roles/:roleid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/members/:userid/roles/:roleid, DELETE /groups/:grouptag/members/:userid/roles/:roleid
+
+PATH PARAMETERS
+grouptag
+path
+required
+userid
+path
+required
+roleid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/members/:userid/roles/:roleid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Roles
+4
+GET
+/v3/groups/:grouptag/roles
+Get roles
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/roles
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/roles, GET /groups/:grouptag/roles
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/roles" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/roles
+Create role
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/roles
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/roles, POST /groups/:grouptag/roles
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/roles" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PATCH
+/v3/groups/:grouptag/roles/:roleid
+Update role
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/roles/:roleid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PATCH /v2/groups/:grouptag/roles/:roleid, PATCH /groups/:grouptag/roles/:roleid
+
+PATH PARAMETERS
+grouptag
+path
+required
+roleid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/groups/:grouptag/roles/:roleid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/roles/:roleid
+Delete role
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/roles/:roleid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/roles/:roleid, DELETE /groups/:grouptag/roles/:roleid
+
+PATH PARAMETERS
+grouptag
+path
+required
+roleid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/roles/:roleid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Invites & join requests
+10
+GET
+/v3/groups/:grouptag/invites
+Get group invites
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/invites
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: GET /v2/groups/:grouptag/invites, GET /groups/:grouptag/invites
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/invites" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/invites
+Send group invite
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/invites
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: POST /v2/groups/:grouptag/invites, POST /groups/:grouptag/invites
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/invites" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/join-requests
+Get group join requests
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/join-requests
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: GET /v2/groups/:grouptag/join-requests, GET /groups/:grouptag/join_requests
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/join-requests" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/join-requests
+Request to join group
+groups:join
+https://api.rotur.dev
+/v3/groups/:grouptag/join-requests
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:join
+
+Replaces: POST /v2/groups/:grouptag/join-requests, POST /groups/:grouptag/join_requests
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/join-requests" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/invites/mine
+Get my group invites
+groups:view
+https://api.rotur.dev
+/v3/groups/invites/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/invites/mine, GET /groups/invites/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/invites/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+DELETE
+/v3/groups/:grouptag/invites/:inviteid
+Revoke group invite
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/invites/:inviteid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: DELETE /v2/groups/:grouptag/invites/:inviteid, DELETE /groups/:grouptag/invites/:inviteid
+
+PATH PARAMETERS
+grouptag
+path
+required
+inviteid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/invites/:inviteid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/invites/:inviteid/accept
+Accept group invite
+groups:join
+https://api.rotur.dev
+/v3/groups/:grouptag/invites/:inviteid/accept
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:join
+
+Replaces: POST /v2/groups/:grouptag/invites/:inviteid/accept, POST /groups/:grouptag/invites/:inviteid/accept
+
+PATH PARAMETERS
+grouptag
+path
+required
+inviteid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/invites/:inviteid/accept" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/invites/:inviteid/decline
+Decline group invite
+groups:join
+https://api.rotur.dev
+/v3/groups/:grouptag/invites/:inviteid/decline
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:join
+
+Replaces: POST /v2/groups/:grouptag/invites/:inviteid/decline, POST /groups/:grouptag/invites/:inviteid/decline
+
+PATH PARAMETERS
+grouptag
+path
+required
+inviteid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/invites/:inviteid/decline" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/join-requests/:requestid/accept
+Accept group join request
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/join-requests/:requestid/accept
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: POST /v2/groups/:grouptag/join-requests/:requestid/accept, POST /groups/:grouptag/join_requests/:requestid/accept
+
+PATH PARAMETERS
+grouptag
+path
+required
+requestid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/join-requests/:requestid/accept" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/join-requests/:requestid/decline
+Decline group join request
+groups:invite
+https://api.rotur.dev
+/v3/groups/:grouptag/join-requests/:requestid/decline
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:invite
+
+Replaces: POST /v2/groups/:grouptag/join-requests/:requestid/decline, POST /groups/:grouptag/join_requests/:requestid/decline
+
+PATH PARAMETERS
+grouptag
+path
+required
+requestid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/join-requests/:requestid/decline" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Announcements & events
+8
+GET
+/v3/groups/:grouptag/announcements
+Get announcements
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/announcements
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/announcements, GET /groups/:grouptag/announcements
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/announcements"
+Try request
+POST
+/v3/groups/:grouptag/announcements
+Create announcement
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/announcements
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/announcements, POST /groups/:grouptag/announcements
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/announcements" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/events
+Get events
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/events
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/events, GET /groups/:grouptag/events
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/events" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/events
+Create event
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/events
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/events, POST /groups/:grouptag/events
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/events" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/announcements/:announcementid
+Delete announcement
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/announcements/:announcementid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/announcements/:announcementid, DELETE /groups/:grouptag/announcements/:announcementid
+
+PATH PARAMETERS
+grouptag
+path
+required
+announcementid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/announcements/:announcementid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/announcements/mute
+Mute or unmute a group's announcements
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/announcements/mute
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/announcements/mute, POST /groups/:grouptag/announcements/mute
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/announcements/mute" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PATCH
+/v3/groups/:grouptag/events/:eventid
+Update event
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/events/:eventid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PATCH /v2/groups/:grouptag/events/:eventid, PATCH /groups/:grouptag/events/:eventid
+
+PATH PARAMETERS
+grouptag
+path
+required
+eventid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/groups/:grouptag/events/:eventid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/events/:eventid
+Delete event
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/events/:eventid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/events/:eventid, DELETE /groups/:grouptag/events/:eventid
+
+PATH PARAMETERS
+grouptag
+path
+required
+eventid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/events/:eventid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Products, tips & campaigns
+15
+GET
+/v3/groups/:grouptag/campaigns
+Get group campaigns
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/campaigns
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/campaigns, GET /groups/:grouptag/campaigns
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/campaigns"
+Try request
+POST
+/v3/groups/:grouptag/campaigns
+Create group campaign
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/campaigns
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/campaigns, POST /groups/:grouptag/campaigns
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/campaigns" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/products
+Get group products
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/products
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/products, GET /groups/:grouptag/products
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/products" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/products
+Create group product
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/products
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: POST /v2/groups/:grouptag/products, POST /groups/:grouptag/products
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/products" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/tips
+Get tips
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/tips
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/tips, GET /groups/:grouptag/tips
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/tips" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/tips
+Send tip
+credits:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/tips
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/groups/:grouptag/tips, POST /groups/:grouptag/tips
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/tips" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PATCH
+/v3/groups/:grouptag/campaigns/:campaignid
+Update group campaign
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/campaigns/:campaignid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: PATCH /v2/groups/:grouptag/campaigns/:campaignid, PATCH /groups/:grouptag/campaigns/:campaignid
+
+PATH PARAMETERS
+grouptag
+path
+required
+campaignid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/groups/:grouptag/campaigns/:campaignid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/groups/:grouptag/products/:productid
+Delete group product
+groups:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/products/:productid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:manage
+
+Replaces: DELETE /v2/groups/:grouptag/products/:productid, DELETE /groups/:grouptag/products/:productid
+
+PATH PARAMETERS
+grouptag
+path
+required
+productid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/groups/:grouptag/products/:productid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/tips/withdraw
+Withdraw tips the group received
+credits:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/tips/withdraw
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/groups/:grouptag/tips/withdraw, POST /groups/:grouptag/tips/withdraw
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/tips/withdraw" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/tips/withdrawals
+Get withdrawals
+groups:view
+https://api.rotur.dev
+/v3/groups/:grouptag/tips/withdrawals
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/:grouptag/tips/withdrawals, GET /groups/:grouptag/tips/withdrawals
+
+PATH PARAMETERS
+grouptag
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/tips/withdrawals" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/groups/products/subscriptions/mine
+Get my group product subscriptions
+groups:view
+https://api.rotur.dev
+/v3/groups/products/subscriptions/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+groups:view
+
+Replaces: GET /v2/groups/products/subscriptions/mine, GET /groups/products/subscriptions/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/products/subscriptions/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/groups/:grouptag/campaigns/:campaignid/contribute
+Contribute to group campaign
+credits:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/campaigns/:campaignid/contribute
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/groups/:grouptag/campaigns/:campaignid/contribute, POST /groups/:grouptag/campaigns/:campaignid/contribute
+
+PATH PARAMETERS
+grouptag
+path
+required
+campaignid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/campaigns/:campaignid/contribute" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/products/:productid/cancel
+Cancel group product subscription
+credits:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/products/:productid/cancel
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/groups/:grouptag/products/:productid/cancel, POST /groups/:grouptag/products/:productid/cancel
+
+PATH PARAMETERS
+grouptag
+path
+required
+productid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/products/:productid/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/groups/:grouptag/products/:productid/purchase
+Purchase group product
+credits:manage
+https://api.rotur.dev
+/v3/groups/:grouptag/products/:productid/purchase
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/groups/:grouptag/products/:productid/purchase, POST /groups/:grouptag/products/:productid/purchase
+
+PATH PARAMETERS
+grouptag
+path
+required
+productid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/groups/:grouptag/products/:productid/purchase" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/groups/:grouptag/products/:productid/owners/:username
+Check group product ownership
+Public
+https://api.rotur.dev
+/v3/groups/:grouptag/products/:productid/owners/:username
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/groups/:grouptag/products/:productid/owners/:username, GET /groups/:grouptag/products/:productid/owners/:username
+
+PATH PARAMETERS
+grouptag
+path
+required
+productid
+path
+required
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/groups/:grouptag/products/:productid/owners/:username"
+Try request
+Previous
+Following
+Next
+Status
+Edit this page on Git

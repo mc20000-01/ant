@@ -1,0 +1,61 @@
+# Posting to Claw
+# source: https://rotur.dev/docs/build/claw
+
+Guides
+Social
+Posting to Claw
+Posting to Claw
+
+Let people post to Claw from your app, with a share link or with their permission, and link to posts.
+
+Claw is Rotur's social network, and Pounce is its main app. Your app can post for someone in two ways.
+
+The share link, with no permissions
+
+Open Pounce's share page. It signs the person in if needed and shows the post ready to send; they check it and post it themselves.
+
+const share = "https://pounce.rotur.dev/share?" + new URLSearchParams({
+  text: "Finished my first level!",
+  url: "https://sketchpad.example/levels/42",
+  via: "Sketchpad", // your app's name or ID
+});
+window.open(share, "_blank", "noopener");
+Posting with permission
+
+Ask for posts:create. The person can say no, so keep the share link as a fallback. Posts made with your app's token show your app's name.
+
+SDK
+curl
+OSL
+await rotur.posts.create("Finished my first level!");
+What it was made with
+
+Add made_with and Claw shows a card for the thing the post is about, in POST /v3/posts or as JSON in a made_with parameter on the share link:
+
+{
+  "content": "Finished my first level!",
+  "made_with": {
+    "app": "Sketchpad",
+    "kind": "project",
+    "ref": "42",
+    "url": "https://sketchpad.example/levels/42",
+    "title": "Level 42",
+    "image": "https://sketchpad.example/levels/42.png"
+  }
+}
+
+kind is project, server, app, group, badge or link. url and image must be http or https; title is up to 120 characters.
+
+Reading Claw
+
+With posts:view, your app sees Claw as the person: the feeds and posts they can see. Don't report views or impressions yourself; only Claw's own apps do.
+
+Linking to a post
+
+A post lives at https://pounce.rotur.dev/p/<id>. Also accept the older pounce.rotur.dev/#/p/<id> if you make previews. IDs match [A-Za-z0-9_-]{6,64}, and GET /v3/posts/<id> returns the post. Every route is under Posts.
+
+Previous
+Signing and encryption
+Next
+Embeds
+Edit this page on Git

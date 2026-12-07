@@ -1,0 +1,293 @@
+# Keys
+# source: https://rotur.dev/docs/api/keys
+
+API Reference
+Economy & Items
+Keys
+Keys
+
+Keys people buy from you: features, plans and memberships, once or as subscriptions.
+
+A key is something people buy from you with credits. Rotur keeps 10% of each sale. Keys can be one-off or subscriptions, and can call your webhook on each purchase.
+
+All
+GET
+POST
+PATCH
+DELETE
+Collapse all
+POST
+/v3/keys
+Make a key
+keys:manage
+https://api.rotur.dev
+/v3/keys
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: POST /v2/keys, GET /keys/create
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/keys" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/keys/:id
+One key
+Public
+https://api.rotur.dev
+/v3/keys/:id
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/keys/:id, GET /keys/get/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/keys/:id"
+Try request
+PATCH
+/v3/keys/:id
+Change any of a key's name, price, data and webhook
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/keys/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/keys/:id
+Delete a key
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: DELETE /v2/keys/:id, DELETE /keys/delete/:id, GET /keys/delete/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/keys/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/keys/mine
+Keys the account made
+keys:view
+https://api.rotur.dev
+/v3/keys/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:view
+
+Replaces: GET /v2/keys/mine, GET /keys/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/keys/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/keys/:id/buy
+Buy a key
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id/buy
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: POST /v2/keys/:id/buy, GET /keys/buy/:id, POST /keys/buy/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/keys/:id/buy" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/keys/:id/cancel
+Cancel a subscription to a key
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id/cancel
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: POST /v2/keys/:id/cancel, GET /keys/cancel/:id, POST /keys/cancel/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/keys/:id/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/keys/:id/members
+Give someone a key for free
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id/members
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: POST /v2/keys/:id/members, GET /keys/admin_add/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/keys/:id/members" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/keys/:id/members
+Take a key away from someone
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id/members
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: DELETE /v2/keys/:id/members, GET /keys/admin_remove/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/keys/:id/members" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/keys/:id/revoke
+Revoke a key
+keys:manage
+https://api.rotur.dev
+/v3/keys/:id/revoke
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+keys:manage
+
+Replaces: POST /v2/keys/:id/revoke, GET /keys/revoke/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/keys/:id/revoke" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/keys/check/:username
+Whether someone owns a key
+Public
+https://api.rotur.dev
+/v3/keys/check/:username
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/keys/check/:username, GET /keys/check/:username
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/keys/check/:username"
+Try request
+Previous
+Cosmetics
+Next
+Apps
+Edit this page on Git

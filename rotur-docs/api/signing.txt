@@ -1,0 +1,165 @@
+# Signing
+# source: https://rotur.dev/docs/api/signing
+
+API Reference
+Identity & Auth
+Signing
+Signing
+
+Accounts' public signing keys, the private key, device keys, and the keys apps publish for encrypting to an account.
+
+How to sign, verify and encrypt is in Signing and encryption.
+
+All
+GET
+POST
+DELETE
+Collapse all
+GET
+/v3/me/signing-key
+The account's private signing key
+signing:private
+https://api.rotur.dev
+/v3/me/signing-key
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+signing:private
+
+Replaces: GET /v2/me/signing-key
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/signing-key" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/me/signing-keys
+Device keys on the account. An app only sees its own
+signing:keys
+https://api.rotur.dev
+/v3/me/signing-keys
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+signing:keys
+
+Replaces: GET /v2/me/signing-keys
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/signing-keys" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/me/signing-keys
+Add a device's public key
+signing:keys
+https://api.rotur.dev
+/v3/me/signing-keys
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+signing:keys
+RATE LIMIT
+10 every 10 minutes
+
+Replaces: POST /v2/me/signing-keys
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/me/signing-keys" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/me/signing-keys/:keyid
+Revoke a device key
+signing:keys
+https://api.rotur.dev
+/v3/me/signing-keys/:keyid
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+signing:keys
+
+Replaces: DELETE /v2/me/signing-keys/:keyid
+
+PATH PARAMETERS
+keyid
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/me/signing-keys/:keyid" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/users/:username/signing-key
+Someone's current public signing key
+Public
+https://api.rotur.dev
+/v3/users/:username/signing-key
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/signing-key
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/signing-key"
+Try request
+GET
+/v3/users/:username/signing-keys/:keyid
+One of someone's public keys, by ID
+Public
+https://api.rotur.dev
+/v3/users/:username/signing-keys/:keyid
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/signing-keys/:keyid
+
+PATH PARAMETERS
+username
+path
+required
+keyid
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/signing-keys/:keyid"
+Try request
+Previous
+Link
+Next
+Posts
+Edit this page on Git

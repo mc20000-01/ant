@@ -1,0 +1,49 @@
+# The apps API
+# source: https://rotur.dev/docs/build/apps-api
+
+Guides
+Running an app
+The apps API
+The apps API
+
+Badges, bans, payments, users, reports and safety questions, called from your server with your app's ID and secret.
+
+Some things only your app may do. Your server does them with your app's ID and a secret.
+
+Base: https://api.rotur.dev/v3/apps/<app ID>
+Auth: HTTP Basic, with the app ID as the username and a secret as the password.
+Bodies: JSON, in and out.
+
+Wherever a call names a person, use their username or, better, their Rotur ID, which never changes.
+
+Call	What it does	More
+GET /users?q=ki	Your users whose usernames contain "ki"	Users and badges
+PUT /badges/streak/users/kit {"delta": 1}	Adds 1 to kit's progress on your streak badge	Users and badges
+PUT /bans/someone {"reason": "Spam"}	Keeps someone out of your app	Bans
+POST /payment-requests	Asks someone to pay	Payments
+POST /reports	Files a report for your team	Reports
+POST /signals/message {"from": "kit", "to": "alex"}	May kit message alex?	Signals
+SDK
+fetch
+curl
+OSL
+import { RoturApp } from "rotur-sdk/server";
+
+const app = new RoturApp("app_0123456789abcdef", process.env.ROTUR_APP_SECRET);
+
+const { users } = await app.users({ q: "ki" });
+await app.badges.progress("streak", "kit", { delta: 1 });
+await app.bans.add("someone", { reason: "Spam", expiresAt: Date.now() + 86_400_000 });
+const signal = await app.signals.message("kit", "alex"); // { allowed, code?, reason? }
+
+Your credentials only work on your own app, and only about your own users. Every route is in the reference under Apps.
+
+Errors
+
+Errors are JSON with error and usually code: invalid_client (wrong ID or secret), app_suspended, app_team_only (a dashboard-only route), and route-specific codes listed on each page.
+
+Previous
+Set up your app
+Next
+Users and badges
+Edit this page on Git

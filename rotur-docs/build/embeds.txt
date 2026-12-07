@@ -1,0 +1,157 @@
+# Embeds
+# source: https://rotur.dev/docs/build/embeds
+
+Guides
+Social
+Embeds
+Embeds
+
+Put the Rotur store, comments, profiles and other widgets on any site, with a frame, a script tag or rotur-sdk.
+
+Three things from Rotur can go on any site:
+
+The store, in a rotur.dev frame. People browse it on your page and buy in a rotur.dev window.
+Widgets from embed.rotur.dev: comments, reactions, polls, profiles, posts, follower counts, tip jars and more.
+The sign-in box, which signs people in to your app. See Sign-in modes.
+
+rotur-sdk has all three under rotur.embed, from the release after 3.2. You can also use them without the SDK.
+
+The store
+SDK
+HTML
+import { embedStore } from "rotur-sdk";
+
+const store = embedStore("#store", { item: "halo", theme: "light" });
+
+store.on("purchased", ({ item }) => showThanks(item));
+store.on("closed", () => dialog.close());
+
+embedStore(container, options) is also rotur.embed.store(), and Rotur.embedStore() in the <script> build. The frame grows to fit the store, up to the window's height, unless you pass autoResize: false.
+
+Option	Default	What it does
+item		Opens on this item
+collection		Opens on this collection, if there's no item
+theme	dark	light for the light store
+accent		Your accent colour, as #rrggbb
+height	640	The frame's height, in pixels, until the store says how tall it is
+maxHeight	the window's height	The tallest the frame grows to. Past it the store scrolls inside the frame, which keeps its item dialogs on screen
+autoResize	true	false keeps height
+signal		An AbortSignal that removes the store
+
+Without the SDK, the frame's address is /embed/shop, /embed/shop/item/<id> or /embed/shop/collections/<id>, with ?theme= and ?accent=. Keep referrerpolicy="origin" on it: in Firefox the referrer is the only way the store can tell which site it's on.
+
+How buying works
+
+The store frame is rotur.dev's, but on every site it never has the person's account. This way a page can't lay something over it and trick a click into a purchase.
+
+Someone picks an item in the frame and presses Buy on rotur.dev.
+A rotur.dev window opens, with whoever is signed in on rotur.dev. They sign in there if they need to, and see the price and their balance.
+They press Buy in that window. The button only works after the window has had the focus for a moment.
+The window closes or shows what they bought, and your page gets purchased.
+
+Wearing works the same way: the checkout window offers Wear for an item they own, and your page gets equipped. Gift and membership open rotur.dev in a tab, and the checkout window links to paying by card there. The frame shows Rotur store on your site's name, so people know where they are.
+
+Events
+Event	Carries	When
+ready		The store loaded
+resize	height	The store's content changed height
+purchased	item	An item was bought
+equipped	item	They now wear an item
+closed		They pressed Escape in the store
+
+Events never say who signed in. To know who someone is, sign them in to your app.
+
+on(type, listener) returns a function that stops it, and next(type) resolves with the next event of that type. store.ready resolves once the store has loaded, and store.destroy() removes the frame.
+
+Without the SDK, the store posts { type: "rotur-embed:<event>" } messages to your page: ready, resize with height, and close. A purchase or a change of what's worn comes as { type: "rotur:cosmetic", id, status }, with status "bought" or "worn", shaped like the payment and gift results. Only read them when event.origin is https://rotur.dev and event.source is your frame's contentWindow. Ignore any type you don't know.
+
+What your page can ask
+SDK
+postMessage
+store.show({ item: "halo" });
+store.show({ collection: "summer" });
+store.show(); // the front page
+store.setTheme("dark", "#7c5cff");
+
+That's all. The store ignores any other message, from any page, so nothing your page sends can buy, sign in or read the account.
+
+Widgets
+SDK
+HTML
+await rotur.embed.widget("#comments", "comments", { thread: "launch-post" });
+await rotur.embed.widget("#card", "profile", { user: "mist", theme: "light" });
+await rotur.embed.widget("#poll", "poll", { id: "tabs", question: "Tabs or spaces?", options: ["Tabs", "Spaces"] });
+
+rotur.embed.widget(container, kind, options) (or embedWidget) loads embed.js once and adds the widget. It resolves to { kind, element, destroy() }. If the script can't load it rejects with EmbedError("load_failed"), and the next call tries again.
+
+Kind	Options	Attributes
+comments, reactions	thread	data-rotur-comments="<thread>"
+poll	id, question, options	data-rotur-poll, data-question, data-options="a|b"
+signin		data-rotur-signin
+profile, mini, status, pill, badges, follow, followers	user	data-rotur-profile="<user>" and so on
+activity, posts	user, limit	data-limit
+avatar	user, size	data-size in pixels
+leaderboard	limit	data-rotur-leaderboard
+tip	user, amount, fixed, note	data-amount, data-fixed, data-note
+group	tag	data-rotur-group="<tag>"
+gate	content, follow, tier	data-rotur-gate, data-rotur-gate-follow, data-rotur-gate-sub
+post	post (an ID or link), media	data-rotur-post="<id>", data-media="none" hides images
+devfund	campaign	data-rotur-devfund="<number>"
+place	size, region	data-rotur-place, data-size in pixels, data-region="x,y,w,h"
+mistwarp	project (an ID or link)	data-rotur-mistwarp="<id>"
+originchats	server, invite	data-rotur-originchats="<host>", data-invite="<code>"
+
+data-rotur-comment-slideshow="<post>" shows a post's replies one at a time, with data-interval (ms), data-title and data-link-label. It has no SDK kind yet.
+
+The online embed (data-rotur-online) has been retired, because how many people are on Rotur is only shown to Rotur staff now. It shows nothing and logs a warning, so you can remove it from your page.
+
+The kinds from post down need rotur-sdk 3.5 or later. They only read public things, so they never ask anyone to sign in.
+
+Widgets run in your page, as the script tag does. The ones that act for the visitor (comments, reactions, polls, sign-in, follow, group, gate) sign in inside a frame on embed.rotur.dev, so your page never holds their token.
+
+Comments you moderate
+HTML
+<div data-rotur-comments="launch-post" data-owner="mist"></div>
+
+With data-owner, the thread belongs to that account. Anyone can post in it, and the owner (and Rotur's moderators) can remove, restore and pin comments and block people, right in the widget. mist's launch-post is a different thread from an unowned launch-post.
+
+Theming
+
+Widgets are dark by default. theme: "light", or data-theme="light", gives the light palette, and data-theme="auto" follows the visitor's system. They draw inside a shadow root, so your CSS doesn't reach them, but --rt-* custom properties set on the element or on :root do:
+
+CSS
+[data-rotur-comments] {
+  --rt-bg: #fffaf0;
+  --rt-text: #2b2b2b;
+  --rt-accent: #2563eb;
+  --rt-on-accent: #fff;
+  --rt-radius: 14px;
+}
+
+The rest: --rt-surface, --rt-field, --rt-border, --rt-card-border, --rt-divider, --rt-border-hover, --rt-text-soft, --rt-text-dim, --rt-text-faint, --rt-avatar-bg, --rt-fill, --rt-fill-strong, --rt-danger, --rt-success, --rt-tip, --rt-card-radius and --rt-font. Framed widgets read them once, as they load.
+
+With the script tag
+Call	Does
+roturEmbed.me()	Resolves to the visitor's { id, username, avatar }, or null
+roturEmbed.signIn()	Asks them to sign in
+roturEmbed.signOut()	Signs every widget out
+roturEmbed.scan()	Mounts widgets added to the page after it loaded
+The sign-in box
+SDK
+await rotur.embed.signIn("#signin", { requires: ["account:view"], theme: "light" });
+
+This is rotur.login({ mode: "embed", container }). See Sign-in modes.
+
+If it doesn't work
+Problem	Fix
+The frame is blank	Your Content Security Policy needs frame-src https://rotur.dev
+Buy on rotur.dev does nothing	The browser blocked the window. The store says so; allow pop-ups. Don't sandbox the frame without allow-popups
+The frame says Rotur store on another site	Keep referrerpolicy="origin" on the frame
+No events arrive	Check event.origin is https://rotur.dev, not your own origin
+Widgets don't load	Your Content Security Policy needs script-src https://embed.rotur.dev and connect-src https://embed.rotur.dev https://api.rotur.dev, and frame-src https://embed.rotur.dev for the ones that sign in
+A DevFund, roturPlace, MistWarp or originChats widget is empty	Add its site to connect-src: https://devfund.rotur.dev, https://place.rotur.dev, https://api.mistwarp.org, or the originChats server
+Previous
+Posting to Claw
+Next
+Rotur Connect
+Edit this page on Git

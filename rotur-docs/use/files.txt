@@ -1,0 +1,27 @@
+# Files
+# source: https://rotur.dev/docs/use/files
+
+Use Rotur
+Your account
+Files
+Files
+
+The storage that comes with your account, and which apps can reach it.
+
+Your Rotur account comes with file storage. Apps like originOS keep your desktop and documents there, so they're the same on every device. The same space holds everything else you keep on Rotur: what apps such as MistWarp, roturNotes and roturPhotos keep for you, your profile picture and banner, your tokens, notifications, transactions and listening history. Members get more space.
+
+Which apps can see your files
+
+An app can only read your files if you give it permission to, and only change or delete them if you give it those permissions too. Some apps only ask for their own folder, which keeps the rest of your files out of reach.
+
+See what each app can do under Apps & tokens in your account.
+
+How much you're using
+
+Storage in your account shows how much space you're using, and which apps are using it. Apps with permission to read your files can show it too.
+
+Previous
+Store and gifts
+Next
+Friends and following
+Edit this page on Git

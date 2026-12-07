@@ -1,0 +1,80 @@
+# Webhooks
+# source: https://rotur.dev/docs/build/webhooks
+
+Guides
+Your server
+Webhooks
+Webhooks
+
+Hear from Rotur when to delete someone's data, when a payment, refund or subscription changes, and when someone makes a privacy request.
+
+Rotur sends your server a signed POST when something happens that you must act on. If your app stores anything about people, the Developer Terms ask you to set one up.
+
+type	When	You must
+user.deleted	They deleted their Rotur account	Delete what you hold about them within 30 days
+user.left	They left your app	Delete it within 30 days
+user.banned	Rotur banned the account	Delete it within 30 days, unless you need evidence for a report
+privacy.request	They asked for their data (access) or its deletion (erasure). Only if you turn these on	Answer in your app within a month
+payment.completed	Someone paid your payment request, or a subscription renewed	Deliver what they paid for
+payment.refunded	You refunded a payment	Take back what it bought, if you want to
+subscription.created	Someone approved a recurring payment request	Start their plan
+subscription.renewed	A renewal was paid	Extend it to current_period_end
+subscription.updated	A cancellation at the period's end was set or undone	Nothing: it runs until current_period_end either way
+subscription.past_due	A renewal couldn't be paid. Rotur tries again	Warn them, if you like
+subscription.canceled	It ended	End their plan
+app.test	The owner chose Send a test	Nothing
+Set one up
+
+The owner opens the app's Webhooks page, enters a public https:// address, and copies the signing secret (whsec_…), shown once. Send a test checks it works, and Recent deliveries lists the last 20 attempts. New signing secret replaces the secret; the old one stops at once.
+
+Addresses that are or resolve to private, loopback, link-local or Tailscale addresses are refused, and redirects aren't followed. The user.*, payment and subscription events always come; privacy.request only with Send privacy requests on.
+
+What arrives
+POST /rotur-webhook
+Content-Type: application/json
+Rotur-Webhook-Id: evt_5f2b8c…
+Rotur-Webhook-Timestamp: 1790000000
+Rotur-Signature: v1=3d5a0f…
+
+{"id":"evt_5f2b8c…","type":"user.deleted","created_at":1790000000,"app":"app_0123456789abcdef","data":{"user_id":"7ebdf483-…"}}
+
+The body carries the Rotur ID and nothing else about the person. What else data holds:
+
+type	data
+user.*	user_id
+privacy.request	user_id, kind (access or erasure)
+payment.completed	user_id (who paid), to, amount, payment_id, reference, and payment_request or subscription. splits when several people were paid
+payment.refunded	user_id, payment_id, refund, amount, amount_refunded, reason, and subscription if it paid for one
+subscription.*	subscription, status, user_id, to, amount, interval, interval_count, current_period_start, current_period_end, cancel_at_period_end, reference, payment_request. Once set: cancel_reason, canceled_at, next_attempt_at
+app.test	message
+
+Times in data are Unix milliseconds; created_at is Unix seconds.
+
+Answer with any 2xx within 10 seconds. Failed deliveries are retried after 1, 5 and 30 minutes. id stays the same on retries, so use it to skip duplicates.
+
+Check the signature
+
+Rotur-Signature is v1= and the hex HMAC-SHA256 of <id>.<timestamp>.<raw body>, keyed with the whole signing secret. Use the raw body, before any JSON parsing, and refuse anything more than 5 minutes old.
+
+SDK
+OSL
+Node.js
+Python
+PHP
+Go
+import express from "express";
+import { verifyWebhook } from "rotur-sdk/server";
+
+const app = express();
+app.post("/rotur-webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  const event = await verifyWebhook(process.env.ROTUR_WEBHOOK_SECRET, req.headers, req.body);
+  if (!event) return res.status(401).send("Bad signature");
+  res.sendStatus(204);
+  if (["user.deleted", "user.left", "user.banned"].includes(event.type)) forget(event.data.user_id);
+  if (event.type === "payment.completed") deliver(event.data.reference);
+});
+Previous
+Your server
+Next
+Set up your app
+Edit this page on Git

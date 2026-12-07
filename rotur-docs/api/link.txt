@@ -1,0 +1,132 @@
+# Link
+# source: https://rotur.dev/docs/api/link
+
+API Reference
+Identity & Auth
+Link
+Link
+
+Sign a device in with a code, for an account token or for your app's OAuth tokens.
+
+The device flow is in Link a device.
+
+With client_id, GET /v3/link/code starts Sign in with Rotur by code instead: the person approves your app on its consent screen, and GET /v3/link/user hands over OAuth tokens, as /oauth/token answers them, for the secret that came with the code (and your client credentials, as HTTP Basic, if your app isn't public). It takes scope, as /oauth/authorize does. Codes like that can't be approved with POST /v3/link/code, and GET /v3/link/status answers 403 with "status": "denied" once the person turns one down.
+
+All
+GET
+POST
+Collapse all
+GET
+/v3/link/code
+Make a code for a device to show. With client_id and scope, for your app's OAuth tokens, with a secret to collect them
+Public
+https://api.rotur.dev
+/v3/link/code
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/link/code, GET /link/code
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/link/code"
+Try request
+POST
+/v3/link/code
+Approve a code with one of your own tokens, as {code, token}
+account:settings
+https://api.rotur.dev
+/v3/link/code
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+account:settings
+
+Replaces: POST /v2/link/code, POST /link/code
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/link/code" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "linked": true, "token_id": "st_abc123" }
+Try request
+GET
+/v3/link/info
+What a code asked for, for the approval page
+Public
+https://api.rotur.dev
+/v3/link/info
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/link/info, GET /link/info
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/link/info"
+Try request
+GET
+/v3/link/status
+Whether the person has approved a code yet
+Public
+https://api.rotur.dev
+/v3/link/status
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/link/status, GET /link/status
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/link/status"
+Try request
+GET
+/v3/link/user
+Collect the token for an approved code, once. A code for your app takes its secret, and gives OAuth tokens
+Public
+https://api.rotur.dev
+/v3/link/user
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/link/user, GET /link/user
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/link/user"
+EXAMPLE RESPONSE
+JSON
+{ "linked": true, "access_token": "…", "token_type": "Bearer", "expires_in": 3600, "scope": "profile offline_access", "refresh_token": "…" }
+Try request
+Previous
+Validators
+Next
+Signing
+Edit this page on Git

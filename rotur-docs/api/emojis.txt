@@ -1,0 +1,164 @@
+# Emojis
+# source: https://rotur.dev/docs/api/emojis
+
+API Reference
+Social & Claw
+Emojis
+Emojis
+
+Custom emojis people upload and save.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+POST
+/v3/emojis
+Upload an emoji
+emojis:manage
+https://api.rotur.dev
+/v3/emojis
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+emojis:manage
+
+Replaces: POST /v2/emojis, POST /emojis
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/emojis" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/emojis/:emojiId
+An emoji's image
+Public
+https://api.rotur.dev
+/v3/emojis/:emojiId
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/emojis/:emojiId, GET /emojis/:emojiId
+
+PATH PARAMETERS
+emojiId
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/emojis/:emojiId"
+Try request
+DELETE
+/v3/emojis/:emojiId
+Delete an emoji you uploaded
+emojis:manage
+https://api.rotur.dev
+/v3/emojis/:emojiId
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+emojis:manage
+
+Replaces: DELETE /v2/emojis/:emojiId, DELETE /emojis/:emojiId
+
+PATH PARAMETERS
+emojiId
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/emojis/:emojiId" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/emojis/mine
+Emojis the account uploaded or saved
+emojis:view
+https://api.rotur.dev
+/v3/emojis/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+emojis:view
+
+Replaces: GET /v2/emojis, GET /emojis
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/emojis/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PUT
+/v3/emojis/added/:emojiId
+Save someone else's emoji
+emojis:manage
+https://api.rotur.dev
+/v3/emojis/added/:emojiId
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+emojis:manage
+
+Replaces: POST /v2/emojis/:emojiId/add, POST /emojis/:emojiId/add
+
+PATH PARAMETERS
+emojiId
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/emojis/added/:emojiId" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/emojis/added/:emojiId
+Stop saving it
+emojis:manage
+https://api.rotur.dev
+/v3/emojis/added/:emojiId
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+emojis:manage
+
+Replaces: POST /v2/emojis/:emojiId/unsave, POST /emojis/:emojiId/unsave
+
+PATH PARAMETERS
+emojiId
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/emojis/added/:emojiId" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Listening history
+Next
+Credits
+Edit this page on Git

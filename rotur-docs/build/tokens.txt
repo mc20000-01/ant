@@ -1,0 +1,54 @@
+# Tokens
+# source: https://rotur.dev/docs/build/tokens
+
+Guides
+Signing in
+Tokens
+Tokens
+
+The kinds of Rotur token, how long they last, and how to make and revoke your own.
+
+Send a token as Authorization: Bearer <token>. /v3 refuses a token in ?auth= with 400 auth_in_query; /v2 still takes it, but the header keeps tokens out of logs.
+
+The kinds of token
+Token	Looks like	Comes from	Can do
+App access token	rotur_st_…	Sign in with Rotur	Read who signed in, plus the permission scopes they gave. Lasts an hour
+Account token	rotur_st_…	rotur.dev/auth, a link code, or Token Manager	The permissions it holds
+App credentials	app_… and rsec_…	Your app	The apps API, with HTTP Basic
+The account's own key		Signing in on rotur.dev	Everything. Never given to apps
+Find out what a token can do
+curl
+curl https://api.rotur.dev/v3/me/abilities -H "Authorization: Bearer $TOKEN"
+# { "token_type": "sub", "name": "Rotur docs", "id": "st_…", "permissions": ["account:view"] }
+
+Any token can call this. The playground does it for you.
+
+Lifetime
+A token works until its expiry passes or the person revokes or deletes it. Nothing is deleted for going unused, and expired tokens are deleted automatically.
+An expiry can be up to a year away. A token made with none lasts until it's revoked or deleted.
+An account can hold 250 active tokens, counting app sign-ins and linked devices, and tokens count towards the account's storage.
+Revoking can't be undone; make a new token instead.
+
+People see every app, site and device with access to their account under Connected apps in their account: what each can do and where it's signed in. Apps are listed by developer, so people see your username and profile picture beside your app. They can add permissions, switch them off or remove them, and revoke any token.
+
+Make your own
+
+For scripts on your own account, make a token in Token Manager on rotur.dev: name it, pick its permissions and an expiry. Giving a token a permission that moves credits or reads secrets asks for your password.
+
+Managing tokens through the API (/v3/tokens) needs the account's own key, which only rotur.dev holds. See Tokens in the reference.
+
+When a token is refused
+Status	code	error
+403	auth_missing	auth key is required: no token was sent (GET /v3/me answers forbidden)
+403	auth_invalid	Invalid authentication key: wrong, revoked or expired
+403	permission_missing	Token lacks permission: <permission>
+403	permission_missing	OAuth access tokens can only read the public profile: an app sign-in with no permission scopes
+403	app_banned and others	The person can't use the app right now. See Errors
+
+/v2 sends the same error sentences, and not always the code.
+
+Previous
+Link a device
+Next
+Validators
+Edit this page on Git

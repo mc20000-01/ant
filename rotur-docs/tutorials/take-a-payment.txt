@@ -1,0 +1,108 @@
+# Take a payment
+# source: https://rotur.dev/docs/tutorials/take-a-payment
+
+Guides
+Tutorials
+Take a payment
+Take a payment
+
+Take credits for something, from a tip with no server to a webhook that decides when to deliver.
+
+People pay in Rotur credits, and they approve every payment in Rotur's own window with their password. Your app never gets permission to spend their credits, and never sees the password. What you choose is how much you trust the page.
+
+There are two levels here. A tip is a page calling rotur.pay and believing what comes back. Selling something is your server making the request, your server hearing that it was paid, and your server delivering. Do the second one before money is involved.
+
+1. A tip, from the page
+SDK
+payButton.onclick = async () => {
+  const { status } = await rotur.pay({ to: "kit", amount: 5, note: "Sticker pack" });
+  // "paid", "declined", "cancelled", "expired", or "closed"
+  if (status === "paid") showThanks();
+};
+
+Call it from a click, since it opens a window. to is a username or a Rotur ID, amount is 0.01 to 1,000,000, and note (up to 160 characters) is what the person sees in the window, so say what it's for.
+
+Fine for a tip. Don't unlock anything on status alone: the page is yours to change, and so is the half that decides what to do next. A devtools console can call showThanks() for free.
+
+2. An order your server made
+
+This is the shape that sells things. The order comes from your server, so the amount and the item are yours, and the payment carries your own reference for it.
+
+The page asks your server for an order, with the validated person's ID.
+Your server makes a payment request with its app secret, naming them as payer and your order ID as reference.
+The page passes that request to rotur.pay, which opens it for approval.
+When it's paid, your webhook gets payment.completed with your reference, and you deliver.
+Node.js
+page
+// On your server
+app.post("/api/orders", requireSession, async (req, res) => {
+  const orderId = crypto.randomUUID();
+
+  const request = await app.payments.create({
+    payer: req.rotur.id,
+    to: "kit",              // who gets the credits
+    amount: 5,
+    note: "Sticker pack",
+    reference: orderId,     // comes back on the webhook
+  });
+
+  saveOrder(orderId, { payer: req.rotur.id, delivered: false });
+  res.json(request);
+});
+
+The same request with curl, without the SDK:
+
+curl
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/payment-requests" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"payer": "<their Rotur ID>", "to": "kit", "amount": 5, "note": "Sticker pack", "reference": "order-42"}'
+
+A request lasts 15 minutes. If it goes stale, cancel it with POST …/payment-requests/<id>/cancel rather than leaving it for the person to find.
+
+3. Deliver on the webhook, not the page
+Node.js
+import express from "express";
+import { verifyWebhook } from "rotur-sdk/server";
+
+const app = express();
+
+// The raw body, before any JSON parsing: the signature is over the bytes.
+app.post("/rotur-webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  const event = await verifyWebhook(process.env.ROTUR_WEBHOOK_SECRET, req.headers, req.body);
+  if (!event) return res.status(401).send("Bad signature");
+
+  res.sendStatus(204); // answer inside 10 seconds, then do the work
+  if (event.type === "payment.completed") {
+    const order = loadOrder(event.data.reference);
+    if (order && !order.delivered) {
+      deliver(order);
+      markDelivered(order);
+    }
+  }
+});
+
+Two things matter here and only one of them is obvious. reference is the only link between the money and the thing you're selling, so make it unguessable and keep the amount on your side: the person approved what your request said, and a reference you didn't make means nothing. The other is delivered: webhooks are retried after 1, 5 and 30 minutes, and the id stays the same on retries, so the same completed payment can reach you twice. Deliver once, either by order or by that id.
+
+If you'd rather not run a webhook, GET /v3/apps/<app>/payment-requests/<id> tells you the request's status, and you can poll it while the person waits. It's the same information, one request behind.
+
+4. Test with amounts you can afford
+
+Credits are real. There's no test mode, so build and check the flow with 0.01-credit orders against your own account, and only then set real prices. Keep the note honest: it's what the person reads before they approve, and a note that doesn't match the price is how a payment gets declined, or refunded by hand.
+
+5. When they say no
+
+Every status that isn't paid is a normal answer, not an error:
+
+status	What happened	What to do
+declined	They said no, or their password check failed	Nothing. Don't ask again in a loop
+cancelled	They closed the window	Leave the order open, they can come back
+expired	It sat for 15 minutes	Make a new request if they still want it
+closed	The window went away	Same as cancelled
+
+None of them need an error message. "Okay, not today" is the whole response.
+
+Previous
+A Claw bot
+Next
+Sign in on a TV
+Edit this page on Git

@@ -6,6 +6,13 @@
 */
 
 use "pen";
+use "rotur";
+use "roturEconomy";
+use "roturKeys";
+use "roturStatus";
+use "roturSocial";
+use "roturShop";
+use "roturFiles";
 /* The shell's `js` command runs on EvalPlus, a gallery extension that MistWarp
    loads unsandboxed after one "Run with full access" prompt. It lives on a
    trusted gallery origin, so a project loaded from a raw URL does not need the
@@ -31,6 +38,7 @@ use "InputManager" from "https://extensions.mistium.com/files/InputManager.js";
    limits at boot, even when the URL does not carry them. */
 use "runtimeoptions" from "https://extensions.turbowarp.org/runtime-options.js";
 use "net" from "extensions/net.js";
+use "antrotur" from "extensions/rotur.js";
 use "img2bmp" from "extensions/img2bmp.js";
 
 var pwd_mask = 0;
@@ -98,6 +106,63 @@ var tty_img_h = 4;
    the requested raster, so a tiny icon never gets upscaled. */
 var cfg_image = 4;
 var tty_img_steps = [4, 9, 15, 20];
+/* System UI features: apps may hide chrome they do not want. The scrollbar
+   thumb is drawn flipped (0 = bottom) so it matches the console's scrollback
+   direction; `sys scrollbar off` removes both the track and the drag target. */
+var sys_scrollbar = 1;
+/* An app-owned scrollbar (rotur's lists): Draw reads these instead of the
+   console scrollback while sb_on is 1. */
+var sb_on = 0;
+var sb_total = 0;
+var sb_rows = 0;
+var sb_off = 0;
+/* rotur app: one full-screen view. Rows are parallel lists so a header can sit
+   between links without breaking selection; the page argument is separate
+   from each row's argument because back must restore the page it came from. */
+var rotur_on = 0;
+var rotur_page = "home";
+var rotur_page_arg = "";
+var rotur_title = "rotur";
+var rotur_sel = 1;
+var rotur_top = 1;
+var rotur_b_top = 1;
+var rotur_rows = [];
+var rotur_akind = [];
+var rotur_aarg = [];
+var rotur_body = [];
+var rotur_back = [];
+var rotur_note = "";
+var rotur_tok = "";
+var rotur_user = "";
+/* termenter: a two-pane console window manager. The terminal pane is a real
+   host shell (through the terminal bridge), the other pane is browse or the
+   Claw feed. wm_scr holds one framed row per console line, so resizing only
+   changes how many rows each pane gets. */
+var wm_on = 0;
+var wm_split = 1;
+var wm_focus = 0;
+var wm_app = "rotur";
+var wm_scr = [];
+var wm_task = "";
+var wm_term = [];
+var wm_term_top = 1;
+var wm_tfollow = 1;
+var wm_term_in = "";
+var wm_hist = [];
+var wm_hi = 1;
+var wm_cwd = "";
+var wm_web = [];
+var wm_wtop = 1;
+var wm_wurl = "";
+var wm_wtitle = "";
+var wm_winput = 0;
+var wm_wedit = "";
+var wm_rot = [];
+var wm_rarg = [];
+var wm_rtop = 1;
+var wm_rsel = 1;
+var wm_rmode = "list";
+var wm_rtitle = "claw";
 /* Pen cells per character cell used by the last image, and the width of its
    raster row. Images can differ (the source resolution caps them), so each
    one stores its own step and stride for Draw. */

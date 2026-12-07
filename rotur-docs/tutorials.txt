@@ -1,0 +1,28 @@
+# Tutorials
+# source: https://rotur.dev/docs/tutorials
+
+Guides
+Get started
+Tutorials
+Tutorials
+
+Each tutorial starts from nothing and ends with something running.
+
+Step by step
+You want to	Follow
+Sign people in on a web page	Quickstart
+Have your server know who is calling it	Know who is calling
+Keep a game's progress on someone's account	Save progress
+Run a bot that posts to Claw	A Claw bot
+Sell something for credits	Take a payment
+Sign in on a TV or a command-line tool	Sign in on a TV
+Show friends coming online as it happens	A live friends list
+Then
+
+The guides take one part of Rotur each: signing in, your server, running an app, money, data and social. To look up an endpoint or an SDK call, go to the reference.
+
+Previous
+Quickstart
+Next
+Choose a sign-in
+Edit this page on Git

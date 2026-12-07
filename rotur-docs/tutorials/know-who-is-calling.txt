@@ -1,0 +1,88 @@
+# Know who is calling
+# source: https://rotur.dev/docs/tutorials/know-who-is-calling
+
+Guides
+Tutorials
+Know who is calling
+Know who is calling
+
+A scoreboard that only takes a score from the person who sent it. Sign in, send, and check on your server, in about ten minutes.
+
+A page can send your server anything: a score, a claim to be someone, a permission. What it can't make is a validator: five minutes of proof, made for your app, that the person signed in. This tutorial builds a scoreboard where the server writes a score only after it has checked one.
+
+You need the sign-in part first. If you haven't got it, the quickstart does that in five minutes; come back when rotur.onChange gives you a user.
+
+1. Send with rotur.fetch
+
+rotur.fetch is fetch with one more header: Authorization: Rotur <validator>. It makes the validator when it needs one and reuses it until it's nearly due.
+
+page
+submit.onclick = async () => {
+  const res = await rotur.fetch("/api/scores", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ score: 42 }),
+  });
+  if (res.status === 401) showMessage("Sign in again, that took too long.");
+};
+
+There's no user ID in that body, on purpose. Whatever the page says about who it is, your server can't believe; a devtools console changes it in a second. The validator is the part it can check.
+
+2. Check it on your server
+Node.js
+import express from "express";
+import { roturSession } from "rotur-sdk/server";
+
+const app = express();
+
+// Sets req.rotur to { id, username, minor, avatar }, or answers 401 with why not.
+app.use("/api", roturSession({ app: "app_0123456789abcdef", secret: process.env.SESSION_SECRET }));
+
+app.post("/api/scores", (req, res) => {
+  saveScore(req.rotur.id, req.body.score); // req.rotur.id never changes
+  res.sendStatus(204);
+});
+
+SESSION_SECRET is any long random string you keep on the server. It's what the SDK signs its session cookie with, and it must not be the app secret.
+
+In another language, the check is one GET:
+
+curl
+curl -sG https://api.rotur.dev/v3/validators/verify \
+  --data-urlencode "v=$VALIDATOR" \
+  --data-urlencode "key=app_0123456789abcdef"
+# { "valid": true, "id": "7ebdf483-…", "username": "kit", "minor": false, "expires_at": 1790000300000 }
+
+Rotur answers 200 whether it's a yes or a no, so read valid, not the status. A no comes with a code and an error sentence you can show the person. Your server has this whole check written out for Go, Python, PHP and OSL, with sessions.
+
+3. Key your data by id
+Node.js
+const scores = new Map(); // use a real database in something that matters
+
+function saveScore(id, score) {
+  const best = scores.get(id);
+  if (!best || score > best) scores.set(id, score);
+}
+
+id never changes; username does. If you key by username, someone who renames themselves gets a fresh row, and someone who takes the old name inherits it. Store the name you were given alongside the row and refresh it the next time they send a score; that's the cheap way. The other way is to look people up when you draw the board, which needs a username and not an ID, so keep one in the row anyway.
+
+4. When the check says no
+What you got	What to do
+valid: false, invalid_validator	Wrong, expired, or made for another app. Answer 401 and have the page sign in again
+valid: false, app_banned	They're banned from your app. reason and until say why and until when
+valid: false, anything else	They can't use your app right now: Errors lists the codes
+Not a 200 at all	The check didn't happen. Don't guess either way; ask the page to retry
+
+Keep a yes until its expires_at, so the same person sending ten scores costs one check. Never keep a no: the reason it was refused can change in a second, and one of them is a parent approving your app.
+
+5. Pass origin if you care where they signed in
+
+verify also takes &origin=https://your.site, which refuses a validator made anywhere else. Worth having if you let people sign in from a page you don't control.
+
+That's the whole shape of it. Anything your app does for a person, on your server, starts the same way: the page sends, the server checks, and only then does anything happen.
+
+Previous
+Choose a sign-in
+Next
+Save progress
+Edit this page on Git

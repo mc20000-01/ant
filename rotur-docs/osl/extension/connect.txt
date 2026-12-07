@@ -1,0 +1,49 @@
+# Connect and sign in
+# source: https://rotur.dev/docs/osl/extension/connect
+
+OSL
+Rotur extension
+Connect and sign in
+Connect and sign in
+
+Connect a project to Rotur and sign someone in.
+
+when green flag clicked
+connect to server with designation: [rtr], system: [rotur] and version: [v1]
+open login prompt with style []
+
+when authenticated
+say (join [Signed in as ] (client username))
+Connecting
+
+connect to server with designation: [rtr], system: [rotur] and version: [v1] stores your designation, system and version. If someone is already signed in it opens the connection; otherwise sign them in first.
+
+Designation is a short name for your project, such as rtr. Everyone on the same designation can see each other and message each other. See Messages.
+System is the old name for an app, recorded on new accounts. Leave it as rotur.
+Version is sent with your messages, so other copies of your project know what they're talking to.
+Block	
+<account server online>	Whether Rotur answers
+<connected to server>	Whether the connection is open
+disconnect from server	Signs out and closes the connection
+when connected to server, when disconnected from server	Hats
+
+The connection comes back by itself a few seconds after it drops, while someone is signed in.
+
+Signing in
+Block	
+open login prompt with style []	Opens Rotur's sign-in in a window. The style input isn't used any more
+(login with token: [])	Signs in with a token you already have
+(login with username: [] and password: [])	Signs in directly. Prefer the prompt, so your project never sees a password
+(register with username: [] and password: [])	Makes an account
+logout	Signs out
+<authenticated>	Whether someone is signed in
+<is this the first login of today?>	For daily rewards
+when authenticated	Fires once signed in
+
+(user token) reports the signed-in token. Treat it like a password: never show it or send it anywhere.
+
+Previous
+The Rotur extension
+Next
+Account and storage
+Edit this page on Git

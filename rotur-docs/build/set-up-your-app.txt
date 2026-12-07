@@ -1,0 +1,60 @@
+# Set up your app
+# source: https://rotur.dev/docs/build/set-up-your-app
+
+Guides
+Running an app
+Set up your app
+Set up your app
+
+Create a Rotur App, add redirect URIs, manage secrets and add people to your team.
+
+A Rotur App connects your website, game or program to Rotur. It gives you an ID (app_ and 16 characters), secrets for your server (rsec_…), redirect URIs, and a dashboard for users, bans, reports, badges, webhooks and safety settings. Anyone with a Rotur account can own up to 10.
+
+Create one
+
+At rotur.dev/account/apps/developer, choose Create app:
+
+Field	Rules
+Name	1 to 40 characters. People see it when they sign in
+Slug	3 to 32 lowercase letters, numbers, - and _. Used in links and badge IDs
+Icon	An https:// image or an ICN glyph
+Description	Up to 300 characters
+Website	An https:// address
+
+The first time, accept the Developer Terms. Copy the secret shown when you create the app: it isn't shown again.
+
+Redirect URIs
+
+Where Rotur sends people back after they sign in. Up to 10.
+
+https:// only, except http://localhost and http://127.0.0.1 for testing.
+The redirect_uri you send must match one exactly: /callback and /callback/ differ. A bare address (https://example.com) and the same with / are one.
+With the SDK, the popup works from any page whose site you've added. If the browser blocks the popup, the page itself goes to Rotur and comes back, so add each page people sign in from.
+
+If something's missing, the sign-in window says what to add, and the SDK's error says it too.
+
+Localhost
+
+New apps can sign in from any http://localhost or http://127.0.0.1 address, on any port and path, without adding it, so you can try one as soon as it's made. Rotur's sign-in card tells the person it's a copy running on their computer. Allow signing in from localhost in Settings turns it off. Apps made before 25 October 2026 start with it off: tick it to try yours locally. The browser's own Continue as prompt never uses it.
+
+Public or confidential
+
+New apps can't keep a secret (apps made before 25 October 2026 start with the box unticked; tick it): they sign in with PKCE alone, from a browser or someone's computer, which is what the SDK does. Your server can still use a secret for the apps API. If your app swaps codes for tokens on its own server, untick This app can't keep a secret so a code is only ever swapped with your secret.
+
+Secrets
+
+Only the owner manages secrets. You can have 5. Rotur keeps a hash and the last four characters. To rotate without downtime, make a new one, move your server to it, then revoke the old one. Never put a secret in a page, a download or a public repository.
+
+Your team
+
+The owner can add up to 3 managers. Managers edit details and redirect URIs, see users, give badges, ban people and handle reports. Only the owner manages secrets, the webhook, the team and safety declarations, or deletes the app. If the owner deletes their account, the first manager becomes owner.
+
+Suspension
+
+Rotur can suspend an app that breaks the Developer Terms. While it's suspended nobody can sign in, its tokens stop working, the apps API answers 403 with app_suspended, and its badges are hidden.
+
+Previous
+Webhooks
+Next
+The apps API
+Edit this page on Git

@@ -1,0 +1,57 @@
+# Reports
+# source: https://rotur.dev/docs/build/reports
+
+Guides
+Running an app
+Reports
+Reports
+
+Let people report content and users in your app, handle the reports, and send serious ones to Rotur.
+
+Every app must let people report content and other users. Reports go to your app's own queue, and serious ones go to Rotur too.
+
+The hosted report page
+
+The least work: link to Rotur's form, which signs the person in and files the report for you.
+
+const url = new URL("https://rotur.dev/apps/sketchpad/report");
+url.searchParams.set("user", message.author); // required
+url.searchParams.set("content", message.id);  // your ID for it
+url.searchParams.set("text", message.text);   // what they saw
+window.open(url, "_blank");
+
+Your team doesn't learn who reported something through this page.
+
+Categories
+Category	
+spam, harassment, hate, sexual, violence, scam, other	Your team handles these
+csea, threat_to_life, self_harm, terrorism	Priority. Go to Rotur's safety team as soon as they're filed. You can't close them
+
+If you come across child sexual abuse material, don't copy, download or forward it, not even to Rotur. File a csea report with the content's ID and hide it.
+
+File one from your app
+curl
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/reports" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"target_type": "content", "target_id": "msg_123", "target_user": "grimtag",
+       "category": "harassment", "reason": "Keeps insulting me",
+       "snapshot": "the message text", "reporter": "kit"}'
+# { "report_id": "Qm9v…", "status": "open", "escalated": false }
+
+target_type is content or user. snapshot keeps the content as it was, up to 4000 characters. reporter must be one of your users; leave it out to file as the app. A person's own token with reports:create can file too, as them.
+
+Handle them
+
+GET /v3/apps/<app>/reports lists them, newest first. Close each one:
+
+curl
+curl -X POST "https://api.rotur.dev/v3/apps/$APP/reports/$REPORT/resolve" -u "$APP:$ROTUR_APP_SECRET" \
+  -H "Content-Type: application/json" -d '{"outcome": "resolved", "note": "Banned for a day"}'
+
+outcome is resolved or dismissed. A Rotur user who reported is told whether you acted, never what you did. Send anything else that may be illegal to Rotur with POST /v3/apps/<app>/reports/<id>/escalate.
+
+Previous
+Bans
+Next
+Signals
+Edit this page on Git

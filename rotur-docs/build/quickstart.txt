@@ -1,0 +1,82 @@
+# Quickstart
+# source: https://rotur.dev/docs/build/quickstart
+
+Guides
+Get started
+Quickstart
+Quickstart
+
+Sign people in to your web page and know who is calling your server, in about five minutes.
+
+1. Make an app
+Go to rotur.dev/account/apps/developer and choose Create app. The first time, accept the Developer Terms.
+Copy the app ID (app_…). That's all you need to start: sign-in works from http://localhost and http://127.0.0.1 on any port, with nothing to add. (An app made before 25 October 2026 starts with This app can't keep a secret and Allow signing in from localhost unticked: tick both in its settings first.)
+Before you launch, add your site's address under Redirect URIs in the app's settings, such as https://example.com/.
+
+If you'll use the apps API, copy the secret too: it's shown once. Signing in doesn't need it.
+
+2. Sign people in
+npm
+script tag
+npm install rotur-sdk
+
+Then:
+
+SDK
+import { Rotur } from "rotur-sdk";
+
+const rotur = new Rotur({ app: "app_0123456789abcdef" });
+
+rotur.onChange((user, denied) => {
+  // Runs now, and whenever someone signs in or out, in any tab.
+  if (user) showUser(user.username, user.avatar); // { id, username, name, avatar }
+  else showSignInButton();
+  if (denied) showMessage(denied.message); // "You've been banned from Sketchpad."
+});
+
+signInButton.onclick = () => rotur.signIn();
+signOutButton.onclick = () => rotur.signOut();
+
+signIn() opens Rotur's sign-in in a small window. Call it from a click, or the browser may block it. If it's blocked anyway, the page goes to Rotur and comes back signed in, and the SDK finishes by itself. That only works on a page that is one of your app's redirect URIs; the popup works from any page on a site you've added.
+
+Key your data by user.id. It never changes; usernames can.
+
+3. Call your server
+SDK
+const res = await rotur.fetch("/api/scores", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ score: 42 }),
+});
+
+rotur.fetch is fetch with one more header: Authorization: Rotur <validator>, a 5-minute proof of who is signed in, made for your app only.
+
+4. Know who is calling
+Node.js
+Any language
+import express from "express";
+import { roturSession } from "rotur-sdk/server";
+
+const app = express();
+// Sets req.rotur to { id, username, minor, avatar }, or answers 401 with why not.
+app.use("/api", roturSession({ app: "app_0123456789abcdef", secret: process.env.SESSION_SECRET }));
+
+app.post("/api/scores", (req, res) => {
+  saveScore(req.rotur.id, req.body.score);
+  res.sendStatus(204);
+});
+
+Your server has this in Go, Python, PHP and OSL.
+
+5. Use the API as them
+SDK
+await rotur.posts.create("Hello from my app");
+const { friends } = await rotur.friends.list();
+
+You don't list permissions up front. When a call needs one the person hasn't given, the SDK asks them once, then makes the call. See Permissions.
+
+Previous
+Guides
+Next
+Tutorials
+Edit this page on Git

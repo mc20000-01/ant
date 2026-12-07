@@ -2,7 +2,7 @@
 
 A Unix-style kernel for Fractch/MistWarp: a monolithic kernel with a real
 scheduler, an inode-based filesystem, `/proc`, a page frame allocator, and a
-shell (`frsh`) with 58 builtins - all written in `.fractch` and drawn on a
+shell (`frsh`) with 81 builtins - all written in `.fractch` and drawn on a
 pen-rendered console. `uname` follows the POSIX shape (`sysname nodename
 release version machine`) and `/etc/os-release`, `/etc/motd` and `/etc/issue`
 carry the antknl identity.
@@ -683,6 +683,8 @@ Each tool is a command over the same filesystem:
 | Command | What runs |
 |---|---|
 | `term CMD...` | a real shell command on **your** machine, through the Terminal extension's local bridge (`http://127.0.0.1:3050` by default). Prints stdout, then the exit code and stderr on failure. When the bridge is down it says so and prints nothing else. |
+| `services` | probes the framed-page proxy (`127.0.0.1:8787`) and the terminal bridge (`127.0.0.1:3050`) and prints `up`/`down` with the URL or commands to use next. |
+| `termenter` | a two-pane window manager: a real host shell on top, browse or Claw below. F2 terminal, F3 browse, F4 Claw, F7 split, F8 quit. |
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
 | `js EXPRESSION` | EvalPlus `reporterBlock`: evaluates in the page, prints everything the code logged (or its value), and awaits async code. Accept MistWarp's **Run with full access** prompt for EvalPlus. Everything after `js ` is passed through exactly as typed (quotes, `=>`, `<`), so top-level `await`, `(async()=>{...})()`, and multi-statement snippets all work. To inject a `<script>`, set the tag's text before appending it; `innerHTML` scripts do not run. After load, `document.write` appends its HTML (scripts run, stylesheets apply) instead of replacing the editor page. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
@@ -791,6 +793,79 @@ console grid. The on-screen
 keyboard (`cfg osk 1`) reserves two rows in `@layout`, so its own two rows never
 collide with the last console line at any font size.
 
+## Rotur
+
+`rotur` opens a full-screen hub for [Rotur](https://rotur.dev): the app list is
+the link list, and each app is drawn in the console rather than opened in a
+browser. Arrow keys move, Enter opens, `b` goes back, `q` quits. The home links
+are:
+
+| Link | What it shows |
+|---|---|
+| Documentation | every page pulled from `rotur.dev/docs` (102 pages in `rotur-docs/`) |
+| Claw | the public `/v3/posts` feed, newest first; Enter opens one post |
+| Sable | threads and messages over the Sable WebSocket (needs a token) |
+| Notebook | folders, note files (needs a token) |
+| Reminders | the account's reminders (needs a token) |
+| Profile | any public user (`rotur profile NAME`) |
+| Apps | the official app directory, with website and scopes |
+| Native | MistWarp's built-in Rotur account, status, social, shop, files, keys and economy blocks |
+
+The same pages are direct commands when you do not want the hub:
+
+```bash
+rotur                  # hub
+rotur docs [QUERY]     # pulled docs, filtered by title or route
+rotur doc api/posts.txt
+rotur claw             # public feed
+rotur post ID
+rotur profile flufi
+rotur apps
+rotur native           # built-in MistWarp Rotur blocks
+rotur sable [THREAD]   # thread list, or one thread
+rotur send main Hello  # needs a token
+rotur notebook [PATH]
+rotur reminders
+```
+
+Sign in once and the token is kept in `/etc/rotur.conf` (and in the page's
+`localStorage` for the WebSocket helpers):
+
+```bash
+rotur login TOKEN
+rotur whoami
+rotur logout
+```
+
+The kernel detects rows above the cursor with the same key reader as `walk`,
+and Draw gives the list the same margin scrollbar as browse. A long page scrolls
+with Up/Down or PgUp/PgDn.
+
+### The pulled docs
+
+`node tools/crawl_rotur_docs.js` renders every reachable `/docs` page in a real
+browser, clicks **Expand all** so collapsed endpoint details are included, and
+writes `rotur-docs/<route>.txt` plus `rotur-docs/index.json` and a README index.
+The app fetches that corpus from `DOCS_REV` in `extensions/rotur.js` (it ships
+as `main` until the corpus has its own pushed commit), so a build reads a known
+snapshot. After re-crawling, commit `rotur-docs/`, set `DOCS_REV` to that
+commit, and rebuild. The docs
+browser is a client, so a missing commit reports `HTTP 404` instead of a blank
+screen.
+
+MistWarp already ships the Rotur family as built-in extensions with the ids
+`rotur`, `roturEconomy`, `roturKeys`, `roturStatus`, `roturSocial`, `roturShop`
+and `roturFiles`. The project loads them and the Native page uses their account,
+status, social, shop, files, keys and economy reporters. Those blocks use the
+MistWarp Rotur login: sign in to MistWarp, then reopen the page. The built-in
+economy extension no longer exposes credits or transfers, so those entries stay
+hidden.
+
+The project's token-aware HTTP/WebSocket extension is called `antrotur`, not
+`rotur`: a custom extension with the plain id would collide with the built-in
+registration and lose its blocks. The token commands above keep using
+`antrotur`; the Native page is the bridge to the built-ins.
+
 ## Text browser
 
 `browse URL` opens a page **in the console**, not in a frame:
@@ -812,9 +887,9 @@ collide with the last console line at any font size.
   `.webp`, `.avif`, `.bmp` or `.ico` keeps its empty text page in history and
   opens the pen viewer on the picture automatically; GIFs decode like any other
   bitmap and show their first frame (the browser canvas has no animation here);
-- a **scrollbar** lives in the right margin: its thumb shows which slice of
-  the page is on screen, and clicking or dragging it scrolls there directly.
-  It replaces reaching for the arrow keys;
+- a **scrollbar** lives in the right margin (unless `sys scrollbar off`): its
+  thumb shows which slice of the page is on screen, and clicking or dragging
+  it scrolls there directly. It replaces reaching for the arrow keys;
 - **up/down or left/right** still move the link cursor (the status row shows
   `link 3/17 https://…`) and the view scrolls just enough to keep the
   highlighted line on screen; every marker `[n]` ends its own line, so no two
@@ -886,6 +961,65 @@ loopback, RFC 1918, link-local, CGNAT and IPv6 local targets; pass
 `--max-mb` (default 10) caps a response and `--timeout` (20 s) caps a fetch.
 `http://127.0.0.1:8787/img?u=<encoded-url>` is a short alias for the same
 lookup, handy as the URL argument of `img2bmp` or `img`.
+
+### Local terminal bridge
+
+`term` does not run anything inside the project: it posts the command line to
+the Terminal extension's local bridge, which runs it in a shell on this machine
+and returns the result. The bridge listens on loopback port 3050 by default.
+The kernel talks to it with `net.js` and the page's own `fetch`, because the
+Terminal extension's fetch helper refuses a loopback URL even when the bridge is
+up (that is why the pinned `6c35c06` build reports "bridge offline"):
+
+```bash
+# start the bridge that ships with the Terminal extension
+python3 ~/Projects/exts/TerminalBridge/server.py
+
+curl -s http://127.0.0.1:3050/health
+# {"alive":true,"ok":true,"os":"linux",...}
+
+curl -s -X POST http://127.0.0.1:3050/run \
+  -H 'Content-Type: application/json' \
+  -d '{"command":"uname -a"}'
+# {"returncode":0,"stdout":"Linux ...","stderr":"","truncated":false}
+```
+
+From the shell:
+
+```bash
+term uname -a
+term ls -la ~
+```
+
+`term` prints stdout, then reports a non-zero exit with stderr. Both services
+bind `127.0.0.1`, so only this machine can reach them; the bridge runs commands
+as your user, so keep it on loopback. `services` checks the bridge and the
+framed-page proxy in one shot and prints the URLs to use.
+
+## termenter window manager
+
+`termenter` (also `wm`) opens a small tiling window manager on the console
+grid. The upper pane is a real host shell through the terminal bridge; the
+lower pane is `browse` or the Rotur **Claw** feed. The host shell keeps its own
+working directory, so `cd /tmp` followed by `pwd` reports `/tmp` without
+restarting the session.
+
+Keys: **F2** focuses the terminal, **F3** opens browse, **F4** opens Claw,
+**F7** maximises or restores the split, **F8** returns to `frsh`, and **Tab**
+switches panes. In the terminal, arrows recall history and PgUp/PgDn scroll.
+In browse, `u` starts a new URL, `r` reloads and arrows scroll. In Claw, Enter
+opens the selected post, `b` goes back, `r` reloads and arrows move.
+
+The window manager and the rest of the console keep text case: Scratch's font
+lookup used to be case-insensitive and always drew the uppercase glyph, and
+style markers such as `{u}` matched `{U}`. The pen now indexes glyphs by ASCII
+code and compares style markers by code, so commands and page text read back
+exactly as typed.
+
+The browser reserves many Ctrl shortcuts (Ctrl+R reloads the page, Ctrl+Q
+quits the browser), so the window manager uses function keys instead. Browse
+retries a blocked fetch through the local proxy; start the proxy and the
+terminal bridge first if either pane reports that it is offline.
 
 ## Image viewer
 
@@ -989,6 +1123,16 @@ sh /bin/sysinfo
 trace        # syscall tracing on; every read/write/fork/kill is logged
 panic "init died"
 ```
+
+### System UI: `sys`
+
+The scrollbar is a system feature, not part of browse: `sys scrollbar off`
+hides the track in the right margin (and browse stops treating that margin as a
+drag target), `sys scrollbar on` brings it back. The setting is saved in
+`/etc/antknl.conf` as `scrollbar=0|1`, so it survives a reboot; apps that draw a
+list may hide it for their own screen without changing the saved value. The
+thumb is drawn flipped: position 0 (the newest line, or the first row of an app
+list) is at the **bottom** of the track, and scrolling back in time moves it up.
 
 ## Limits
 

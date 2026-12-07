@@ -1,0 +1,266 @@
+# Network
+# source: https://rotur.dev/docs/api/network
+
+API Reference
+Apps & Platform
+Network
+Network
+
+Public numbers about Rotur, standing, reports and policies.
+
+All
+GET
+POST
+Collapse all
+Status & policies
+6
+GET
+/v3/age-requirement
+The minimum age where the request comes from
+Public
+https://api.rotur.dev
+/v3/age-requirement
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/age-requirement
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/age-requirement"
+Try request
+GET
+/v3/legal
+Which policy versions apply
+Public
+https://api.rotur.dev
+/v3/legal
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/legal
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/legal"
+Try request
+POST
+/v3/reports
+Report someone or something to Rotur
+reports:create
+https://api.rotur.dev
+/v3/reports
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+reports:create
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/reports, POST /report
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/reports" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/standing
+Someone's standing, by ?username=
+Public
+https://api.rotur.dev
+/v3/standing
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/standing, GET /get_standing
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/standing"
+Try request
+GET
+/v3/status
+Whether the API is up
+Public
+https://api.rotur.dev
+/v3/status
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/status, GET /status
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/status"
+Try request
+GET
+/v3/supporters
+People who support Rotur
+Public
+https://api.rotur.dev
+/v3/supporters
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/supporters, GET /supporters
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/supporters"
+Try request
+Network stats
+6
+GET
+/v3/stats/economy
+The credit economy: supply and what a credit is worth
+Public
+https://api.rotur.dev
+/v3/stats/economy
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/economy, GET /stats/economy
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/economy"
+Try request
+GET
+/v3/stats/followers
+The most followed accounts
+Public
+https://api.rotur.dev
+/v3/stats/followers
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/followers, GET /stats/followers
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/followers"
+Try request
+GET
+/v3/stats/most-gained
+Who gained the most credits lately
+Public
+https://api.rotur.dev
+/v3/stats/most-gained
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/most-gained, GET /stats/most_gained
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/most-gained"
+Try request
+GET
+/v3/stats/posts
+Claw numbers
+Public
+https://api.rotur.dev
+/v3/stats/posts
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/posts, GET /stats/posts
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/posts"
+Try request
+GET
+/v3/stats/systems
+Accounts per system
+Public
+https://api.rotur.dev
+/v3/stats/systems
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/systems, GET /stats/systems
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/systems"
+Try request
+GET
+/v3/stats/users
+Account numbers
+Public
+https://api.rotur.dev
+/v3/stats/users
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/stats/users, GET /stats/users
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/stats/users"
+Try request
+Previous
+Storage
+Next
+Systems
+Edit this page on Git

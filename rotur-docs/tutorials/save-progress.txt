@@ -1,0 +1,94 @@
+# Save progress
+# source: https://rotur.dev/docs/tutorials/save-progress
+
+Guides
+Tutorials
+Save progress
+Save progress
+
+Keep a game's level and settings on someone's Rotur account, so they follow them to any device. Storage, its limits, and what to do when it's full.
+
+Storage is small key-value bags on the person's account: one bag per ID you choose, holding whatever JSON you put in it. Someone signs in on a laptop, plays three levels, opens your game on a phone, and carries on. No database of your own, no account system of your own.
+
+You need sign-in first: the quickstart or know who is calling.
+
+1. Pick the bag
+
+The bag's ID is yours, so put your app in it: sketchpad-saves rather than saves. Someone's account can hold bags from many apps, and a generic name is a collision waiting to happen.
+
+SDK
+const BAG = "sketchpad-saves";
+
+await rotur.storage.set(BAG, "level", 3);
+const level = await rotur.storage.getKey(BAG, "level");
+
+The same two calls over HTTP, for a server or a script:
+
+curl
+curl -X PUT https://api.rotur.dev/v3/storage/sketchpad-saves -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"key": "level", "value": 3}'
+
+curl https://api.rotur.dev/v3/storage/sketchpad-saves -H "Authorization: Bearer $TOKEN"
+# { "id": "sketchpad-saves", "data": { "level": 3 } }
+2. Keep one object per thing
+
+A bag holds keys, and each key holds a value. Two writes don't merge: the second replaces the key. So save a whole save file under one key, and you never have to think about it:
+
+SDK
+const save = { level: 3, coins: 12, unlocked: ["hat", "boots"] };
+await rotur.storage.set(BAG, "save", save);
+const loaded = await rotur.storage.getKey(BAG, "save");
+
+Storage is not a database: there's no query and no ordering. Reading a bag gives you every key in it, so keep the keys few and the values small.
+
+3. Ask before you write
+
+Writing needs storage:manage. You don't list permissions up front: the SDK asks the first time a call needs one, and remembers the answer. If the person says no, the call fails and you should keep playing without saving:
+
+SDK
+try {
+  await rotur.storage.set(BAG, "save", save);
+  saved.hidden = false;
+} catch (err) {
+  saved.textContent = "Not saved to your account";
+}
+
+Don't block the game on a save. Some people would rather not hand over their storage, and a score that's lost is a smaller problem than a game that won't start.
+
+4. Stay under the limit
+SDK
+const { usage, max } = await rotur.storage.usage();
+console.log(`${usage} of ${max}`);
+
+Files and storage share one allowance with everything else on the account, including what Rotur's own apps keep, and its size depends on their membership. It is not big. Compress or summarise before you write: a level list of 200 entries can be 200 numbers and a name.
+
+When a write doesn't fit you get an error rather than a silent trim, so keep the old save:
+
+SDK
+async function saveGame(state) {
+  try {
+    await rotur.storage.set(BAG, "save", state);
+  } catch (err) {
+    // Out of space, or offline. Keep the old save and tell them.
+    console.warn("couldn't save", err);
+  }
+}
+5. Take it with you
+
+The starting point of a save is up to you, so read defensively: a save written by the previous version of your game has fewer keys than this one expects.
+
+SDK
+const saved = (await rotur.storage.getKey(BAG, "save")) ?? {};
+const state = { level: 1, coins: 0, unlocked: [], ...saved };
+
+That one spread is the whole of a version upgrade: unknown keys are ignored, missing ones get a default, and a person who never played starts at level 1.
+
+What storage isn't for
+Not for other people's data. A bag belongs to whoever is signed in: your server can't read someone else's save unless they send it to you.
+Not for a public leaderboard. That's know who is calling, with a database you choose.
+Not for files. Big things, and anything the person should see in their own file manager, go in their files, under files:app if you only need your own folder.
+Previous
+Know who is calling
+Next
+A Claw bot
+Edit this page on Git

@@ -1,0 +1,46 @@
+# The SDK
+# source: https://rotur.dev/docs/sdk
+
+SDK
+JavaScript SDK
+The SDK
+
+The JavaScript SDK signs people in, calls your server with proof of who they are, and wraps the whole Rotur API.
+
+rotur-sdk is Rotur's JavaScript client, for the browser and for Node.js, Deno, Bun and Workers.
+
+npm
+script tag
+npm install rotur-sdk
+
+It has three entry points:
+
+Import	For
+rotur-sdk	The browser: Rotur, sign-in, the API, payments
+rotur-sdk/server	Your server: roturSession, verifyValidator, RoturApp, verifyWebhook
+rotur-sdk/preact	Shared Preact components for badges and companions
+The client
+SDK
+import { Rotur } from "rotur-sdk";
+
+const rotur = new Rotur({ app: "app_0123456789abcdef" }); // Sign in with Rotur
+// or new Rotur()                  then rotur.login({ requires }) for an account token
+// or new Rotur({ token: "…" })    with a token you already have
+
+Once signed in, each part of the API is a namespace on rotur:
+
+Namespace	Covers	Page
+me, profiles, avatars	Your account and other people's profiles	Account
+posts, friends, following, notifications	Claw and people	Social
+gifts, cosmetics, keys	Credits and things to buy	Economy
+groups	Communities	Groups
+validators, link, tokens, files, storage, signing, push, status, socket	Everything else	Validators, Files and storage, Signing, Push, Realtime
+beam	Device-to-device file transfer	Beam
+
+Methods need the permissions their routes need. With new Rotur({ app }) the SDK asks for them as they're needed; see Permissions.
+
+Previous
+Migrate from systems
+Next
+Account
+Edit this page on Git

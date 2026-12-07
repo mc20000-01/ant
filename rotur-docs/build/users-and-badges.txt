@@ -1,0 +1,67 @@
+# Users and badges
+# source: https://rotur.dev/docs/build/users-and-badges
+
+Guides
+Running an app
+Users and badges
+Users and badges
+
+Who counts as your app's user, what Rotur tells you about them, and the badges you can give them.
+
+Your users
+
+Someone becomes your user when they sign in with Rotur and your app gets a token, or when they created their Rotur account through your app. Rotur keeps when they joined and when they last used your app, and nothing else.
+
+curl
+curl "https://api.rotur.dev/v3/apps/$APP/users?q=ki&limit=50" -u "$APP:$ROTUR_APP_SECRET"
+{
+  "users": [{ "id": "7ebdf483-…", "username": "kit", "avatar": "https://avatars.rotur.dev/…", "joined_at": 1790000000000, "last_used_at": 1790086400000 }],
+  "total": 42,
+  "offset": 0
+}
+
+limit is up to 100. Your team never sees anyone's age, date of birth, email, sign-in history or standing.
+
+People see the apps they use at rotur.dev/account/apps, and can leave yours there. Rotur then revokes their tokens and sends your webhook a user.left.
+
+Apps can also check which Rotur plan a user is on, to give members their perks: GET /v3/apps/<app>/users/<user>/plan.
+
+Your team sees how many people sign up, leave and use your app each day, with its requests and payments, on the app's Insights page in the developer workspace. It shows counts, never who, and a day with 1 to 4 people shows as "Fewer than 5". The numbers are also at GET /v3/apps/:app/insights.
+
+The represented app badge
+
+Anyone who uses your app can represent it: your app badge, app:<your slug>, with your name and icon and "Represents your app", shows on their profile. People represent one app at a time, from the app's page in their Connected apps. Accounts made through your app represent it until they choose another one or none. Signing in alone doesn't put your badge on anyone's profile.
+
+Your own badges
+
+Define up to 100 levelled badges, on your app's Badges page or with the API. Someone reaches a level when their progress reaches its threshold; their profile shows the highest.
+
+{
+  "id": "drawings",
+  "label": "Drawings",
+  "unit": "drawings",
+  "tiers": [
+    { "threshold": 1, "name": "Sketcher", "color": "#4ade80", "glyph": "…", "description": "Made {value} {unit}" },
+    { "threshold": 25, "name": "Artist", "glyph": "…", "description": "Made {value} {unit}" }
+  ]
+}
+Field	Rules
+id	1 to 40 lowercase letters, numbers, _ and -
+label	1 to 80 characters
+tiers	1 to 50 levels, each with a different threshold. {value}, {level} and {unit} work in names and descriptions
+tiers[].glyph	An ICN glyph
+tiers[].color	Optional six-digit hex
+Give a badge
+SDK
+curl
+await app.badges.progress("drawings", "kit", { delta: 1 }); // or { progress: 25 }
+
+Send exactly one of progress (set it) or delta (add to it). Progress can't go below 0. Only your users can get your badges. DELETE on the same address takes it back.
+
+Your badges show in your app and on rotur.dev. On profiles they're named <prefix>:<badge id>, where the prefix is your slug.
+
+Previous
+The apps API
+Next
+Bans
+Edit this page on Git

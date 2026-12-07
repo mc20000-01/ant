@@ -1,0 +1,141 @@
+# Realtime
+# source: https://rotur.dev/docs/build/realtime
+
+Guides
+Data & live updates
+Realtime
+Realtime
+
+Presence, live status and rooms over Rotur's WebSocket.
+
+Rotur's status WebSocket keeps people's presence and live status up to date, and lets clients join rooms and message each other.
+
+SDK
+OSL
+const { user_id, username } = await rotur.connectSocket();
+
+rotur.socket.join(["lobby"]);
+rotur.socket.on("member_join", (msg) => console.log(`${msg.username} joined ${msg.room}`));
+rotur.socket.setStatus("Building something", "online");
+rotur.socket.setPlaying("My Game", { title: "Level 3", status: "In-game", url: "https://mygame.example" });
+
+The socket is at wss://api.rotur.dev/v3/status/ws. The SDK reconnects by itself and sends a heartbeat every 25 seconds. Setting a status or an activity needs status:update or account:profile.
+
+A signed-in socket shows the person as online on Rotur, so connect it while someone is signed in to your app, even if you never set a status. Tokens that can only read the public profile can't sign in to the socket.
+
+Activities
+
+An activity is the card under someone's status: the game they're in, the song that's playing. A connection puts one up with add_activity and takes it down with remove_activity. Activities are only set over the socket. PUT /v3/status/live doesn't take them.
+
+SDK
+rotur.socket.addActivity({
+  id: "my-game",
+  title: "Playing My Game",
+  status: "Level 3",
+  image: "https://mygame.example/icon.png",
+  url: "https://mygame.example",
+  start_time: Date.now(),
+});
+rotur.socket.removeActivity("my-game");
+
+// Shortcuts. The application's name is the activity's id.
+rotur.socket.setPlaying("My Game", { title: "Playing My Game", status: "Level 3" });
+rotur.socket.setMusic("My Player", { title: "Song", artist: "Artist", start: Date.now(), end: Date.now() + 180000 });
+{"cmd": "add_activity", "id": "my-game", "title": "Playing My Game", "status": "Level 3", "start_time": 1715054000000}
+{"cmd": "remove_activity", "id": "my-game"}
+
+The activity's fields sit next to cmd, not inside an object. Only id is required. You choose it, and sending the same id again replaces that activity. Times are in milliseconds.
+
+interface Activity {
+  id: string;
+  title: string;                      // "Playing My Game". Empty when it wasn't sent
+  application?: { id?: string; name: string; url?: string };
+  image?: string;                     // an http(s) or data: address
+  url?: string;                       // where the title links to
+  status?: string;                    // a line of detail
+  start_time?: number;                // counts up from here
+  media?: { title: string; artist?: string; album?: string; start: number; end: number };
+
+  // Discord-style rich presence, kept as sent
+  application_id?: string;
+  name?: string;
+  type?: number;                      // 0 playing, 1 streaming, 2 listening, 3 watching, 4 custom, 5 competing
+  created_at?: number;
+  timestamps?: { start?: number; end?: number };
+  details?: string;
+  state?: string;
+  emoji?: { name: string; id?: string; animated?: boolean };
+  party?: { id?: string; size?: number[] };
+  assets?: { large_image?: string; large_text?: string; small_image?: string; small_text?: string };
+  secrets?: { join?: string; spectate?: string; match?: string };
+  instance?: boolean;
+  flags?: number;
+  buttons?: Array<{ label: string; url?: string } | string>;
+  sync_id?: string;
+  session_id?: string;
+  platform?: string;
+}
+
+Fields Rotur doesn't know are kept and sent back as they came. Activity and ActivityMedia are exported from rotur-sdk.
+
+One connection can hold five activities. A sixth gets the error activity limit reached. An account's activities from all its connections are one list, keyed by id. They aren't saved: a connection's activities go when it closes, so keep the socket open for as long as the activity should show.
+
+add_activity has no answer when it works. When the account is in a room, its own connections get the status_update that everyone else in the room does. To check from outside, read GET /v3/status/live?name=. remove_activity answers activity not found when there's no activity with that id.
+
+A profile shows each activity as a card:
+
+On the card	Comes from
+Heading	title. With a type and a name (application.name or name) it reads "Playing My Game", "Listening to My Player" and so on instead
+Heading's link	url, or application.url
+Picture	image, or assets.large_image
+Badge on the picture	assets.small_image
+First line	details, or media.title
+Second line	state, media.artist or status
+Timer	Counts up from timestamps.start, media.start or start_time. With timestamps.end or media.end it's a progress bar
+Buttons	buttons, as links when they have a url
+Icon	type, or a title that starts with Playing, Watching, Streaming, Listening, Viewing, Reading, Editing, Writing or Drawing
+Watch people
+
+To keep a profile or a member list up to date, watch the people on it. You don't need to share a room with them. socket.watch() is in rotur-sdk 3.13 and later.
+
+SDK
+rotur.socket.watch(["kit", "mist"]);
+rotur.socket.on("status_update", (msg) => !msg.room && console.log(`${msg.username} is ${msg.presence}`));
+rotur.socket.on("profile_update", (msg) => console.log(`${msg.username} changed ${msg.key}`));
+{"cmd": "watch", "users": ["kit", "mist"]}
+{"cmd": "unwatch", "users": ["kit"]}
+
+users takes usernames or user IDs, and one connection can watch up to 100 people. Past that, Rotur answers with the error watch limit reached. Rotur answers watch_ok with each person as they are now (user_id, username, presence, status and activities). After that, status_update arrives when their presence, status or activities change, and profile_update when their picture, banner, overlay, display name, username or group does. Someone who is invisible looks offline.
+
+A status_update from watching has no room. One with a room comes from a room you share, and may leave out the status and activities that person keeps from rooms.
+
+You only hear about people whose presence you're allowed to see. Anyone else is left out of watch_ok, just as a name that doesn't exist is. Profile changes also need you to be allowed to see their profile. The SDK watches everyone again when it reconnects.
+
+Watch a gift
+
+A signed-in socket can follow a gift and hear when it's claimed, instead of asking again and again. The token needs gifts:view, and one connection can watch up to 20 gifts.
+
+{"cmd": "gift_subscribe", "gift_id": "<gift id>"}
+{"cmd": "gift_unsubscribe", "gift_id": "<gift id>"}
+
+Rotur answers gift_subscribed with the gift as it is now, then sends gift_update with event, gift_id and gift each time it's claimed, cancelled, expired or ready (a membership gift's card payment went through). You see the whole gift if you made or claimed it, and its public view otherwise.
+
+OSL
+*rotur.socket sock = client.socket()
+sock.on("gift_update", def(object msg) -> (
+  log msg["event"] ++ " " ++ msg["gift_id"]
+))
+if sock.start() (
+  sock.send({cmd: "gift_subscribe", gift_id: giftId})
+)
+Without the socket
+
+GET /v3/status/live?name=kit reads someone's live status, and PUT /v3/status/live sets yours. See Status.
+
+Presence is one of online, idle, dnd and offline.
+
+Previous
+Files and storage
+Next
+Push notifications
+Edit this page on Git

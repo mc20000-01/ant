@@ -1,0 +1,304 @@
+# Gifts
+# source: https://rotur.dev/docs/api/gifts
+
+API Reference
+Economy & Items
+Gifts
+Gifts
+
+Gift codes anyone can claim, who they're for, and the gifts waiting for you.
+
+A gift is a code worth some credits, a membership or an item. Making a credit gift costs 1% on top. It can last up to 7 days. Your app doesn't need gifts:create to give people gifts: start a gift request and they confirm it on rotur.dev, as with payments.
+
+All
+GET
+POST
+Collapse all
+POST
+/v3/gifts
+Make a gift, as {amount, note, expires_in_hrs}
+gifts:create
+https://api.rotur.dev
+/v3/gifts
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:create
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/gifts, POST /gifts/create
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/gifts" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{
+  "message": "Gift created successfully",
+  "id": "…",
+  "code": "Kx82…",
+  "amount": 500,
+  "tax": 5,
+  "total_paid": 505,
+  "expires_at": 1790172800000,
+  "claim_url": "https://rotur.dev/gift?code=Kx82…"
+}
+Try request
+GET
+/v3/gifts/:code
+A gift's amount, note and whether it's been claimed
+Public
+https://api.rotur.dev
+/v3/gifts/:code
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/gifts/:code, GET /gifts/:code
+
+PATH PARAMETERS
+code
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/gifts/:code"
+Try request
+POST
+/v3/gifts/cosmetic
+Create cosmetic gift
+gifts:create +1
+https://api.rotur.dev
+/v3/gifts/cosmetic
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+gifts:create
+cosmetics:gift
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/gifts/cosmetic
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/gifts/cosmetic" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/gifts/mine
+Gifts the account made
+gifts:view
+https://api.rotur.dev
+/v3/gifts/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:view
+
+Replaces: GET /v2/gifts/mine, GET /gifts/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/gifts/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/gifts/pending
+Get pending gifts
+gifts:view
+https://api.rotur.dev
+/v3/gifts/pending
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:view
+
+Replaces: GET /v2/gifts/pending
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/gifts/pending" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+EXAMPLE RESPONSE
+JSON
+{
+  "items": [
+    {
+      "id": "…",
+      "source": "link",
+      "kind": "credits",
+      "code": "Kx82…",
+      "claim_url": "https://rotur.dev/gift?code=Kx82…",
+      "amount": 10,
+      "note": "Happy birthday",
+      "from": { "username": "mist", "display_name": "Mist", "avatar": "https://avatars.rotur.dev/…" },
+      "created_at": 1790172800000,
+      "expires_at": 1790777600000
+    }
+  ],
+  "next_cursor": null
+}
+Try request
+GET
+/v3/gifts/received
+Get received gifts
+gifts:view
+https://api.rotur.dev
+/v3/gifts/received
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:view
+
+Replaces: GET /v2/gifts/received
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/gifts/received" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/gifts/:code/cancel
+Cancel a gift nobody has claimed, and get the credits back
+gifts:cancel
+https://api.rotur.dev
+/v3/gifts/:code/cancel
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:cancel
+
+Replaces: POST /v2/gifts/cancel/:id, POST /gifts/cancel/:id
+
+PATH PARAMETERS
+code
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/gifts/:code/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/gifts/:code/claim
+Claim a gift
+gifts:claim
+https://api.rotur.dev
+/v3/gifts/:code/claim
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:claim
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Not suspended
+
+Replaces: POST /v2/gifts/:code/claim, POST /gifts/claim/:code
+
+PATH PARAMETERS
+code
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/gifts/:code/claim" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/gifts/pending/:id/seen
+Mark pending gift seen
+gifts:view
+https://api.rotur.dev
+/v3/gifts/pending/:id/seen
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+gifts:view
+
+Replaces: POST /v2/gifts/pending/:id/seen
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/gifts/pending/:id/seen" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Pending gifts & invite rewards
+
+Making a gift can name who it's for, as for (a username): they're told when it can be claimed, and it waits for them under GET /v3/gifts/pending until they claim or dismiss it. The link still works for anyone.
+
+source is link for a gift code made for you, direct for an item sent straight to your account in the last 30 days, invite for a reward from invites in the last 30 days, pro_credits for Pro's monthly credits not yet seen from the last 30 days, 100 a paid month or a share of them for the part of a month left after an upgrade (kind is credits, amount is their total, and next_at is when the next ones are due, if known), and plus_week for the week of Plus given once to an account that was active on 10 or more days in a month and never had a plan (kind is subscription, period is week, and expires_at is when it ends). Both perks come from the rotur account and are in the account already. POST /v3/gifts/pending/:id/seen takes one off the list; a code stays claimable, and an invite reward is already in the account.
+
+An invite reward also has invite, saying why it was given and what it gave. reason is welcome for joining through someone's link (from is who invited you), friend for someone who joined through yours and now counts (from is them), milestone (from is you), or cosmetic for a milestone's item given after the milestone, when its art is published (from is you, and milestone is the one it belongs to). plan_ends_at is when the Plus it gave runs out, and plus_weeks_left how many more weeks of Plus invites can give this year.
+
+{
+  "id": "invite_…",
+  "source": "invite",
+  "kind": "subscription",
+  "amount": 0,
+  "tier": "Plus",
+  "from": { "username": "alex", "display_name": "Alex", "avatar": "https://avatars.rotur.dev/alex" },
+  "note": "",
+  "created_at": 1790172800000,
+  "invite": {
+    "reason": "friend",
+    "milestone": 0,
+    "plus_days": 7,
+    "credits": 0,
+    "cosmetics": [],
+    "plan_ends_at": 1790777600000,
+    "plus_weeks_left": 9
+  }
+}
+Previous
+Credits
+Next
+Cosmetics
+Edit this page on Git

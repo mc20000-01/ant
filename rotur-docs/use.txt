@@ -1,0 +1,28 @@
+# Use Rotur
+# source: https://rotur.dev/docs/use
+
+Use Rotur
+Start
+Use Rotur
+
+One Rotur account signs you in to every Rotur app. Here's how it works, and how to stay in control of it.
+
+Rotur is one account for a family of apps: Pounce for posts, originChats for chat, Notes, Photos, Mail and more. You sign up once, and every app knows who you are, with your name, picture, friends and credits coming with you.
+
+How it fits together
+You have one Rotur account. It lives at rotur.dev. Your profile is at rotur.dev/@yourname.
+Apps ask before they get anything. When an app wants to post for you or read your files, Rotur shows you exactly what it's asking for, and you choose.
+You can take it back. Every app you've let in is listed in your account, and you can remove any of them.
+Where to start
+You want to	Read
+Make an account	Create an account
+Sign in with a passkey, Google, GitHub or Discord	Sign in
+See which apps can use your account	Apps you use
+Get more from Rotur	Membership
+Block someone, or report something	Safety
+Set up Rotur for a child	Family
+Previous
+In MistWarp
+Next
+Create an account
+Edit this page on Git

@@ -1,0 +1,158 @@
+# Following
+# source: https://rotur.dev/docs/api/following
+
+API Reference
+Social & Claw
+Following
+Following
+
+Follow and unfollow, and follower counts.
+
+Following is one-way. Profiles carry follower and following counts; Rotur doesn't publish who follows whom. The one list there is, GET /v3/me/following, is the people the signed-in account follows, with following:view.
+
+All
+GET
+PUT
+DELETE
+Collapse all
+GET
+/v3/me/following
+The people the account follows, as a page
+following:view
+https://api.rotur.dev
+/v3/me/following
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+following:view
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/me/following
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/following" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v2/users/:username/followers
+How many people follow someone
+Public
+https://api.rotur.dev
+/v2/users/:username/followers
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+VERSION
+Legacy /v2 only
+
+Replaces: GET /followers
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v2/users/:username/followers"
+Try request
+GET
+/v2/users/:username/following
+How many people someone follows
+Public
+https://api.rotur.dev
+/v2/users/:username/following
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+VERSION
+Legacy /v2 only
+
+Replaces: GET /following
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v2/users/:username/following"
+Try request
+PUT
+/v3/users/:username/follow
+Follow someone
+following:follow
+https://api.rotur.dev
+/v3/users/:username/follow
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+following:follow
+RATE LIMIT
+20 a minute (60 with a token)
+STANDING
+Not suspended
+
+Replaces: PUT /v2/users/:username/follow, GET /follow
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/users/:username/follow" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "You are now following kit" }
+Try request
+DELETE
+/v3/users/:username/follow
+Unfollow them
+following:unfollow
+https://api.rotur.dev
+/v3/users/:username/follow
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+following:unfollow
+RATE LIMIT
+20 a minute (60 with a token)
+
+Replaces: DELETE /v2/users/:username/follow, GET /unfollow
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/users/:username/follow" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+Previous
+Friends
+Next
+Groups
+Edit this page on Git

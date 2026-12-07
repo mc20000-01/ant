@@ -1,0 +1,345 @@
+# Credits
+# source: https://rotur.dev/docs/api/credits
+
+API Reference
+Economy & Items
+Credits
+Credits
+
+Daily claims, transfers, earnings, escrow and bounties.
+
+To take payments in your app, use payment requests rather than spending someone's credits with their token: they approve each one, and your app needs no money permission.
+
+Daily claims reset at 00:00 UTC. GET /v3/me/credits/daily answers {"wait_time": <seconds>}, 0 when a claim is ready; a claim made earlier the same UTC day is refused with 429 and the seconds left. A successful claim also says when the next one is due.
+
+All
+GET
+POST
+Collapse all
+Daily, transfers & earnings
+4
+GET
+/v3/me/credits/daily
+Time until the account can claim again
+credits:daily
+https://api.rotur.dev
+/v3/me/credits/daily
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:daily
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/me/daily, GET /claim_time
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/credits/daily" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/me/credits/daily
+Claim the daily credits
+credits:daily
+https://api.rotur.dev
+/v3/me/credits/daily
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:daily
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/me/daily, GET /claim_daily
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/me/credits/daily" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/me/credits/earnings
+What the account has earned from sales
+credits:view
+https://api.rotur.dev
+/v3/me/credits/earnings
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:view
+
+Replaces: GET /v2/me/earnings
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/me/credits/earnings" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/me/credits/transfers
+Send credits to someone, as {to, amount, note}
+credits:transfer
+https://api.rotur.dev
+/v3/me/credits/transfers
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:transfer
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/me/transfers
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/me/credits/transfers" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+EXAMPLE RESPONSE
+JSON
+{ "message": "Transfer successful", "from": "kit", "to": "alice", "amount": 5, "debited": 5 }
+Try request
+Commerce & bounties
+7
+GET
+/v3/commerce/bounties
+Open bounties
+Public
+https://api.rotur.dev
+/v3/commerce/bounties
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/commerce/bounties
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/commerce/bounties"
+Try request
+POST
+/v3/commerce/bounties
+Put up a bounty
+credits:transfer
+https://api.rotur.dev
+/v3/commerce/bounties
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:transfer
+STANDING
+Good standing
+
+Replaces: POST /v2/commerce/bounties
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/commerce/bounties" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/commerce/payments
+Pay for something in an app
+credits:transfer
+https://api.rotur.dev
+/v3/commerce/payments
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:transfer
+STANDING
+Not suspended
+
+Replaces: POST /v2/commerce/payments
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/commerce/payments" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/commerce/bounties/:id/award
+Award a bounty
+credits:manage
+https://api.rotur.dev
+/v3/commerce/bounties/:id/award
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/commerce/bounties/:id/award
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/commerce/bounties/:id/award" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/commerce/bounties/:id/cancel
+Cancel a bounty
+credits:manage
+https://api.rotur.dev
+/v3/commerce/bounties/:id/cancel
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/commerce/bounties/:id/cancel
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/commerce/bounties/:id/cancel" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/commerce/payments/:id/resolve
+Resolve partial payment
+credits:manage
+https://api.rotur.dev
+/v3/commerce/payments/:id/resolve
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/commerce/payments/:id/resolve
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/commerce/payments/:id/resolve" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/commerce/payments/:id/verify
+Check a payment was made
+Public
+https://api.rotur.dev
+/v3/commerce/payments/:id/verify
+Link
+Source
+AUTH
+Public
+
+Replaces: GET /v2/commerce/payments/:id/verify
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/commerce/payments/:id/verify"
+Try request
+Escrow
+2
+POST
+/v3/devfund/escrow/release
+Release credits held in escrow
+credits:manage
+https://api.rotur.dev
+/v3/devfund/escrow/release
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:manage
+
+Replaces: POST /v2/devfund/escrow/release, POST /devfund/escrow_release
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/devfund/escrow/release" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/devfund/escrow/transfer
+Hold credits in escrow
+credits:transfer
+https://api.rotur.dev
+/v3/devfund/escrow/transfer
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+credits:transfer
+
+Replaces: POST /v2/devfund/escrow/transfer, POST /devfund/escrow_transfer
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/devfund/escrow/transfer" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+Previous
+Emojis
+Next
+Gifts
+Edit this page on Git

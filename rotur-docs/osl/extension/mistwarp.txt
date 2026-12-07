@@ -1,0 +1,45 @@
+# In MistWarp
+# source: https://rotur.dev/docs/osl/extension/mistwarp
+
+OSL
+Rotur extension
+In MistWarp
+In MistWarp
+
+MistWarp's built-in Rotur blocks, and the permission each one needs.
+
+MistWarp has Rotur built in. The editor signs people in, and each project asks for the permissions its blocks use. Blocks are split into eight extensions:
+
+Extension	Has
+Rotur Account	Who's signed in, permissions, account info, profiles, notifications
+Rotur Social	Posts, feeds, likes, replies, following, friends
+Rotur Status	Status, presence, and showing what you're playing
+Rotur Economy	Gifts and economy stats
+Rotur Keys	Keys, and project storage
+Rotur Shop	Items and cosmetics
+Rotur Groups	Groups, members, roles, events, products
+Rotur Files	The account's files
+Permissions
+
+Blocks that act for the person ask for a permission the first time they run, and some ask again before doing something that can't be undone, like deleting a post. You can check and ask ahead:
+
+Block	
+(permissions I have)	
+<does my login allow [posts:create]?>	
+ask to allow [account:view, posts:create]	Asks for several at once
+
+Each block's permission matches the API route it calls, for example make a post saying [] needs posts:create.
+
+Project storage
+
+Rotur Keys keeps data for your project on the person's account: save [] to project storage as [], (project storage []), <project storage has []?>, delete [] from project storage and (all project storage keys). They need storage:view, storage:manage and storage:delete.
+
+Spending
+
+Projects can't spend credits through MistWarp. Blocks that used to (sending credits, buying keys and items, tipping groups) are still there so old projects load, but do nothing. MistWarp's own payments go through Rotur payment requests, which the person approves.
+
+Previous
+Credits, keys and badges
+Next
+Use Rotur
+Edit this page on Git

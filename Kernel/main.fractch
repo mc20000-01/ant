@@ -1734,16 +1734,21 @@ def @sh_dispatch() {
     case "kbdlog" { @cmd_kbdlog(); }
     case "keys" { @cmd_keys(); }
     case "cfg" { @cmd_cfg(); }
+    case "sys" { @cmd_sys(); }
     case "topbar" { @cmd_topbar(); }
     case "bar" { @cmd_topbar(); }
     case "dbcopy" { @cmd_dbcopy(); }
     case "sel" { @cmd_sel(); }
     case "term" { @cmd_term(); }
+    case "services" { @cmd_services(); }
     case "python" { @cmd_py(); }
     case "py" { @cmd_py(); }
     case "js" { @cmd_js(); }
     case "git" { @cmd_git(); }
     case "browse" { @cmd_browse(); }
+    case "rotur" { @cmd_rotur(); }
+    case "termenter" { @cmd_termenter(); }
+    case "wm" { @cmd_termenter(); }
     case "img" { @cmd_img(); }
     case "button" { @cmd_button(); }
     case "image" { @cmd_img(); }
@@ -3659,14 +3664,18 @@ def @help_reset() {
   @help_add("kbdlog", "dump the keyboard debug log");
   @help_add("keys", "key history: last key, keys down, recent keys");
   @help_add("cfg", "show or change settings (theme font tight wrap syntax osk quiet morelog css topbar)");
+  @help_add("sys", "system UI features: sys scrollbar on|off (apps may hide it)");
   @help_add("topbar", "top bar: topbar on|off (clock, battery, url, app data, close box)");
   @help_add("dbcopy", "copy the whole dbout report to the clipboard as ANSI (+ /tmp/dbout.txt)");
   @help_add("sel", "selection state and mouse-to-cell mapping");
   @help_add("term", "run a shell command on the host through the terminal bridge");
+  @help_add("services", "check the local proxy (8787) and terminal bridge (3050)");
   @help_add("python", "run a .py file in the embedded Python");
   @help_add("js", "evaluate JavaScript");
   @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
   @help_add("browse", "text-mode web page: browse URL (v draws the page as an image)");
+  @help_add("rotur", "Rotur hub: docs, Claw, Sable, profile, apps and native MistWarp blocks");
+  @help_add("termenter", "window manager: host terminal, browse and Claw panes (F8 quits)");
   @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns); img --line URL puts it inline");
   @help_add("button", "add a custom on-screen-keyboard button: button LABEL [TOKEN] | button clear");
   @help_add("render", "real page in an iframe: render URL, render off");
@@ -4505,26 +4514,1228 @@ def @cmd_su() {
   @emitln("su: now " ++ name);
 }
 
+/* ------------------------------------------------------------------ rotur */
+
+/* The rotur app is one full-screen view with a list/detail split. Network and
+   WebSocket work happens in extensions/rotur.js, which returns pipe-separated
+   records; these helpers only format and paginate them. */
+
+def @rotur_conf_read() {
+  local ino = @fs_resolve(1, "/etc/rotur.conf");
+  local i = 1;
+  local ln = "";
+  local at = 0;
+  rotur_tok = "";
+  rotur_user = "";
+  if ino == 0 { return; }
+  @split_lines(@fs_read(ino), "tmp_list");
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    at = @idx(ln, "=");
+    if at > 1 {
+      if @substr(ln, 1, at - 1) == "token" { rotur_tok = @substr(ln, at + 1, length(ln)); }
+      if @substr(ln, 1, at - 1) == "user" { rotur_user = @substr(ln, at + 1, length(ln)); }
+    }
+    i += 1;
+  }
+}
+
+def @rotur_conf_save() {
+  local ino = @fs_resolve(1, "/etc/rotur.conf");
+  if ino == 0 {
+    @fs_mkdir("/etc");
+    ino = @fs_mkfile("/etc/rotur.conf");
+  }
+  if ino == 0 { return 0; }
+  @fs_write(ino, "token=" ++ rotur_tok ++ "\nuser=" ++ rotur_user ++ "\n", 0);
+  disk_vfs = "";
+  @disk_sync();
+  return 1;
+}
+
+def @rotur_addrow(p_text, p_kind, p_arg) {
+  append(rotur_rows, p_text);
+  append(rotur_akind, p_kind);
+  append(rotur_aarg, p_arg);
+}
+
+/* Native Rotur blocks return compact JSON for the list-shaped answers. Keep a
+   whole answer on one console row: labels stay aligned and the page does not
+   grow a wrapped wall of text. */
+def @rotur_snip(p_text) {
+  local s = " " ++ p_text;
+  if length(s) <= 1 { return "(empty)"; }
+  if length(s) > tty_cols - 12 { s = @substr(s, 1, tty_cols - 12); }
+  return s;
+}
+
+def @rotur_addbody(p_text) {
+  local s = "" ++ p_text;
+  local w = tty_cols;
+  if w < 8 { w = 8; }
+  if length(s) == 0 { append(rotur_body, ""); return; }
+  until length(s) == 0 {
+    append(rotur_body, @substr(s, 1, w));
+    s = @substr(s, w + 1, length(s));
+  }
+}
+
+def @rotur_bodytext(p_text) {
+  local i = 1;
+  @split_lines(p_text, "tmp_list");
+  until i > tmp_list.length {
+    @rotur_addbody(item(tmp_list, i));
+    i += 1;
+  }
+  if rotur_body.length == 0 { append(rotur_body, ""); }
+}
+
+def @rotur_fail(p_msg) {
+  local m = "" ++ p_msg;
+  clear(rotur_rows);
+  clear(rotur_akind);
+  clear(rotur_aarg);
+  clear(rotur_body);
+  if @starts(m, "error|") { m = @substr(m, 7, length(m)); }
+  rotur_note = m;
+  @rotur_addbody(m);
+}
+
+def @rotur_reset(p_title) {
+  clear(rotur_rows);
+  clear(rotur_akind);
+  clear(rotur_aarg);
+  clear(rotur_body);
+  rotur_note = "";
+  rotur_title = p_title;
+  rotur_sel = 1;
+  rotur_top = 1;
+  rotur_b_top = 1;
+}
+
+def @rotur_select_first() {
+  rotur_sel = 1;
+  until rotur_sel > rotur_akind.length || item(rotur_akind, rotur_sel) != "" {
+    rotur_sel += 1;
+  }
+  if rotur_sel > rotur_akind.length { rotur_sel = 1; }
+}
+
+def @rotur_build(p_page, p_arg) {
+  local out = "";
+  local i = 1;
+  local ln = "";
+  local k = "";
+  local a = "";
+  local b = "";
+  local c = "";
+  local n = 0;
+  local prov = "";
+  rotur_page = p_page;
+  rotur_page_arg = p_arg;
+  @rotur_reset("rotur");
+  if p_page == "home" {
+    rotur_title = "rotur";
+    @rotur_addrow("Documentation: every pulled rotur.dev page", "docs", "");
+    @rotur_addrow("Claw: the public post feed", "claw", "");
+    @rotur_addrow("Sable: threads and messages (token)", "sable", "");
+    @rotur_addrow("Notebook: files and notes (token)", "notebook", "");
+    @rotur_addrow("Reminders: your reminders (token)", "reminders", "");
+    @rotur_addrow("Profile: public user lookup", "profile", "");
+    @rotur_addrow("Apps: the official Rotur directory", "apps", "");
+    @rotur_addrow("Native: MistWarp's built-in Rotur blocks", "native", "");
+    @rotur_addrow("", "", "");
+    if length(rotur_user) > 0 {
+      @rotur_addrow("account: " ++ rotur_user ++ "   (rotur logout to sign out)", "", "");
+    } else {
+      @rotur_addrow("account: not signed in   (rotur login TOKEN)", "", "");
+    }
+    if rotur.loggedIn() {
+      @rotur_addrow("MistWarp native: @" ++ rotur.myUsername(), "", "");
+    } else {
+      @rotur_addrow("MistWarp native: not signed in (rotur native)", "", "");
+    }
+    @rotur_addrow("sys scrollbar " ++ sys_scrollbar ++ "  (sys scrollbar on|off)", "", "");
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "docs" {
+    rotur_title = "rotur docs";
+    out = antrotur.docs();
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "doc" {
+        a = item(acct_f, 2);
+        b = item(acct_f, 3);
+        c = item(acct_f, 4);
+        if length(p_arg) == 0 || contains(@lc(b), @lc(p_arg)) || contains(@lc(a), @lc(p_arg)) {
+          @rotur_addrow(b ++ "   " ++ a, "doc", c);
+        }
+      }
+      i += 1;
+    }
+    if rotur_rows.length == 0 { @rotur_fail("no doc page matches " ++ p_arg); return; }
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "doc" {
+    rotur_title = p_arg;
+    out = antrotur.doc(FILE: p_arg);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @rotur_bodytext(out);
+    return;
+  }
+  if p_page == "claw" {
+    rotur_title = "claw feed";
+    out = antrotur.feed(N: 30);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @rotur_addrow("PUBLIC FEED  newest first", "", "");
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "post" {
+        @rotur_addrow(item(acct_f, 4) ++ "  @" ++ item(acct_f, 3) ++ "  " ++ item(acct_f, 5) ++ "   " ++ item(acct_f, 8), "post", item(acct_f, 2));
+      }
+      i += 1;
+    }
+    if rotur_rows.length <= 1 { @rotur_fail("the feed is empty"); return; }
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "post" {
+    rotur_title = "post " ++ p_arg;
+    out = antrotur.post(ID: p_arg);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      @rotur_addbody(@substr(@padr(item(acct_f, 1), 8), 1, 8) ++ "  " ++ item(acct_f, 2));
+      i += 1;
+    }
+    return;
+  }
+  if p_page == "apps" {
+    rotur_title = "rotur apps";
+    out = antrotur.apps();
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @rotur_addrow("OFFICIAL DIRECTORY", "", "");
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "app" {
+        a = item(acct_f, 2);
+        b = item(acct_f, 3);
+        c = item(acct_f, 4);
+        @rotur_addrow(b ++ "   " ++ a ++ "   " ++ c, "app", b ++ "\n" ++ a ++ "\n" ++ c ++ "\n" ++ item(acct_f, 5) ++ "\n" ++ item(acct_f, 6));
+      }
+      i += 1;
+    }
+    if rotur_rows.length <= 1 { @rotur_fail("the directory is empty"); return; }
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "app" {
+    rotur_title = "app";
+    @split_lines(p_arg, "tmp_list");
+    i = 1;
+    until i > tmp_list.length {
+      if i == 1 { @rotur_addbody("name     " ++ item(tmp_list, i)); }
+      if i == 2 { @rotur_addbody("slug     " ++ item(tmp_list, i)); }
+      if i == 3 { @rotur_addbody("website  " ++ item(tmp_list, i)); }
+      if i == 4 { @rotur_addbody("scopes   " ++ item(tmp_list, i)); }
+      if i == 5 { @rotur_addbody("about    " ++ item(tmp_list, i)); }
+      i += 1;
+    }
+    @rotur_addbody("");
+    @rotur_addbody("o renders the website, b goes back");
+    return;
+  }
+  if p_page == "native" {
+    rotur_title = "native rotur";
+    if !rotur.loggedIn() {
+      @rotur_addbody("MistWarp Rotur session: not signed in");
+      @rotur_addbody("Sign in to MistWarp, then reopen this page.");
+      @rotur_addbody("Token pages still work: rotur login TOKEN");
+      return;
+    }
+    a = rotur.myUsername();
+    @rotur_addbody("session  @" ++ a ++ "  id " ++ rotur.myId());
+    @rotur_addbody("auth     " ++ rotur.checkAuth());
+    if length(a) == 0 { a = "flufi"; }
+    @rotur_addbody("status   " ++ roturStatus.statusOf(USER: a) ++ " / " ++ roturStatus.presenceOf(USER: a));
+    @rotur_addbody("social   " ++ roturSocial.followerCount(USER: a) ++ " followers  " ++ roturSocial.followingCount(USER: a) ++ " following");
+    @rotur_addbody("exists   " ++ rotur.userExists(USER: a) ++ "   banned " ++ rotur.isBanned(USER: a));
+    @rotur_addbody("standing " ++ rotur.standingOf(USER: a));
+    @rotur_addbody("avatar   " ++ rotur.avatarOf(USER: a));
+    @rotur_addbody("");
+    @rotur_addbody("shop     " ++ @rotur_snip(roturShop.itemsForSale()));
+    @rotur_addbody("files    " ++ @rotur_snip(roturFiles.storageUsage()));
+    @rotur_addbody("keys     " ++ @rotur_snip(roturKeys.allDataKeys()));
+    @rotur_addbody("economy  " ++ @rotur_snip(roturEconomy.economyStats()));
+    return;
+  }
+  if p_page == "profile" {
+    a = p_arg;
+    if length(a) == 0 { a = rotur_user; }
+    if length(a) == 0 { @rotur_fail("usage: rotur profile USER"); return; }
+    rotur_title = "@" ++ a;
+    out = antrotur.user(NAME: a);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      @rotur_addbody(@padr(item(acct_f, 1), 10) ++ " " ++ item(acct_f, 2));
+      i += 1;
+    }
+    if rotur.loggedIn() {
+      @rotur_addbody("");
+      @rotur_addbody("native    " ++ roturStatus.statusOf(USER: a) ++ " / " ++ roturStatus.presenceOf(USER: a));
+      @rotur_addbody("social    " ++ roturSocial.followerCount(USER: a) ++ " followers  " ++ roturSocial.followingCount(USER: a) ++ " following");
+    }
+    return;
+  }
+  if p_page == "sable" {
+    rotur_title = "sable";
+    if length(rotur_tok) == 0 { @rotur_fail("no token: rotur login TOKEN"); return; }
+    out = antrotur.sable(MODE: "threads", THREAD: "", TEXT: "", TOKEN: rotur_tok);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @rotur_addrow("THREADS", "", "");
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "thread" {
+        @rotur_addrow("#" ++ item(acct_f, 2) ++ "  " ++ item(acct_f, 3) ++ "   " ++ item(acct_f, 5) ++ " " ++ item(acct_f, 6), "thread", item(acct_f, 2));
+      }
+      i += 1;
+    }
+    if rotur_rows.length <= 1 { @rotur_fail("no threads"); return; }
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "thread" {
+    rotur_title = "sable #" ++ p_arg;
+    out = antrotur.sable(MODE: "read", THREAD: p_arg, TEXT: "", TOKEN: rotur_tok);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "msg" {
+        @rotur_addbody(item(acct_f, 2) ++ "  " ++ item(acct_f, 3) ++ "  " ++ item(acct_f, 4));
+      }
+      i += 1;
+    }
+    @rotur_addbody("");
+    @rotur_addbody("send: rotur send " ++ p_arg ++ " TEXT");
+    return;
+  }
+  if p_page == "notebook" {
+    rotur_title = "notebook";
+    if length(rotur_tok) == 0 { @rotur_fail("no token: rotur login TOKEN"); return; }
+    out = antrotur.workspace(KIND: "notebook", PATH: p_arg, TOKEN: rotur_tok);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    prov = p_arg;
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "path" { prov = item(acct_f, 2); }
+      if item(acct_f, 1) == "entry" {
+        a = item(acct_f, 3);
+        b = a;
+        if length(prov) > 0 { b = prov ++ "/" ++ a; }
+        if item(acct_f, 2) == "dir" {
+          @rotur_addrow(a ++ "/", "notedir", b);
+        } else {
+          @rotur_addrow(a, "note", b);
+        }
+      }
+      i += 1;
+    }
+    if rotur_rows.length == 0 { @rotur_fail("notebook " ++ prov ++ ": empty or not available"); return; }
+    @rotur_select_first();
+    return;
+  }
+  if p_page == "note" {
+    rotur_title = p_arg;
+    out = antrotur.workspace(KIND: "note", PATH: p_arg, TOKEN: rotur_tok);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "line" { @rotur_addbody(item(acct_f, 2)); }
+      if item(acct_f, 1) == "file" { rotur_title = item(acct_f, 2); }
+      i += 1;
+    }
+    return;
+  }
+  if p_page == "reminders" {
+    rotur_title = "reminders";
+    if length(rotur_tok) == 0 { @rotur_fail("no token: rotur login TOKEN"); return; }
+    out = antrotur.workspace(KIND: "reminders", PATH: "", TOKEN: rotur_tok);
+    if @starts(out, "error|") { @rotur_fail(out); return; }
+    @split_lines(out, "tmp_list");
+    until i > tmp_list.length {
+      ln = item(tmp_list, i);
+      @split_ch(ln, "|");
+      if item(acct_f, 1) == "reminder" { @rotur_addbody("- " ++ item(acct_f, 2)); }
+      i += 1;
+    }
+    if rotur_body.length == 0 { @rotur_fail("no reminders"); }
+    return;
+  }
+  @rotur_fail("rotur: unknown page " ++ p_page);
+}
+
+def @rotur_win() {
+  local h = tty_rows - 4;
+  if h < 2 { h = 2; }
+  return h;
+}
+
+def @rotur_draw() {
+  local i = 1;
+  local n = 1;
+  local win = @rotur_win();
+  local pre = "";
+  local kind = "";
+  local row = "";
+  local limit = 1;
+  @tty_clear_soft();
+  @emitln("{5}" ++ rotur_title);
+  if length(rotur_note) > 0 { @emitln("{2}" ++ @substr(rotur_note, 1, tty_cols - 1)); } else { @emitln("{6}" ++ rotur_page); }
+  if rotur_body.length > 0 {
+    if rotur_b_top < 1 { rotur_b_top = 1; }
+    limit = rotur_b_top + win - 1;
+    if limit > rotur_body.length { limit = rotur_body.length; }
+    i = rotur_b_top;
+    until i > limit {
+      @emitln(item(rotur_body, i));
+      i += 1;
+    }
+    sb_on = 1;
+    sb_total = rotur_body.length;
+    sb_rows = win;
+    sb_off = rotur_b_top - 1;
+  } else {
+    if rotur_top < 1 { rotur_top = 1; }
+    if rotur_top > rotur_sel { rotur_top = rotur_sel; }
+    if rotur_sel > rotur_top + win - 1 { rotur_top = rotur_sel - win + 1; }
+    limit = rotur_top + win - 1;
+    if limit > rotur_rows.length { limit = rotur_rows.length; }
+    i = rotur_top;
+    until i > limit {
+      kind = item(rotur_akind, i);
+      row = item(rotur_rows, i);
+      /* One list entry is one screen row: a wrapped line would push the
+         footer off the grid and desync the scrollbar. */
+      if length(row) > tty_cols - 8 { row = @substr(row, 1, tty_cols - 8); }
+      if kind == "" {
+        pre = "    ";
+        @emitln(pre ++ row);
+      } else {
+        pre = "[" ++ @padl(n, 2) ++ "]";
+        n += 1;
+        if i == rotur_sel { @emitln("{5}> " ++ pre ++ " " ++ row ++ "{1}"); }
+        else { @emitln("  " ++ pre ++ " " ++ row); }
+      }
+      i += 1;
+    }
+    sb_on = 1;
+    sb_total = rotur_rows.length;
+    sb_rows = win;
+    sb_off = rotur_top - 1;
+  }
+  @emitln("{6}up/down move   enter open   b back   q quit{1}");
+}
+
+def @rotur_move(p_d) {
+  local d = p_d;
+  local i = rotur_sel;
+  if rotur_body.length > 0 {
+    rotur_b_top += d;
+    if rotur_b_top < 1 { rotur_b_top = 1; }
+    if rotur_b_top > rotur_body.length - @rotur_win() + 1 { rotur_b_top = rotur_body.length - @rotur_win() + 1; }
+    if rotur_b_top < 1 { rotur_b_top = 1; }
+    return;
+  }
+  if rotur_akind.length == 0 { return; }
+  if d > 0 {
+    until i >= rotur_akind.length { i += 1; if i <= rotur_akind.length && item(rotur_akind, i) != "" { rotur_sel = i; return; } }
+    return;
+  }
+  until i <= 1 { i -= 1; if item(rotur_akind, i) != "" { rotur_sel = i; return; } }
+}
+
+def @rotur_activate() {
+  local kind = "";
+  local rarg = "";
+  if rotur_body.length > 0 { @rotur_move(@rotur_win()); return; }
+  if rotur_sel < 1 || rotur_sel > rotur_akind.length { return; }
+  kind = item(rotur_akind, rotur_sel);
+  rarg = item(rotur_aarg, rotur_sel);
+  if kind == "docs" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("docs", ""); return; }
+  if kind == "doc" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("doc", rarg); return; }
+  if kind == "claw" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("claw", ""); return; }
+  if kind == "post" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("post", rarg); return; }
+  if kind == "apps" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("apps", ""); return; }
+  if kind == "native" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("native", ""); return; }
+  if kind == "app" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("app", rarg); return; }
+  if kind == "profile" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("profile", ""); return; }
+  if kind == "sable" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("sable", ""); return; }
+  if kind == "thread" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("thread", rarg); return; }
+  if kind == "notebook" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("notebook", ""); return; }
+  if kind == "notedir" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("notebook", rarg); return; }
+  if kind == "note" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("note", rarg); return; }
+  if kind == "reminders" { append(rotur_back, rotur_page ++ "~" ++ rotur_page_arg); @rotur_build("reminders", ""); return; }
+}
+
+def @rotur_backpage() {
+  local s = "";
+  local at = 0;
+  local k = "";
+  if rotur_back.length == 0 { rotur_page = ""; return; }
+  s = item(rotur_back, rotur_back.length);
+  delete(rotur_back, rotur_back.length);
+  at = @idx(s, "~");
+  if at == 0 { @rotur_build("home", ""); return; }
+  k = @substr(s, 1, at - 1);
+  @rotur_build(k, @substr(s, at + 1, length(s)));
+}
+
+def @rotur_key(p_k) {
+  local k = p_k;
+  if length(k) == 0 { return; }
+  if k == "q" || k == "Escape" {
+    rotur_page = "";
+    return;
+  }
+  if k == "b" || k == "Backspace" {
+    @rotur_backpage();
+    return;
+  }
+  if k == "ArrowDown" || k == "j" { @rotur_move(1); return; }
+  if k == "ArrowUp" || k == "k" { @rotur_move(0 - 1); return; }
+  if k == "PageDown" || k == " " { @rotur_move(@rotur_win()); return; }
+  if k == "PageUp" { @rotur_move(0 - @rotur_win()); return; }
+  if k == "Home" { if rotur_body.length > 0 { rotur_b_top = 1; } else { rotur_sel = 1; @rotur_move(1); } return; }
+  if k == "End" { if rotur_body.length > 0 { rotur_b_top = rotur_body.length; } return; }
+  if k == "r" {
+    @rotur_build(rotur_page, rotur_page_arg);
+    return;
+  }
+  if k == "Enter" || k == "\n" { @rotur_activate(); return; }
+}
+
+def @rotur_loop() {
+  local k = "";
+  local i = 1;
+  clear(walk_held);
+  until i > kbd_names.length {
+    append(walk_held, 0);
+    i += 1;
+  }
+  clear(kbd_osk);
+  clear(kbd_dom);
+  walk_quit = 0;
+  @rotur_draw();
+  until rotur_page == "" || shell_running == 0 {
+    k = @walk_key();
+    if length(k) > 0 {
+      @rotur_key(k);
+      if rotur_page != "" { @rotur_draw(); }
+    }
+    wait 0.02;
+  }
+  walk_on = 0;
+  sb_on = 0;
+  kbd_raw = 0;
+  kbd_line = "";
+  bar_dirty = 1;
+  @tty_clear_soft();
+  @top_shell();
+}
+
+def @rotur_start(p_page, p_arg) {
+  if boot_tui == 1 { @errln("rotur: needs the graphical console"); return; }
+  @rotur_conf_read();
+  clear(rotur_back);
+  rotur_on = 1;
+  walk_on = 1;
+  kbd_raw = 1;
+  sb_on = 1;
+  kb_want = 0;
+  kbd_line = "rotur";
+  bar_dirty = 1;
+  top_app = "rotur";
+  top_sub = "apps";
+  top_dirty = 1;
+  @rotur_build(p_page, p_arg);
+  @rotur_loop();
+  rotur_on = 0;
+}
+
+def @cmd_rotur() {
+  local sub = @lc(@sh_arg(1));
+  local tok = @sh_arg(2);
+  local rarg = @sh_arg(2);
+  local text = @sh_args(3);
+  local out = "";
+  local at = 0;
+  @rotur_conf_read();
+  if length(sub) == 0 {
+    @rotur_start("home", "");
+    return;
+  }
+  if sub == "login" {
+    if length(tok) == 0 { @errln("usage: rotur login TOKEN"); return; }
+    out = antrotur.whoami(TOKEN: tok);
+    if @starts(out, "error|") { @errln("rotur: " ++ @substr(out, 7, length(out))); return; }
+    at = @idx(out, "|");
+    rotur_tok = tok;
+    rotur_user = @substr(out, at + 1, length(out));
+    @rotur_conf_save();
+    @emitln("rotur: signed in as " ++ rotur_user);
+    return;
+  }
+  if sub == "logout" {
+    antrotur.forget();
+    rotur_tok = "";
+    rotur_user = "";
+    @rotur_conf_save();
+    @emitln("rotur: signed out");
+    return;
+  }
+  if sub == "whoami" {
+    if length(rotur_tok) == 0 { @emitln("rotur: not signed in"); return; }
+    out = antrotur.whoami(TOKEN: rotur_tok);
+    if @starts(out, "error|") { @errln("rotur: " ++ @substr(out, 7, length(out))); return; }
+    at = @idx(out, "|");
+    @emitln("rotur: " ++ @substr(out, at + 1, length(out)));
+    return;
+  }
+  if sub == "send" {
+    if length(rotur_tok) == 0 { @errln("rotur: not signed in (rotur login TOKEN)"); return; }
+    if length(rarg) == 0 || length(text) == 0 { @errln("usage: rotur send THREAD TEXT..."); return; }
+    out = antrotur.sable(MODE: "send", THREAD: rarg, TEXT: text, TOKEN: rotur_tok);
+    if @starts(out, "error|") { @errln("rotur: " ++ @substr(out, 7, length(out))); return; }
+    @emitln(out);
+    return;
+  }
+  if sub == "docs" { @rotur_start("docs", rarg); return; }
+  if sub == "doc" { @rotur_start("doc", rarg); return; }
+  if sub == "claw" || sub == "feed" { @rotur_start("claw", ""); return; }
+  if sub == "apps" { @rotur_start("apps", ""); return; }
+  if sub == "native" { @rotur_start("native", ""); return; }
+  if sub == "profile" || sub == "user" { @rotur_start("profile", rarg); return; }
+  if sub == "sable" {
+    if length(rarg) == 0 { @rotur_start("sable", ""); } else { @rotur_start("thread", rarg); }
+    return;
+  }
+  if sub == "notebook" || sub == "notes" { @rotur_start("notebook", rarg); return; }
+  if sub == "reminders" { @rotur_start("reminders", ""); return; }
+  if sub == "post" { @rotur_start("post", rarg); return; }
+  @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, sable, notebook, reminders, profile, apps, native, login)");
+}
+
+/* ---------------------------------------------------------------- termenter */
+
+/* A tiny tiling window manager on the console grid: one framed row per line in
+   wm_scr, a stacked split for the second pane, and a taskbar. The terminal is
+   a real host shell through the bridge; browse and Claw are panes, not
+   takeovers. */
+
+def @wm_plain(p_s) {
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  until i > length(s) {
+    if s.letter(i) == "{" && i + 2 <= length(s) && s.letter(i + 2) == "}" {
+      i += 3;
+    } else {
+      out = out ++ s.letter(i);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+def @wm_fit(p_s, p_w) {
+  local s = @wm_plain("" ++ p_s);
+  local w = p_w;
+  if w < 1 { w = 1; }
+  if length(s) > w { s = @substr(s, 1, w); }
+  if length(s) < w { s = s ++ @rep(" ", w - length(s)); }
+  return s;
+}
+
+def @wm_th() {
+  /* Row 0 sits under the top bar; leave it blank so the frame's top edge is
+     visible, and keep the task bar on the last row. */
+  local H = tty_rows - 2;
+  local th = H;
+  if wm_split == 1 && H >= 12 {
+    th = floor(H * 0.58);
+    if th < 8 { th = 8; }
+    if H - th < 5 { th = H - 5; }
+  }
+  return th;
+}
+
+def @wm_term_add(p_s) {
+  local s = @wm_plain("" ++ p_s);
+  local w = tty_cols - 2;
+  if w < 8 { w = 8; }
+  if length(s) == 0 { append(wm_term, ""); wm_tfollow = 1; return; }
+  until length(s) == 0 {
+    append(wm_term, @substr(s, 1, w));
+    s = @substr(s, w + 1, length(s));
+  }
+  wm_tfollow = 1;
+}
+
+def @wm_addtext(p_text) {
+  local i = 1;
+  @split_lines(p_text, "tmp_list");
+  until i > tmp_list.length {
+    @wm_term_add(item(tmp_list, i));
+    i += 1;
+  }
+}
+
+def @wm_appname() {
+  if wm_app == "browse" {
+    if length(wm_wtitle) > 0 { return "browse: " ++ wm_wtitle; }
+    return "browse";
+  }
+  if wm_rmode == "post" { return "claw: post"; }
+  return "claw";
+}
+
+def @wm_prep(p_th, p_bh) {
+  local tr = p_th - 3;
+  local ar = p_bh - 2;
+  if tr < 1 { tr = 1; }
+  if ar < 1 { ar = 1; }
+  if wm_tfollow == 1 {
+    wm_term_top = wm_term.length - tr + 1;
+    if wm_term_top < 1 { wm_term_top = 1; }
+  }
+  if wm_rmode == "list" {
+    if wm_rsel < 1 { wm_rsel = 1; }
+    if wm_rsel > wm_rot.length { wm_rsel = wm_rot.length; }
+    if wm_rsel < 1 { wm_rsel = 1; }
+    if wm_rsel < wm_rtop { wm_rtop = wm_rsel; }
+    if wm_rsel > wm_rtop + ar - 1 { wm_rtop = wm_rsel - ar + 1; }
+  }
+  if wm_rtop > wm_rot.length - ar + 1 { wm_rtop = wm_rot.length - ar + 1; }
+  if wm_rtop < 1 { wm_rtop = 1; }
+  if wm_wtop > wm_web.length - ar + 1 { wm_wtop = wm_web.length - ar + 1; }
+  if wm_wtop < 1 { wm_wtop = 1; }
+}
+
+def @wm_content(p_app, p_row, p_rows, p_w) {
+  local idx = 0;
+  local s = "";
+  if p_app == "term" {
+    if p_row == p_rows - 1 {
+      s = " " ++ wm_cwd ++ " $ " ++ wm_term_in;
+      if length(s) > p_w { s = @substr(s, length(s) - p_w + 1, length(s)); }
+      return @wm_fit(s, p_w);
+    }
+    idx = wm_term_top + p_row;
+    if idx >= 1 && idx <= wm_term.length { return @wm_fit(item(wm_term, idx), p_w); }
+    return @wm_fit("", p_w);
+  }
+  if p_app == "rotur" {
+    idx = wm_rtop + p_row;
+    if idx >= 1 && idx <= wm_rot.length {
+      if wm_rmode == "list" {
+        if idx == wm_rsel { return @wm_fit("> " ++ item(wm_rot, idx), p_w); }
+        return @wm_fit("  " ++ item(wm_rot, idx), p_w);
+      }
+      return @wm_fit(item(wm_rot, idx), p_w);
+    }
+    return @wm_fit("", p_w);
+  }
+  if p_app == "browse" {
+    if p_row == 0 {
+      if wm_winput == 1 { return @wm_fit("url: " ++ wm_wedit ++ "_", p_w); }
+      return @wm_fit(wm_wurl, p_w);
+    }
+    idx = wm_wtop + p_row - 1;
+    if idx >= 1 && idx <= wm_web.length { return @wm_fit(item(wm_web, idx), p_w); }
+    return @wm_fit("", p_w);
+  }
+  return @wm_fit("", p_w);
+}
+
+def @wm_box(p_name, p_h, p_app, p_focus) {
+  local w = tty_cols;
+  local col = "{6}";
+  local title = " " ++ p_name ++ " ";
+  local fill = 0;
+  local rows = p_h - 2;
+  local i = 0;
+  if p_focus == 1 { col = "{5}"; }
+  if length(title) > w - 2 { title = @substr(title, 1, w - 2); }
+  fill = w - 2 - length(title);
+  if fill < 0 { fill = 0; }
+  append(wm_scr, col ++ "+" ++ title ++ @rep("-", fill) ++ "+{1}");
+  until i >= rows {
+    append(wm_scr, col ++ "|{1}" ++ @wm_content(p_app, i, rows, w - 2) ++ col ++ "|{1}");
+    i += 1;
+  }
+  append(wm_scr, col ++ "+" ++ @rep("-", w - 2) ++ "+{1}");
+}
+
+def @wm_draw() {
+  local H = tty_rows - 2;
+  local th = @wm_th();
+  local bh = 0;
+  local i = 1;
+  local tm = "";
+  if wm_split == 1 && H >= 12 { bh = H - th; }
+  @wm_prep(th, bh);
+  clear(wm_scr);
+  append(wm_scr, "");
+  @wm_box("terminal", th, "term", wm_focus == 0);
+  if bh > 0 { @wm_box(@wm_appname(), bh, wm_app, wm_focus == 1); }
+  if wm_split == 1 && bh > 0 {
+    tm = " F2 term  F3 browse  F4 rotur  F7 split  F8 quit";
+  } else {
+    tm = " F3 browse  F4 rotur  F8 quit   (maximised)";
+  }
+  append(wm_scr, @wm_fit(tm, tty_cols));
+  @tty_clear_soft();
+  until i > wm_scr.length {
+    /* {u} is the as-typed case marker: the shell and pages are not uppercase. */
+    @emitln("{u}" ++ item(wm_scr, i));
+    i += 1;
+  }
+}
+
+def @wm_q(p_s) {
+  return "'" ++ p_s ++ "'";
+}
+
+def @wm_show(p_out) {
+  local out = "" ++ p_out;
+  local head = "";
+  local body = "";
+  local nl = @idx(out, "\n");
+  local code = 1;
+  local err = "";
+  if nl == 0 { head = out; body = ""; } else { head = @substr(out, 1, nl - 1); body = @substr(out, nl + 1, length(out)); }
+  @split_ch(head, "|");
+  code = 1 * item(acct_f, 2);
+  err = item(acct_f, 3);
+  if length(body) > 0 { @wm_addtext(body); }
+  if code != 0 {
+    if length(err) == 0 { err = "bridge error"; }
+    @wm_term_add("[exit " ++ code ++ "] " ++ err);
+  }
+}
+
+def @wm_cd(p_target) {
+  local t = @trim(p_target);
+  local out = "";
+  local head = "";
+  local body = "";
+  local nl = 0;
+  local code = 1;
+  local err = "";
+  local line = "";
+  if length(t) == 0 { t = "~"; }
+  if t == "~" {
+    out = net.bridgeRun(CMD: "cd " ++ @wm_q(wm_cwd) ++ " && cd \"$HOME\" && pwd");
+  } else {
+    out = net.bridgeRun(CMD: "cd " ++ @wm_q(wm_cwd) ++ " && cd " ++ @wm_q(t) ++ " && pwd");
+  }
+  nl = @idx(out, "\n");
+  if nl == 0 { head = out; body = ""; } else { head = @substr(out, 1, nl - 1); body = @substr(out, nl + 1, length(out)); }
+  @split_ch(head, "|");
+  code = 1 * item(acct_f, 2);
+  err = item(acct_f, 3);
+  body = @trim(body);
+  nl = @idx(body, "\n");
+  if nl > 0 { line = @substr(body, 1, nl - 1); } else { line = body; }
+  if code == 0 && @starts(line, "/") {
+    wm_cwd = line;
+    return;
+  }
+  if length(err) == 0 { err = "no such directory"; }
+  @wm_term_add("cd: " ++ err);
+}
+
+def @wm_exec() {
+  local cmd = @trim(wm_term_in);
+  local out = "";
+  if length(cmd) == 0 { return; }
+  @wm_term_add(wm_cwd ++ " $ " ++ cmd);
+  append(wm_hist, cmd);
+  wm_hi = wm_hist.length + 1;
+  wm_term_in = "";
+  wm_tfollow = 1;
+  if cmd == "clear" { clear(wm_term); wm_term_top = 1; return; }
+  if cmd == "exit" || cmd == "quit" { @wm_term_add("wm: F8 leaves the window manager"); return; }
+  if cmd == "help" {
+    @wm_term_add("host terminal: any shell command runs on this machine");
+    @wm_term_add("cd DIR keeps the working directory; Ctrl+B browse, Ctrl+R rotur");
+    return;
+  }
+  if cmd == "cd" { @wm_cd("~"); return; }
+  if @starts(cmd, "cd ") { @wm_cd(@substr(cmd, 4, length(cmd))); return; }
+  out = net.bridgeRun(CMD: "cd " ++ @wm_q(wm_cwd) ++ " && " ++ cmd);
+  @wm_show(out);
+}
+
+def @wm_web_add(p_text) {
+  local s = @wm_plain("" ++ p_text);
+  local w = tty_cols - 2;
+  if w < 8 { w = 8; }
+  if length(s) == 0 { append(wm_web, ""); return; }
+  until length(s) == 0 {
+    append(wm_web, @substr(s, 1, w));
+    s = @substr(s, w + 1, length(s));
+  }
+}
+
+def @wm_web_load(p_url) {
+  local u = @trim(p_url);
+  local out = "";
+  local cut = 0;
+  local body = "";
+  local i = 1;
+  if length(u) == 0 { return; }
+  if !@starts(u, "http") { u = "https://" ++ u; }
+  wm_wurl = u;
+  out = net.page(URL: u);
+  clear(wm_web);
+  if @starts(out, "net:") { append(wm_web, out); wm_wtop = 1; return; }
+  cut = @idx(out, "[[ANTKNL]]");
+  if cut == 0 { append(wm_web, "browse: short page payload"); return; }
+  wm_wtitle = @substr(out, 1, cut - 1);
+  body = @substr(out, cut + 10, length(out));
+  cut = @idx(body, "[[ANTKNL]]");
+  if cut > 0 { body = @substr(body, 1, cut - 1); }
+  @split_lines(body, "tmp_list");
+  until i > tmp_list.length || i > 500 {
+    @wm_web_add(item(tmp_list, i));
+    i += 1;
+  }
+  if wm_web.length == 0 { append(wm_web, "(no readable text)"); }
+  wm_wtop = 1;
+}
+
+def @wm_rotur_load() {
+  local out = "";
+  local i = 1;
+  local ln = "";
+  clear(wm_rot);
+  clear(wm_rarg);
+  wm_rmode = "list";
+  wm_rtitle = "claw";
+  out = antrotur.feed(N: 25);
+  if @starts(out, "error|") {
+    append(wm_rot, "rotur: " ++ @substr(out, 7, length(out)));
+    wm_rsel = 1; wm_rtop = 1;
+    return;
+  }
+  @split_lines(out, "tmp_list");
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    @split_ch(ln, "|");
+    if item(acct_f, 1) == "post" {
+      append(wm_rot, "@" ++ item(acct_f, 3) ++ " " ++ item(acct_f, 5) ++ "  " ++ item(acct_f, 8));
+      append(wm_rarg, item(acct_f, 2));
+    }
+    i += 1;
+  }
+  if wm_rot.length == 0 { append(wm_rot, "rotur: the feed is empty"); }
+  wm_rsel = 1;
+  wm_rtop = 1;
+}
+
+def @wm_rot_add(p_text) {
+  local s = @wm_plain("" ++ p_text);
+  local w = tty_cols - 2;
+  if w < 8 { w = 8; }
+  if length(s) == 0 { append(wm_rot, ""); return; }
+  until length(s) == 0 {
+    append(wm_rot, @substr(s, 1, w));
+    s = @substr(s, w + 1, length(s));
+  }
+}
+
+def @wm_rot_detail() {
+  local out = "";
+  local i = 1;
+  local ln = "";
+  local id = "";
+  if wm_rsel < 1 || wm_rsel > wm_rarg.length { return; }
+  id = item(wm_rarg, wm_rsel);
+  out = antrotur.post(ID: id);
+  clear(wm_rot);
+  wm_rmode = "post";
+  wm_rtitle = "post";
+  if @starts(out, "error|") { append(wm_rot, @substr(out, 7, length(out))); wm_rtop = 1; return; }
+  @split_lines(out, "tmp_list");
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    @split_ch(ln, "|");
+    @wm_rot_add(@padr(item(acct_f, 1), 8) ++ " " ++ item(acct_f, 2));
+    i += 1;
+  }
+  wm_rtop = 1;
+}
+
+def @wm_open(p_app) {
+  wm_app = p_app;
+  wm_split = 1;
+  wm_focus = 1;
+  if p_app == "browse" && wm_web.length == 0 { @wm_web_load("example.com"); }
+  if p_app == "rotur" && wm_rot.length == 0 { @wm_rotur_load(); }
+}
+
+def @wm_term_key(p_k) {
+  local k = p_k;
+  local n = 0;
+  if k == "Enter" || k == "\n" { @wm_exec(); return; }
+  if k == "Backspace" {
+    if length(wm_term_in) > 0 { wm_term_in = @substr(wm_term_in, 1, length(wm_term_in) - 1); }
+    return;
+  }
+  if k == "^C" { @wm_term_add("^C"); wm_term_in = ""; return; }
+  if k == "^L" { clear(wm_term); wm_term_top = 1; return; }
+  if k == "ArrowUp" {
+    if wm_hist.length == 0 { return; }
+    if wm_hi > wm_hist.length { wm_hi = wm_hist.length; }
+    if wm_hi > 1 { wm_hi -= 1; }
+    wm_term_in = item(wm_hist, wm_hi);
+    return;
+  }
+  if k == "ArrowDown" {
+    if wm_hist.length == 0 { return; }
+    if wm_hi < wm_hist.length { wm_hi += 1; wm_term_in = item(wm_hist, wm_hi); }
+    else { wm_hi = wm_hist.length + 1; wm_term_in = ""; }
+    return;
+  }
+  if k == "PageUp" { wm_tfollow = 0; wm_term_top -= @wm_th() - 3; if wm_term_top < 1 { wm_term_top = 1; } return; }
+  if k == "PageDown" {
+    wm_term_top += @wm_th() - 3;
+    n = wm_term.length - (@wm_th() - 4);
+    if wm_term_top > n { wm_term_top = n; }
+    if wm_term_top < 1 { wm_term_top = 1; }
+    return;
+  }
+  if length(k) == 1 && !contains(k, "^\n\t") { wm_term_in = wm_term_in ++ k; }
+}
+
+def @wm_app_key(p_k) {
+  local k = p_k;
+  local n = 0;
+  if wm_app == "rotur" {
+    if wm_rmode == "list" {
+      if k == "ArrowUp" { if wm_rsel > 1 { wm_rsel -= 1; } return; }
+      if k == "ArrowDown" { if wm_rsel < wm_rot.length { wm_rsel += 1; } return; }
+      if k == "Enter" || k == "\n" { @wm_rot_detail(); return; }
+      if k == "r" { @wm_rotur_load(); return; }
+    } else {
+      if k == "ArrowUp" { wm_rtop -= 1; if wm_rtop < 1 { wm_rtop = 1; } return; }
+      if k == "ArrowDown" { wm_rtop += 1; return; }
+      if k == "b" { @wm_rotur_load(); return; }
+      if k == "r" { @wm_rot_detail(); return; }
+    }
+    return;
+  }
+  if wm_app == "browse" {
+    if wm_winput == 1 {
+      if k == "Enter" || k == "\n" { wm_winput = 0; @wm_web_load(wm_wedit); return; }
+      if k == "Escape" { wm_winput = 0; return; }
+      if k == "Backspace" { if length(wm_wedit) > 0 { wm_wedit = @substr(wm_wedit, 1, length(wm_wedit) - 1); } return; }
+      if length(k) == 1 && !contains(k, "^\n\t") { wm_wedit = wm_wedit ++ k; }
+      return;
+    }
+    if k == "u" { wm_winput = 1; wm_wedit = ""; return; }
+    if k == "r" { @wm_web_load(wm_wurl); return; }
+    if k == "ArrowUp" { wm_wtop -= 1; if wm_wtop < 1 { wm_wtop = 1; } return; }
+    if k == "ArrowDown" { wm_wtop += 1; return; }
+    if k == "PageUp" { wm_wtop -= 8; if wm_wtop < 1 { wm_wtop = 1; } return; }
+    if k == "PageDown" { wm_wtop += 8; return; }
+  }
+}
+
+def @wm_key(p_k) {
+  local k = p_k;
+  if k == "F8" || k == "^Q" || k == "F10" { wm_on = 0; return; }
+  if k == "F3" || k == "^B" { @wm_open("browse"); return; }
+  if k == "F4" || k == "^R" { @wm_open("rotur"); return; }
+  if k == "F2" || k == "^T" || k == "F1" { wm_focus = 0; return; }
+  if k == "F7" || k == "^M" { wm_split = 1 - wm_split; wm_focus = 0; return; }
+  if k == "^W" {
+    wm_split = 0;
+    wm_focus = 0;
+    wm_winput = 0;
+    return;
+  }
+  if k == "Tab" || k == "\t" {
+    if wm_split == 1 { wm_focus = 1 - wm_focus; }
+    return;
+  }
+  if k == "Escape" { wm_focus = 0; wm_winput = 0; return; }
+  if wm_focus == 0 { @wm_term_key(k); } else { @wm_app_key(k); }
+}
+
+def @wm_init() {
+  local out = "";
+  local nl = 0;
+  local body = "";
+  local line = "";
+  wm_on = 1;
+  wm_split = 1;
+  wm_focus = 0;
+  wm_app = "rotur";
+  wm_cwd = "~";
+  wm_term_in = "";
+  wm_hi = 1;
+  wm_tfollow = 1;
+  wm_term_top = 1;
+  wm_wtop = 1;
+  wm_winput = 0;
+  wm_wurl = "";
+  wm_wtitle = "";
+  clear(wm_term);
+  clear(wm_hist);
+  clear(wm_web);
+  clear(wm_rot);
+  clear(wm_rarg);
+  out = net.bridgeRun(CMD: "pwd");
+  nl = @idx(out, "\n");
+  if nl > 0 {
+    body = @substr(out, nl + 1, length(out));
+    body = @trim(body);
+    nl = @idx(body, "\n");
+    if nl > 0 { line = @substr(body, 1, nl - 1); } else { line = body; }
+    if @starts(line, "/") { wm_cwd = line; }
+  }
+  @wm_term_add("termenter: host terminal via TerminalBridge 3050");
+  @wm_term_add("cd DIR keeps the directory; F3 browse, F4 rotur");
+  if !@starts(line, "/") { @wm_term_add("bridge offline: start TerminalBridge to run commands"); }
+  @wm_rotur_load();
+}
+
+def @wm_loop() {
+  local k = "";
+  local i = 1;
+  clear(walk_held);
+  until i > kbd_names.length {
+    append(walk_held, 0);
+    i += 1;
+  }
+  clear(kbd_osk);
+  clear(kbd_dom);
+  walk_quit = 0;
+  walk_on = 1;
+  kbd_raw = 1;
+  kbd_line = "wm";
+  bar_dirty = 1;
+  top_app = "wm";
+  top_sub = "terminal";
+  top_dirty = 1;
+  @wm_draw();
+  until wm_on == 0 || shell_running == 0 {
+    k = @walk_key();
+    if length(k) > 0 {
+      @wm_key(k);
+      if wm_on == 1 { @wm_draw(); }
+    }
+    wait 0.02;
+  }
+  walk_on = 0;
+  kbd_raw = 0;
+  kbd_line = "";
+  bar_dirty = 1;
+  @tty_clear_soft();
+  @top_shell();
+  wm_on = 0;
+}
+
+def @cmd_termenter() {
+  if boot_tui == 1 { @errln("termenter: needs the graphical console"); return; }
+  @wm_init();
+  @wm_loop();
+}
+
 /* -------------------------------------------------- host, python, js, web */
+
+/* Both host helpers are loopback HTTP servers, so the check is one fetch each:
+   the proxy answers its usage line on / and the bridge answers JSON on
+   /health. A refused connection comes back as "net: ..." from the extension. */
+def @cmd_services() {
+  local p = net.fetchText(URL: "http://127.0.0.1:8787/");
+  local b = net.bridgeHealth();
+  local pu = 0;
+  local bu = 0;
+  if !@starts(p, "net:") && contains(p, "usage:") { pu = 1; }
+  if !@starts(b, "net:") && @starts(b, "{") && contains(b, "alive") { bu = 1; }
+  @emitln("service    state  url");
+  if pu == 1 {
+    @emitln("proxy      up     http://127.0.0.1:8787/<full-url>");
+  } else {
+    @emitln("proxy      down   http://127.0.0.1:8787/");
+  }
+  if bu == 1 {
+    @emitln("terminal   up     http://127.0.0.1:3050");
+  } else {
+    @emitln("terminal   down   http://127.0.0.1:3050");
+  }
+  if pu == 1 { @emitln("  render 127.0.0.1:8787/<full-url>"); }
+  if bu == 1 { @emitln("  term uname -a"); }
+  if pu == 0 {
+    @emitln("  start: node tools/proxy.js --port 8787");
+    @emitln("  see README: Local proxy for framed pages");
+  }
+  if bu == 0 {
+    @emitln("  start the TerminalBridge server");
+    @emitln("  see README: Local terminal bridge");
+  }
+}
 
 def @cmd_term() {
   local c = @sh_args(1);
   local out = "";
+  local head = "";
+  local body = "";
+  local nl = 0;
   local code = 0;
+  local err = "";
   if length(c) == 0 {
     @errln("usage: term COMMAND");
     return;
   }
-  if terminal.isBridgeOnline() == false {
-    @errln("term: bridge offline on " ++ terminal.bridgeUrlBlock());
-    @emitln("term: start the bridge on this machine (the Terminal extension ships one),");
-    @emitln("term: then term ls, term git status, term python3 x.py ...");
-    return;
+  /* net.js posts with the page's own fetch: the Terminal extension's helper
+     refuses a loopback URL, which made `term` say offline on a live bridge. */
+  out = net.bridgeRun(CMD: c);
+  nl = @idx(out, "\n");
+  if nl == 0 { head = out; body = ""; } else { head = @substr(out, 1, nl - 1); body = @substr(out, nl + 1, length(out)); }
+  @split_ch(head, "|");
+  code = 1 * item(acct_f, 2);
+  err = item(acct_f, 3);
+  if length(body) > 0 { @emitln(body); }
+  if code != 0 {
+    if length(err) == 0 { err = "bridge did not answer (start the TerminalBridge server)"; }
+    @errln("term: exit " ++ code ++ " " ++ err);
   }
-  out = terminal.runCommand(CMD: c);
-  if length(out) > 0 { @emitln(out); }
-  code = terminal.lastExitCodeBlock();
-  if code != 0 { @errln("term: exit " ++ code ++ " " ++ terminal.lastErrorBlock()); }
 }
 
 def @cmd_py() {
@@ -5883,6 +7094,7 @@ def @cfg_save() {
   out = out ++ "css=" ++ web_css ++ "\n";
   out = out ++ "topbar=" ++ top_on ++ "\n";
   out = out ++ "image=" ++ cfg_image ++ "\n";
+  out = out ++ "scrollbar=" ++ sys_scrollbar ++ "\n";
   out = out ++ "size=" ++ stage_w ++ "x" ++ stage_h ++ "\n";
   @fs_write(ino, out, 0);
   disk_vfs = "";
@@ -5944,6 +7156,8 @@ def @cfg_load() {
           if cfg_image < 1 { cfg_image = 1; }
           if cfg_image > 4 { cfg_image = 4; }
           tty_img_sub = item(tty_img_steps, cfg_image);
+        } else if item(acct_f, 1) == "scrollbar" {
+          sys_scrollbar = @flag_on(val);
         } else if item(acct_f, 1) == "size" && @size_q() == "" {
           /* Applied before @cfg_restyle runs, so @layout sees the new stage. */
           @boot_size(val);
@@ -6013,6 +7227,7 @@ def @cfg_show() {
   @emitln("osk      " ++ boot_osk ++ "   quiet " ++ boot_quiet ++ "   morelog " ++ boot_morelog);
   @emitln("css      " ++ web_css ++ "   topbar " ++ top_on ++ "   bar " ++ t_bar_h ++ "px");
   @emitln("image    " ++ cfg_image ++ "   " ++ st ++ "x" ++ st ++ " pen cells per character");
+  @emitln("sys      scrollbar " ++ sys_scrollbar ++ "   (sys scrollbar on|off)");
   @emitln("stage    " ++ stage_w ++ "x" ++ stage_h ++ "   (cfg size WxH)");
   @emitln("grid     x0 " ++ t_x0 ++ " top " ++ t_top ++ " adv " ++ t_adv ++ " line " ++ t_line);
   @emitln("file     /etc/antknl.conf");
@@ -6026,6 +7241,33 @@ def @cfg_restyle() {
   tty_dirty = 1;
   status_dirty = 1;
   bar_dirty = 1;
+}
+
+/* System UI features live outside any one app. `sys scrollbar off` hides the
+   margin scrollbar everywhere (browse and app lists), and an app can set the
+   same switch while it runs without changing the saved preference. */
+def @cmd_sys() {
+  local k = @lc(@sh_arg(1));
+  local v = @sh_arg(2);
+  if length(k) == 0 {
+    @emitln("sys: scrollbar " ++ sys_scrollbar);
+    @emitln("sys scrollbar on|off   (inverted thumb; apps may hide it)");
+    @emitln("saved to /etc/antknl.conf");
+    return;
+  }
+  if k != "scrollbar" {
+    @errln("sys: unknown feature '" ++ k ++ "' (scrollbar)");
+    return;
+  }
+  if length(v) == 0 {
+    @emitln("sys: scrollbar " ++ sys_scrollbar);
+    return;
+  }
+  sys_scrollbar = @flag_on(v);
+  tty_force = 1;
+  tty_dirty = 1;
+  @cfg_save();
+  @emitln("sys: scrollbar " ++ sys_scrollbar ++ "   saved to /etc/antknl.conf");
 }
 
 def @cmd_cfg() {
@@ -6070,6 +7312,11 @@ def @cmd_cfg() {
     tty_force = 1;
     tty_dirty = 1;
     top_dirty = 1;
+  } else if k == "scrollbar" {
+    sys_scrollbar = @flag_on(v);
+    tty_force = 1;
+    tty_dirty = 1;
+    @emitln("sys: scrollbar " ++ sys_scrollbar);
   } else if k == "image" {
     cfg_image = round(1 * v);
     if cfg_image < 1 { cfg_image = 1; }

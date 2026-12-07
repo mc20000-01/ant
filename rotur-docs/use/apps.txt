@@ -1,0 +1,42 @@
+# Apps you use
+# source: https://rotur.dev/docs/use/apps
+
+Use Rotur
+Start
+Apps you use
+Apps you use
+
+What happens when you sign in to an app with Rotur, what it can see, and how to take its access away.
+
+When an app offers Sign in with Rotur, Rotur shows you the app's name and exactly what it's asking for before you agree.
+
+What an app can always see
+
+Your public profile: your username, display name, picture and profile link. Nothing else unless you allow it.
+
+What an app has to ask for
+
+Anything more is a permission: posting for you, reading your files, seeing your friends, spending your credits. You can switch off any permission an app asks for before you approve, unless the app says it can't work without it.
+
+Some permissions need your password first, because they move credits or reveal secrets. Some are only ever given by adults: your email address and your sign-in history. No app can ever delete your account or manage your other app access.
+
+Every permission, in plain words.
+
+Take access away
+
+Open Apps & tokens in your account. For each app you can:
+
+Leave it. Its access stops straight away, and Rotur tells the app to delete what it holds about you within 30 days.
+Ask for your data, or ask it to delete your data, if the app accepts privacy requests.
+
+Tokens you made yourself, and devices you linked with a code, are listed there too. Each lasts until its expiry or until you remove it.
+
+When an app says no
+
+Rotur might stop you signing in to an app: the app banned you, it's for adults only, or a parent hasn't allowed it. Rotur tells you which, on its own screen.
+
+Previous
+Sign in
+Next
+Your profile
+Edit this page on Git

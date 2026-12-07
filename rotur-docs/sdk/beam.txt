@@ -1,0 +1,32 @@
+# Beam
+# source: https://rotur.dev/docs/sdk/beam
+
+SDK
+JavaScript SDK
+Beam
+Beam
+
+Beam finds a person's devices and sends files between them directly.
+
+Beam finds devices on the same Rotur account or local network and sends files straight between them with WebRTC. If a direct connection fails, it uses an end-to-end encrypted relay.
+
+SDK
+const rotur = new Rotur({ token });
+
+rotur.beam.on("peers", (peers) => console.log(peers.map((peer) => peer.device)));
+rotur.beam.on("incoming", (request) => {
+  // Show your own confirmation, then accept or decline.
+  void rotur.beam.accept(request.id);
+});
+rotur.beam.on("file", ({ file, fromName }) => console.log(`Received ${file.name} from ${fromName}`));
+
+rotur.beam.connect();
+rotur.beam.sendFiles(rotur.beam.ownDevices[0].peer_id, [file]);
+
+Use new BeamClient({ token }) when you don't need the rest of Rotur. It also handles text, rooms, one-time share links, progress, cancelling, and streaming large files with accept(request.id, writable).
+
+Previous
+Groups
+Next
+On the server
+Edit this page on Git

@@ -1,0 +1,431 @@
+# Cosmetics
+# source: https://rotur.dev/docs/api/cosmetics
+
+API Reference
+Economy & Items
+Cosmetics
+Cosmetics
+
+The cosmetics shop, owning and wearing cosmetics, and gifting them.
+
+All
+GET
+POST
+PUT
+DELETE
+Collapse all
+Shop & catalogue
+9
+GET
+/v3/cosmetics
+Everything on sale in the shop
+Public
+https://api.rotur.dev
+/v3/cosmetics
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics, GET /cosmetics/shop
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics"
+Try request
+GET
+/v3/cosmetics/:id
+One cosmetic
+Public
+https://api.rotur.dev
+/v3/cosmetics/:id
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/:id, GET /cosmetics/items/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/:id"
+Try request
+GET
+/v3/cosmetics/storefront
+The shop's front page: featured items and collections
+Public
+https://api.rotur.dev
+/v3/cosmetics/storefront
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/storefront
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/storefront"
+Try request
+GET
+/v3/cosmetics/:id/card
+Cosmetic
+Public
+https://api.rotur.dev
+/v3/cosmetics/:id/card
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/cosmetics/:id/card
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/:id/card"
+Try request
+GET
+/v3/cosmetics/backgrounds/*filepath
+A background's video or still
+Public
+https://api.rotur.dev
+/v3/cosmetics/backgrounds/*filepath
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/backgrounds/*filepath, GET /cosmetics/backgrounds/*filepath
+
+PATH PARAMETERS
+filepath
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/backgrounds/*filepath"
+Try request
+GET
+/v3/cosmetics/collections/:id
+A collection and what's in it
+Public
+https://api.rotur.dev
+/v3/cosmetics/collections/:id
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/collections/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/collections/:id"
+Try request
+GET
+/v3/cosmetics/overlays/*filepath
+An overlay's image
+Public
+https://api.rotur.dev
+/v3/cosmetics/overlays/*filepath
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/overlays/*filepath, GET /cosmetics/overlays/*filepath
+
+PATH PARAMETERS
+filepath
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/overlays/*filepath"
+Try request
+GET
+/v3/cosmetics/wallpapers/*filepath
+A wallpaper's video or still
+Public
+https://api.rotur.dev
+/v3/cosmetics/wallpapers/*filepath
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: GET /v2/cosmetics/wallpapers/*filepath, GET /cosmetics/wallpapers/*filepath
+
+PATH PARAMETERS
+filepath
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/wallpapers/*filepath"
+Try request
+GET
+/v3/cosmetics/collections/:id/card
+Collection
+Public
+https://api.rotur.dev
+/v3/cosmetics/collections/:id/card
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/cosmetics/collections/:id/card
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/collections/:id/card"
+Try request
+Owned, equipped & gifts
+8
+POST
+/v3/cosmetics/gifts
+Give a cosmetic to someone
+cosmetics:gift
+https://api.rotur.dev
+/v3/cosmetics/gifts
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:gift
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Good standing
+
+Replaces: POST /v2/cosmetics/gifts, POST /cosmetics/gift
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/cosmetics/gifts" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/cosmetics/mine
+Cosmetics the account owns
+cosmetics:view
+https://api.rotur.dev
+/v3/cosmetics/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:view
+
+Replaces: GET /v2/cosmetics/mine, GET /cosmetics/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/users/cosmetics
+What several people are wearing
+Public
+https://api.rotur.dev
+/v3/users/cosmetics
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+
+Replaces: POST /v2/profiles/cosmetics, POST /profile/cosmetics
+
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/users/cosmetics" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+POST
+/v3/cosmetics/:id/purchase
+Buy a cosmetic with credits
+cosmetics:buy
+https://api.rotur.dev
+/v3/cosmetics/:id/purchase
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:buy
+RATE LIMIT
+100 a minute (300 with a token)
+STANDING
+Not suspended
+
+Replaces: POST /v2/cosmetics/:id/purchase, POST /cosmetics/purchase/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/cosmetics/:id/purchase" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PUT
+/v3/cosmetics/equipped/:id
+Wear a cosmetic
+cosmetics:equip
+https://api.rotur.dev
+/v3/cosmetics/equipped/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:equip
+
+Replaces: POST /v2/cosmetics/:id/equip, POST /cosmetics/equip/:id
+
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X PUT "https://api.rotur.dev/v3/cosmetics/equipped/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/cosmetics/equipped/:type
+Take one off, by type
+cosmetics:equip
+https://api.rotur.dev
+/v3/cosmetics/equipped/:type
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:equip
+
+Replaces: POST /v2/cosmetics/unequip, POST /cosmetics/unequip
+
+PATH PARAMETERS
+type
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/cosmetics/equipped/:type" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/cosmetics/gifts/mine
+Cosmetic gifts sent and received
+cosmetics:view
+https://api.rotur.dev
+/v3/cosmetics/gifts/mine
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+cosmetics:view
+
+Replaces: GET /v2/cosmetics/gifts/mine, GET /cosmetics/gifts/mine
+
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/cosmetics/gifts/mine" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/users/:username/cosmetics
+What someone is wearing
+Public
+https://api.rotur.dev
+/v3/users/:username/cosmetics
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+
+Replaces: GET /v2/users/:username/cosmetics, GET /profile/:username/cosmetics
+
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/cosmetics"
+Try request
+Previous
+Gifts
+Next
+Keys
+Edit this page on Git

@@ -1,0 +1,58 @@
+# Guides
+# source: https://rotur.dev/docs/build
+
+Guides
+Get started
+Guides
+
+One part of Rotur each: signing in, your server, running an app, money, data and social.
+
+One part of Rotur each, for when you know what you're building. If you haven't got something running yet, the tutorials start from nothing and end with it working.
+
+What you're doing	Guide
+Signing people in, tokens and permissions	Choose a sign-in
+Proving who is calling your server	Validators
+Running an app on Rotur: badges, bans, reports	Set up your app
+Taking credits	Payments
+Files, storage and live updates	Files and storage
+Claw, embeds, connecting accounts	Posting to Claw
+What Rotur looks after
+
+When people sign in to your app with Rotur, Rotur looks after:
+
+Accounts and sign-in: passwords, passkeys, Google, GitHub and Discord, and email checks.
+Age: Rotur applies each country's minimum age. Your app never sees a date of birth or an age, and must never ask.
+Parental controls and teen defaults: parents choose which apps a teen uses, who can message them and what they spend. Your app follows them through signals.
+Account safety: people banned or suspended on Rotur can't sign in to any app, and their tokens stop working.
+Privacy requests and deletion: Rotur tells you by webhook when to delete someone's data.
+
+You build your app and moderate your own content.
+
+How an app fits together
+
+Most apps are a web page and a server.
+
+In the browser, the SDK signs people in and calls your server with rotur.fetch().
+On your server, in any language, one call to Rotur tells you who sent each request. It needs no secret. See Validators.
+With your app's secret, your server gives badges, bans people, takes payments and handles reports. See The apps API.
+Pick your way in
+You're building	Start with
+A website or web app	Quickstart
+A site with no build step	Sign-in button
+A desktop app, game or server-rendered site	OAuth
+A TV app, console game or command-line tool	Link a device
+A tool for your own account	Tokens
+Something in OSL	OSL and Rotur
+A TurboWarp or MistWarp project	The Rotur extension
+
+Not sure? Choose a sign-in compares them.
+
+Try it here
+
+The playground signs you in for real, shows you the token you got, and lets every Try it button in the API reference use it.
+
+Previous
+Systems
+Next
+Quickstart
+Edit this page on Git

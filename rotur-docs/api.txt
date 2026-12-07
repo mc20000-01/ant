@@ -1,0 +1,164 @@
+# API reference
+# source: https://rotur.dev/docs/api
+
+API Reference
+Overview
+API reference
+
+Every route on api.rotur.dev, generated from the API's own route table, with search, code snippets and examples.
+
+Base URL: https://api.rotur.dev. Current routes live under /v3 (and OAuth sits at the root).
+
+All
+GET
+POST
+PUT
+PATCH
+DELETE
+Any auth
+Public
+Bearer token
+App secret
+IDENTITY & AUTH
+Account
+30
+
+The signed-in account, public profiles, badges and privacy settings.
+
+OAuth
+4
+
+Sign in with Rotur's OAuth 2.0 endpoints.
+
+Tokens
+5
+
+What a token is and what it may do.
+
+Validators
+2
+
+Make and check validators.
+
+Link
+5
+
+Sign a device in with a code, for an account token or for your app's OAuth tokens.
+
+Signing
+6
+
+Accounts' public signing keys, the private key, device keys, and the keys apps publish for encrypting to an account.
+
+SOCIAL & CLAW
+Posts
+43
+
+Claw posts, replies, feeds, likes, pounces, bookmarks and polls.
+
+Friends
+14
+
+Friends, friend requests, blocking and private notes.
+
+Following
+5
+
+Follow and unfollow, and follower counts.
+
+Groups
+69
+
+Communities, with members, roles, events, announcements, tips and products.
+
+Status
+3
+
+Live status and presence.
+
+Listening history
+25
+
+Listening history from people's music status, their stats, and Rotur's charts.
+
+Emojis
+6
+
+Custom emojis people upload and save.
+
+ECONOMY & ITEMS
+Credits
+13
+
+Daily claims, transfers, earnings, escrow and bounties.
+
+Gifts
+9
+
+Gift codes anyone can claim, who they're for, and the gifts waiting for you.
+
+Cosmetics
+17
+
+The cosmetics shop, owning and wearing cosmetics, and gifting them.
+
+Keys
+11
+
+Keys people buy from you: features, plans and memberships, once or as subscriptions.
+
+APPS & PLATFORM
+Apps
+36
+
+Your app's users, badges, bans, reports, signals and payments, with its ID and secret.
+
+Notifications
+13
+
+The account's notification inbox and its settings.
+
+Push
+19
+
+Register devices for Web Push, and send push notifications.
+
+Files
+12
+
+The account's originOS file system.
+
+Storage
+6
+
+Key-value storage on the account, one bag per ID.
+
+Network
+12
+
+Public numbers about Rotur, standing, reports and policies.
+
+Systems
+9
+
+Deprecated. Systems became apps; these routes keep old clients working.
+
+Conventions
+
+/v3 is the current API. /v2 and legacy unprefixed paths still work so existing clients don't break; each endpoint lists the older paths it replaces.
+
+Auth header. Pass Authorization: Bearer <token>, or HTTP Basic (APP_ID:APP_SECRET) for the apps API. Sending a token in ?auth= returns 400 auth_in_query. See Tokens.
+JSON bodies on writes. POST, PUT, PATCH and DELETE read the path and a Content-Type: application/json body (query strings on writes return 400 query_on_write). GET reads query params. POST /oauth/token takes a form body.
+Cursor pagination. Lists return {"items": [...], "next_cursor": "<cursor>"}. Pass ?cursor= for the next page; null means you're at the end.
+Typed errors. Errors return {"error": "<message>", "code": "<code>"}. Match on code; see Errors.
+Toggle paths. PUT sets or equips a resource and DELETE removes it (for example /v3/cosmetics/equipped/:id or /v3/posts/:id/like).
+IDs & timestamps. Prefer Rotur IDs over usernames (which can change). Timestamps are Unix milliseconds unless noted otherwise.
+Testing endpoints
+
+Every endpoint includes ready-to-copy curl and JavaScript snippets, plus example responses where written. Expand Try request on any endpoint to test it directly against api.rotur.dev with public access, any Bearer token you paste, or a read-only token from the playground.
+
+This reference is generated directly from the API's Go route table via scripts/docs-routes.mjs, so it stays in sync with production. Internal and staff-only routes are omitted.
+
+Next
+Reference
+Edit this page on Git

@@ -1,0 +1,29 @@
+# Privacy and your data
+# source: https://rotur.dev/docs/use/privacy
+
+Use Rotur
+Safety & privacy
+Privacy and your data
+Privacy and your data
+
+Download what Rotur holds about you, or delete your account.
+
+What apps get
+
+Apps get your public profile and nothing else unless you allow it. They never see your date of birth, your age, your password or your payment details. See Apps you use.
+
+Download your data
+
+Under Sign-in & security › Account in your account, choose Download your data to get a copy of everything Rotur holds about you. You can do this once an hour.
+
+Delete your account
+
+Under Account, choose Delete account and confirm with your password. Rotur tells every app you've used to delete what it holds about you within 30 days.
+
+The policies
+
+The Privacy Policy says what Rotur collects and why. The Terms are the rules for using Rotur.
+
+Previous
+Family
+Edit this page on Git

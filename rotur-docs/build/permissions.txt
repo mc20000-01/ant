@@ -1,0 +1,210 @@
+# Permissions
+# source: https://rotur.dev/docs/build/permissions
+
+API Reference
+Overview
+Permissions
+Permissions
+
+What each permission lets an app do. Pick some to see the sign-in address and SDK call that ask for them.
+
+A permission is one thing an app may do as someone, such as posts:create. Apps ask for permissions when people sign in, and people can switch most of them off. Every route in the API reference says which permission it needs.
+
+Account
+account:delete
+Delete your account · never given to apps
+account:profile
+Edit your profile and status
+account:settings
+Change account settings · asks for the password
+account:view
+View your profile
+account:email
+View your email address · 18 and over only
+account:signins
+View your sign-in history · 18 and over only
+Credits
+credits:view
+View your balance and earnings
+credits:manage
+Spend and manage credits · asks for the password
+credits:transfer
+Transfer credits · asks for the password
+credits:daily
+Claim your daily credits
+Friends
+friends:view
+View your friends
+friends:manage
+Manage your friends
+friends:request
+Send friend requests
+friends:accept
+Accept or reject friend requests
+friends:remove
+Remove friends
+friends:cancel
+Cancel friend requests you sent
+Posts
+posts:view
+View posts, saved and scheduled
+posts:create
+Create posts and uploads
+posts:delete
+Delete your posts
+posts:manage
+Edit and pin your posts
+posts:like
+Like posts
+posts:reply
+Reply to posts
+posts:repost
+Repost posts
+posts:vote
+Vote in polls
+posts:bookmark
+Save and unsave posts
+Following
+following:view
+View who you follow
+following:follow
+Follow people
+following:unfollow
+Unfollow people
+Files
+files:app
+Use only its own folder in your files
+files:view
+Read all your files
+files:manage
+Change all your files
+files:delete
+Delete all your files
+status
+status:update
+Show what you're doing on your status
+Storage
+storage:view
+Read your app storage
+storage:manage
+Change your app storage
+storage:delete
+Delete all your app storage
+Keys
+keys:view
+View the access keys you made
+keys:manage
+Manage your access keys
+Groups
+groups:view
+View groups
+groups:manage
+Create, run and delete groups
+groups:join
+Join groups
+groups:leave
+Leave groups
+groups:members.view
+View group members
+groups:invite
+Invite people and handle join requests
+Notifications
+notifications:view
+Read and clear your notifications
+notifications:send
+Send notifications to other people
+notifications:receive
+Send you notifications
+Gifts
+gifts:view
+View your gifts
+gifts:create
+Send gifts · asks for the password
+gifts:claim
+Claim gifts
+gifts:cancel
+Cancel gifts you sent
+Items
+items:view
+View your items and listings
+items:buy
+Buy marketplace items · asks for the password
+items:sell
+List and unlist your items
+items:manage
+Create, edit and transfer your items
+Validators
+validators:generate
+Make sign-in validators for other apps
+Signing
+signing:private
+Read your account's private signing key · asks for the password
+signing:keys
+Sign as you with its own key
+Encryption
+encryption:keys
+Read new encrypted messages sent to you
+Blocking
+blocked:view
+View the people you've blocked
+blocked:manage
+Block and unblock people
+Tokens
+tokens:manage
+Manage your access tokens · never given to apps
+Cosmetics
+cosmetics:view
+View your cosmetics
+cosmetics:buy
+Buy cosmetics · asks for the password
+cosmetics:equip
+Wear cosmetics on your profile
+cosmetics:gift
+Send cosmetics as gifts · asks for the password
+Reports
+reports:create
+Report content and accounts
+Emojis
+emojis:view
+View your emojis
+emojis:manage
+Add, save and remove your emojis
+mail
+mail:read
+Read your mail
+mail:send
+Send mail as you
+listens
+listens:view
+See your listening history
+listens:manage
+Turn your listening history on or off, import it and delete it
+Your page
+
+2 permissions, which open 6 API routes.
+
+SDK
+Address
+Device code
+await rotur.login({
+  requires: ["account:view", "validators:generate"],
+});
+// rotur.token is the app's token, rotur.granted what the person allowed
+Rules worth knowing
+Ask for what you use. People see every permission you ask for.
+Some need the password. Permissions that move credits or read secrets make Rotur ask for the person's password first.
+Some are adults only. account:email and account:signins are dropped for anyone not known to be 18 or over, without failing the sign-in.
+Some are never given to apps. tokens:manage and account:delete stay with the account itself.
+People can turn one off later. Each app has a page in their account where they can switch off any permission it was given, at any time, without signing out. Your tokens keep working; calls that need what was switched off get 403 with the code permission_missing. A refreshed token's scope says what you have now. Handle the 403 rather than assuming what was given at sign-in still holds.
+Some routes need the account itself. Changing the password, billing and making tokens only work with the account's own sign-in on rotur.dev, never an app's token. The reference leaves those routes out.
+How the SDK handles them
+
+With new Rotur({ app }), you don't list permissions. When a call needs one the person hasn't given, the SDK asks once in a small window and then makes the call. If they say no, it throws a RoturPermissionError; call its request() from a click to ask again.
+
+With rotur.login(), list them in requires. The SDK's Vite plugin (rotur-sdk/vite) can fill that in from the methods your code calls.
+
+Previous
+Errors
+Next
+The OriginFS format
+Edit this page on Git

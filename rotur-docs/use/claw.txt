@@ -1,0 +1,34 @@
+# Claw and Pounce
+# source: https://rotur.dev/docs/use/claw
+
+Use Rotur
+People
+Claw and Pounce
+Claw and Pounce
+
+Claw is Rotur's social network. Pounce is where you use it.
+
+Claw is Rotur's social network: short posts, replies, likes, reposts and polls. [Pounce](https://pounce.rotur.dev) is the app for it, on the web and as an installable app.
+
+Feeds
+For You suggests posts. You can make it less about someone, or say you're not interested in a post, and turn personalisation off.
+Following is posts from people you follow, newest first.
+Posting
+
+Posts can have pictures, videos and polls, and you can schedule them for later. Members can write longer posts. A link to a post looks like pounce.rotur.dev/p/<id>.
+
+Apps can post for you too, but only with your permission, and their posts say which app made them.
+
+Pounces
+
+A pounce is a stronger like. You get a few a day, so they mean more.
+
+Teens
+
+Claw works differently for teens, with safer defaults. A parent or carer can ask Rotur to turn Claw off for a teen.
+
+Previous
+Groups
+Next
+Notifications
+Edit this page on Git

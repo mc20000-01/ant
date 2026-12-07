@@ -1,0 +1,39 @@
+# The Rotur extension
+# source: https://rotur.dev/docs/osl/extension
+
+OSL
+Rotur extension
+The Rotur extension
+The Rotur extension
+
+Rotur accounts in TurboWarp and MistWarp projects, as blocks.
+
+The Rotur extension brings Rotur accounts to Scratch-style projects: sign in, keep data on the account, message other players, friends, credits, keys and badges. It comes two ways:
+
+Where	What you get	Read
+TurboWarp and other editors	Rotur.js, one extension with every block (it shows as Rotur in the palette)	Connect
+MistWarp	Built in, as separate extensions: Rotur Account, Social, Status, Economy, Keys, Shop, Groups and Files	In MistWarp
+Add Rotur.js
+In the editor, choose Add Extension, then Custom Extension.
+Paste https://extensions.mistium.com/featured/Rotur.js.
+Turn on Run extension without sandbox, and choose Load. Rotur.js doesn't load sandboxed.
+How blocks are written here
+Written as	Block
+connect to server with designation: [rtr] …	Command
+(get balance)	Reporter
+<authenticated>	Boolean
+when connected to server	Hat
+
+Lists and objects come back as JSON text. Most blocks that need an account answer Not Logged In when nobody is signed in.
+
+Pages
+Connect and sign in
+Account and storage
+Messages, friends and mail
+Credits, keys and badges
+In MistWarp
+Previous
+originChats bots
+Next
+Connect and sign in
+Edit this page on Git

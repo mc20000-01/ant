@@ -1,0 +1,81 @@
+# OSL and Rotur
+# source: https://rotur.dev/docs/osl/rotur
+
+OSL
+Language
+OSL and Rotur
+OSL and Rotur
+
+std:rotur is OSL's Rotur client. Sign in with a code, then call the whole API with typed results.
+
+std:rotur is a client for the whole Rotur API, built into OSL. Every call returns a result, so errors are values you check rather than crashes.
+
+OSL
+import "std:rotur"
+import "std:json"
+
+*rotur.client client = rotur.load()   // the saved token, if there is one
+if !client.hasToken() (
+  client.login()                      // shows a code to approve at rotur.dev/link
+)
+
+result me = client.me().get()
+if me.isErr() (
+  log "error: " ++ me.unwrapErr().toStr()
+  return
+)
+log json.stringify(me.unwrap())
+Signing in
+Call	Does
+rotur.new()	A client with no token, for public routes
+rotur.new(token)	A client with a token you already have
+rotur.load()	A client with the saved token: ROTUR_TOKEN, or the rotur CLI's ~/.config/rotur/config.json
+client.login()	Runs the device link flow: prints a code, waits for approval, and saves the token
+client.whoami()	Who the token belongs to, and its permissions
+rotur.logout()	Forgets the saved token
+
+login takes {timeout, save, onCode}. Pass onCode to show the code your own way, for example in a window.
+
+Calling the API
+
+Each part of the API is a method on the client that returns a namespace:
+
+OSL
+client.posts().create("hello from OSL")
+client.friends().list()
+client.profiles().lookup("kit", {includePosts: false})
+client.storage().set("my-game", "level", 3)
+client.validators().generate("app_0123456789abcdef")
+client.signing().sign("some text")
+Namespace	Covers
+me()	The account, daily claims, transfers, blocking
+profiles(), avatars()	Other people
+posts(), friends(), following(), notifications()	Claw and people
+gifts(), cosmetics(), keys()	Credits and things to buy
+groups()	Communities
+files(), storage()	Data on the account
+validators(), link(), tokens()	Sign-in plumbing
+signing()	Signatures and encryption
+push(), status(), socket()	Push notifications and realtime presence
+
+Calls need the permissions their routes need; the API reference lists them. For a route without a method, client.get(path), post, put, patch and delete call it directly.
+
+Errors
+Kind	When
+NotFoundError	404
+PermissionError	No token, or the API refused it (401, 402, 403)
+ValueError	Another 4xx
+StateError	A conflict or a rate limit (409, 429)
+TimeoutError, NetworkError	Rotur didn't answer
+
+The message is the API's own error text.
+
+A whole program
+
+The OSL repository has a small Rotur CLI, examples/other/rotur_cli.osl, that logs in, posts, signs and encrypts. It shares its token file with the official rotur CLI.
+
+Previous
+OSL
+Next
+A server in OSL
+Edit this page on Git

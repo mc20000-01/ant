@@ -1,0 +1,562 @@
+# Listening history
+# source: https://rotur.dev/docs/api/listens
+
+API Reference
+Social & Claw
+Listening history
+Listening history
+
+Listening history from people's music status, their stats, and Rotur's charts.
+
+Rotur keeps a listening history for every account that turns it on. A song counts as a listen once it has played for 30 seconds in the account's status, as an activity with media.title and media.artist. It's recorded whatever the account's presence, invisible included. People can also import a last.fm export or their Spotify streaming history. roturFM, at fm.rotur.dev, is the app for it.
+
+All
+GET
+POST
+PATCH
+DELETE
+Collapse all
+Your listening & settings
+7
+DELETE
+/v3/listens
+Delete every listen, keeping the settings
+listens:manage
+https://api.rotur.dev
+/v3/listens
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:manage
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/listens" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+GET
+/v3/listens/friends
+Friends playing something now, and whether you may open their history. Needs friends:view too
+listens:view +1
+https://api.rotur.dev
+/v3/listens/friends
+Link
+Source
+AUTH
+Bearer token
+ANY OF
+listens:view
+friends:view
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/friends" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+POST
+/v3/listens/import
+Import listens from a file the app read, as {source, listens: [{title, artist, album, played_at, duration_ms, played_ms}]}, up to 5000. Listens already recorded are skipped
+listens:manage
+https://api.rotur.dev
+/v3/listens/import
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:manage
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl -X POST "https://api.rotur.dev/v3/listens/import" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+GET
+/v3/listens/settings
+{tracking, chosen, audience, profile_audience, since, listens, tracks, bytes, storage_full}. chosen says whether tracking is the account's own choice
+listens:view
+https://api.rotur.dev
+/v3/listens/settings
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:view
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/settings" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+PATCH
+/v3/listens/settings
+Turn tracking on or off and set who sees it, as {tracking, audience}
+listens:manage
+https://api.rotur.dev
+/v3/listens/settings
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:manage
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/listens/settings" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+PATCH
+/v3/listens/tracks
+Fill in recordings' lengths or covers where they have none, as {tracks: [{id, duration_ms, art}]}, up to 1000
+listens:manage
+https://api.rotur.dev
+/v3/listens/tracks
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:manage
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl -X PATCH "https://api.rotur.dev/v3/listens/tracks" \
+  -H "Authorization: Bearer $ROTUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+Try request
+DELETE
+/v3/listens/plays/:id
+Delete one listen
+listens:manage
+https://api.rotur.dev
+/v3/listens/plays/:id
+Link
+Source
+AUTH
+Bearer token
+PERMISSION
+listens:manage
+RATE LIMIT
+100 a minute (300 with a token)
+PATH PARAMETERS
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl -X DELETE "https://api.rotur.dev/v3/listens/plays/:id" \
+  -H "Authorization: Bearer $ROTUR_TOKEN"
+Try request
+User history & stats
+11
+GET
+/v3/users/:username/listens
+Someone's listens, newest first, as a page. ?artist= and ?album= narrow it
+Public
+https://api.rotur.dev
+/v3/users/:username/listens
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens"
+Try request
+GET
+/v3/users/:username/listens/album
+One album, by ?artist= and ?name=
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/album
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/album"
+Try request
+GET
+/v3/users/:username/listens/artist
+One artist, by ?name=
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/artist
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/artist"
+Try request
+GET
+/v3/users/:username/listens/insights
+Streaks, their biggest day, longest session, variety and new discoveries for a period
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/insights
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/insights"
+Try request
+GET
+/v3/users/:username/listens/now
+What they're playing now, or null
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/now
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/now"
+Try request
+GET
+/v3/users/:username/listens/on-this-day
+What they played on a date in earlier years, by ?date=MM-DD
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/on-this-day
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/on-this-day"
+Try request
+GET
+/v3/users/:username/listens/stats
+Totals, top tracks, artists and albums, and listens over time, by hour and by weekday
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/stats
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/stats"
+Try request
+GET
+/v3/users/:username/listens/stream
+How their top artists share the weeks or months of a period
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/stream
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/stream"
+Try request
+GET
+/v3/users/:username/listens/timeline
+Every year, season and month they listened, with its top artist and song
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/timeline
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/timeline"
+Try request
+GET
+/v3/users/:username/listens/top/:kind
+Their top tracks, artists or albums, as a page
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/top/:kind
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+kind
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/top/:kind"
+Try request
+GET
+/v3/users/:username/listens/tracks/:id
+One song: its recordings, plays over time and recent listens
+Public
+https://api.rotur.dev
+/v3/users/:username/listens/tracks/:id
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+username
+path
+required
+id
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/users/:username/listens/tracks/:id"
+Try request
+Rotur charts
+7
+GET
+/v3/listens/rotur
+Rotur's charts: the last 24 hours' hot songs, and the week's songs, artists, albums and listeners
+Public
+https://api.rotur.dev
+/v3/listens/rotur
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur"
+Try request
+GET
+/v3/listens/rotur/album
+One album over the last 30 days on Rotur, by ?artist= and ?name=
+Public
+https://api.rotur.dev
+/v3/listens/rotur/album
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/album"
+Try request
+GET
+/v3/listens/rotur/artist
+One artist over the last 30 days on Rotur, by ?name=
+Public
+https://api.rotur.dev
+/v3/listens/rotur/artist
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/artist"
+Try request
+GET
+/v3/listens/rotur/search
+Songs, artists, albums and people on Rotur's charts matching ?q=
+Public
+https://api.rotur.dev
+/v3/listens/rotur/search
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+100 a minute (300 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/search"
+Try request
+GET
+/v3/listens/rotur/song
+One song over the last 30 days on Rotur, by ?artist= and ?title=, with its top listeners
+Public
+https://api.rotur.dev
+/v3/listens/rotur/song
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/song"
+Try request
+GET
+/v3/listens/rotur/trends
+Everyone's top artists and songs for every month, season and year
+Public
+https://api.rotur.dev
+/v3/listens/rotur/trends
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/trends"
+Try request
+GET
+/v3/listens/rotur/top/:kind
+Rotur's top tracks, artists, albums or listeners over 24h, 7d or 30d, as a page
+Public
+https://api.rotur.dev
+/v3/listens/rotur/top/:kind
+Link
+Source
+AUTH
+Public
+RATE LIMIT
+6000 a minute (24000 with a token)
+PATH PARAMETERS
+kind
+path
+required
+REQUEST
+curl
+JavaScript
+curl "https://api.rotur.dev/v3/listens/rotur/top/:kind"
+Try request
+Who sees it
+
+From 2 December 2026, histories are on by default for adults who haven't turned them off. Under-18s, accounts without a date of birth and sub accounts are only recorded if they turn it on. The account's own choice always wins.
+
+Only the listens are kept: when a song started, the recording, how long it played and which app played it. They count towards the account's storage, and when it's full, new listens aren't recorded and imports stop with 413 storage_full.
+
+The owner always does. Others do when the history's audience (everyone, friends or nobody) and the profile's own audience allow it; otherwise reads answer 403 listens_private. Until it's set, audience is everyone for adults and nobody for anyone else. An app's token reads someone's history as a signed-out visitor would, unless it holds listens:view.
+
+Anyone who can't see the owner is online doesn't get the last hour of listens or what's playing now, so a history doesn't give away someone who is invisible.
+
+Ranges
+
+Stats take ?range= (7d, 30d, 90d, 180d, 365d or all), ?period= (a year, season, month or day: 2025, 2025-summer, 2025-03, 2025-03-14), or ?from= and ?to=. period wins over the others, and a bad one is 400 invalid_period. ?tz= is the viewer's offset from UTC in minutes, east positive, for days, hours and where a period starts.
+
+Songs, artists and albums
+
+A recording (track, with an id) is a title by an artist on an album at a length; plays whose titles, artists, albums and lengths agree are the same recording. A song is every recording of one title by its first artist, and is what charts count. A listen counts for every artist its credit names: "feat." always separates artists, and a comma, & or "and" only does between names already heard on their own, so "Tyler, The Creator" stays one artist.
+
+A listen is {id, played_at, played_ms, source, track}, and a track {id, title, artist, album, duration_ms, art, mbid}, leaving out what isn't known. Song, artist and album rows add plays and listeners over the range.
+
+Rotur's charts are made from every history a signed-out visitor may see, from accounts that listened in the last 30 days, and are worked out every five minutes. They rank by how many people played something, then by plays. Making a history private takes it out at once.
+
+Previous
+Status
+Next
+Emojis
+Edit this page on Git
