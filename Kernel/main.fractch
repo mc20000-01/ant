@@ -6003,6 +6003,12 @@ def @cmd_window() {
   }
   if wm_on == 1 && gfx_full == 1 {
     wm_on = 0;
+    gfx_full = 0;
+    gfx_pixel = 0;
+    font_px = 1.5;
+    @layout();
+    tty_force = 1;
+    tty_dirty = 1;
     @emitln("window: exited");
     return;
   }
