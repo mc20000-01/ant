@@ -1585,7 +1585,7 @@ def @sh_prompt() {
 def @shell_loop() {
   local line = "";
   if boot_window == 1 && boot_tui == 0 {
-    @cmd_termenter();
+    @cmd_window();
   }
   until shell_running == 0 {
     @top_shell();
@@ -1752,6 +1752,8 @@ def @sh_dispatch() {
     case "rotur" { @cmd_rotur(); }
     case "termenter" { @cmd_termenter(); }
     case "wm" { @cmd_termenter(); }
+    case "window" { @cmd_window(); }
+    case "gfx" { @cmd_gfx(); }
     case "img" { @cmd_img(); }
     case "button" { @cmd_button(); }
     case "image" { @cmd_img(); }
@@ -3857,6 +3859,10 @@ def @boot_parse() {
   if length(q) == 0 { q = @url_flag("termenter"); }
   if length(q) == 0 { q = @url_flag("bootflag"); }
   if length(q) > 0 { boot_window = @flag_on(q); }
+  if @idx(boot_cmdline, "gfx") > 0 { boot_gfx = 1; }
+  q = @url_flag("gfx");
+  if length(q) > 0 { boot_gfx = @flag_on(q); }
+  if boot_gfx == 1 { boot_window = 1; }
   q = @url_flag("tui");
   if length(q) > 0 { boot_tui = @flag_on(q); }
   q = @url_flag("css");
@@ -5835,7 +5841,7 @@ def @wm_key(p_k) {
   if wm_focus == 0 { @wm_term_key(k); } else { @wm_app_key(k); }
 }
 
-def @wm_init() {
+def @wm_init(p_mode) {
   local out = "";
   local nl = 0;
   local body = "";
@@ -5843,10 +5849,13 @@ def @wm_init() {
   wm_on = 1;
   wm_split = 0;
   wm_focus = 0;
-  wm_launcher = 1;
+  wm_launcher = 0;
   wm_lsel = 1;
   wm_app = "rotur";
-  if boot_osk == 1 {
+  if p_mode == 1 {
+    wm_launcher = 1;
+  }
+  if boot_osk == 1 && p_mode == 1 {
     clear(osk_custom);
     osk_off = 0;
     append(osk_custom, "Term|F2");
@@ -5927,8 +5936,28 @@ def @wm_loop() {
 
 def @cmd_termenter() {
   if boot_tui == 1 { @errln("termenter: needs the graphical console"); return; }
-  @wm_init();
+  @wm_init(0);
   @wm_loop();
+}
+
+def @cmd_window() {
+  if boot_tui == 1 { @errln("window: needs the graphical console"); return; }
+  if wm_on == 1 && wm_launcher == 1 {
+    wm_on = 0;
+    if boot_osk == 1 { clear(osk_custom); osk_off = 0; status_dirty = 1; tty_dirty = 1; }
+    @emitln("window: exited");
+    return;
+  }
+  @wm_init(1);
+  @wm_loop();
+}
+
+def @cmd_gfx() {
+  if boot_tui == 1 { @errln("gfx: needs the graphical console"); return; }
+  if boot_gfx == 1 { boot_gfx = 0; @emitln("gfx: off"); }
+  else { boot_gfx = 1; @emitln("gfx: on"); }
+  if wm_on == 1 { wm_on = 0; }
+  @cmd_window();
 }
 
 /* -------------------------------------------------- host, python, js, web */

@@ -370,6 +370,7 @@ var boot_theme = "";
 var boot_tui = 0;
 /* window boot flag: launch the termenter window manager on boot. */
 var boot_window = 0;
+var boot_gfx = 0;
 var boot_user = "";
 var boot_wrap = 1;
 var boot_syntax = 1;
