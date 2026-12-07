@@ -23,9 +23,11 @@ turbo and no limits. The pin matters: raw.githubusercontent has kept serving an
 older `main/antknl.sb3` after a push, so a `main` URL can load stale bytes from a
 CDN edge or the browser cache. A commit-pinned URL changes with every build, so
 there is nothing to go stale - the same link always yields the same artifact.
-Bump the pin in the same commit as a new `antknl.sb3` (see
-[Reproducible builds](#reproducible-builds)). The link also carries the boot
-flags as query parameters, so one URL configures the whole boot.
+When the artifact changes, point the links at the commit that shipped it: a
+commit cannot name itself, so the pin lands in the commit after the new
+`antknl.sb3` (see [Reproducible builds](#reproducible-builds)). The link also
+carries the boot flags as query parameters, so one URL configures the whole
+boot.
 
 ### Boot flags
 
@@ -434,8 +436,8 @@ in `Stage/main.fractch` (next to `kernel_version`) is printed as
 prompt. Bump it in the same commit as a new `antknl.sb3`; a second build on the
 same day takes `-2`, `-3`. It is a plain constant rather than a timestamp, so
 two packs of the same source stay byte-identical. The play links at the top pin
-the artifact by commit sha for the same reason, and are bumped with the build
-id. The pre-commit hook runs
+the artifact by commit sha for the same reason; after a build commit, repoint
+them at it. The pre-commit hook runs
 `tools/check.sh` first (parse/lint plus `tools/lint_lists.py`, which fails on a
 list operation aimed at a custom-block parameter or a local - Scratch would
 only ever fill a phantom list named after the parameter), then the same pack
