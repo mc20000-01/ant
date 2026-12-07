@@ -1,0 +1,9 @@
+body { font-family: system-ui, sans-serif; background: #0b0f1a; color: #b7ebd1; margin: 0; padding: 1.5rem; }
+.container { max-width: 900px; margin: 0 auto; }
+h1, h2, h3 { color: #3fdd78; }
+a { color: #3ad988; }
+pre { background: #141a2a; border: 1px solid #1f3b73; border-radius: 6px; padding: 1rem; overflow-x: auto; white-space: pre-wrap; }
+nav { margin-bottom: 1rem; }
+nav a { margin-right: .75rem; }
+.card { background: #141a2a; border: 1px solid #1f3b73; border-radius: 8px; padding: 1.25rem; margin: 1rem 0; }
+ul { line-height: 1.8; }
