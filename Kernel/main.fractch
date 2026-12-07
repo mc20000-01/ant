@@ -5535,6 +5535,7 @@ def @wm_box(p_name, p_h, p_app, p_focus) {
 }
 
 def @wm_draw() {
+  if gfx_full == 1 { tty_dirty = 1; return; }
   local H = tty_rows - 2;
   local th = @wm_th();
   local i = 0;
@@ -5990,7 +5991,7 @@ def @cmd_termenter() {
 
 def @cmd_window() {
   if boot_tui == 1 { @errln("window: needs the graphical console"); return; }
-  if wm_on == 1 && wm_launcher == 1 {
+  if wm_on == 1 && wm_launcher == 1 && gfx_full == 0 {
     wm_on = 0;
     gfx_pixel = 0;
     font_px = 1.5;
@@ -5998,6 +5999,19 @@ def @cmd_window() {
     tty_force = 1;
     if boot_osk == 1 { clear(osk_custom); osk_off = 0; status_dirty = 1; tty_dirty = 1; }
     @emitln("window: exited");
+    return;
+  }
+  if wm_on == 1 && gfx_full == 1 {
+    wm_on = 0;
+    @emitln("window: exited");
+    return;
+  }
+  if gfx_full == 1 {
+    gfx_pixel = 1;
+    font_px = 1;
+    @layout();
+    @wm_init(0);
+    @wm_loop();
     return;
   }
   @wm_init(1);

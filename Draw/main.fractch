@@ -62,7 +62,11 @@ when flag {
       /* tui mode has no pen console: everything goes to console.log. */
       if boot_tui == 0 { @draw_all(); }
     }
-    if img_on == 0 && tty_dirty == 1 && gfx_full == 1 {
+    if img_on == 0 && tty_dirty == 1 && gfx_full == 1 && wm_on == 1 {
+      tty_dirty = 0;
+      if boot_tui == 0 { @draw_gfx_wm(); }
+    }
+    if img_on == 0 && tty_dirty == 1 && gfx_full == 1 && wm_on == 0 {
       tty_dirty = 0;
     }
     if img_on == 0 && bar_dirty == 1 {
@@ -297,6 +301,52 @@ def @gfx_exec() {
   }
   gfx_dirty = 0;
   gfx_op = "";
+}
+
+def @gfx_text_at(p_x, p_y, p_text, p_color) {
+  pen.setPenColorToColor(COLOR: p_color);
+  t_pen = p_color;
+  pen.setPenSizeTo(SIZE: t_px);
+  local col = floor((p_x - t_x0) / t_adv) + 1;
+  if col < 1 { col = 1; }
+  local i = 1;
+  until i > length(p_text) {
+    @draw_glyph(p_text.letter(i), col + i - 1, p_y, p_color);
+    i += 1;
+  }
+}
+
+def @draw_gfx_wm() {
+  @wipe();
+  /* desktop backdrop */
+  @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b0f1a");
+  /* terminal window */
+  local wx1 = 0 - stage_w / 2 + 16;
+  local wy1 = 0 - stage_h / 2 + 16;
+  local wx2 = stage_w / 2 - 16;
+  local wy2 = stage_h / 2 - 16;
+  @gfx_rect(wx1, wy1, wx2, wy2, "#141a2a");
+  /* title bar */
+  @gfx_rect(wx1, wy2 - 22, wx2, wy2, "#1f3b73");
+  @gfx_text_at(wx1 + 4, wy2 - 18, "terminal", "#ffffff");
+  /* content */
+  local tr = floor((wy2 - wy1 - 44) / t_line);
+  if tr < 1 { tr = 1; }
+  if wm_tfollow == 1 {
+    wm_term_top = wm_term.length - tr + 1;
+    if wm_term_top < 1 { wm_term_top = 1; }
+  }
+  local i = 0;
+  local idx = 0;
+  until i >= tr {
+    idx = wm_term_top + i;
+    if idx >= 1 && idx <= wm_term.length {
+      @gfx_text_at(wx1 + 4, wy2 - 40 - i * t_line, item(wm_term, idx), t_ink);
+    }
+    i += 1;
+  }
+  /* input line */
+  @gfx_text_at(wx1 + 4, wy1 + 4, wm_cwd ++ " $ " ++ wm_term_in, t_ink);
 }
 
 def @gfx_rect(p_x1, p_y1, p_x2, p_y2, p_color) {
