@@ -196,6 +196,10 @@ var stage_note = "";
 var status_line = "";
 var status_dirty = 0;
 var status_tick = 0;
+/* Last status row and on-screen keyboard signatures painted, so a keystroke
+   that changes neither does not redraw either. Cleared by a full wipe. */
+var status_sig = "";
+var osk_sig = "";
 var proc_running = 0;
 var proc_urun = 0;
 var proc_srun = 0;
@@ -354,6 +358,9 @@ var kbd_lines = [];
 var dmesg_buf = [];
 /* dbout: the debug report buffer and its pager. */
 var db_lines = [];
+/* One ANSI line per db copy, joined once instead of growing one string per
+   line (quadratic on a full 4000-row transcript). */
+var ansi_lines = [];
 var db_top = 1;
 var db_quit = 0;
 var db_foot = "";

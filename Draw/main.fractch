@@ -74,7 +74,7 @@ when flag {
        click on one follows it. The kernel loop reads web_hover / web_click. */
     if img_on == 0 && web_on == 1 { @web_sb_drag(); }
     if img_on == 0 && web_on == 1 { @web_hover(); }
-    if img_on == 0 { @top_click(); }
+    if img_on == 0 && top_on == 1 { @top_click(); }
     if img_on == 0 && boot_osk == 1 {
       if mouseDown() == 1 {
         if osk_down == 0 {
@@ -262,6 +262,7 @@ def @draw_all() {
   local live_drawn = 0;
   local caret_on = 0;
   local caret_moved = 0;
+  local vlen = 0;
   local wr = 0;
   local m = 1;
   local pv = 0;
@@ -284,6 +285,10 @@ def @draw_all() {
       append(pv_s_shown, 0);
       r += 1;
     }
+    /* The wipe took the status line and the keyboard with it, so both caches
+       have to be invalidated or @draw_status would skip their repaint. */
+    status_sig = "";
+    osk_sig = "";
     @wipe();
   }
   if web_dirty == 1 {
@@ -312,7 +317,9 @@ def @draw_all() {
       live = live ++ kbd_line;
     }
   }
-  live = @d_tail(live, tty_cols - 1);
+  /* One visible-length scan serves both the tail cut and the caret column. */
+  vlen = @d_vis(live);
+  live = @d_tail_n(live, tty_cols - 1, vlen);
   hi_row = 0;
   if web_on == 1 && web_row > 0 {
     wr = web_row - start + 1;
@@ -325,7 +332,7 @@ def @draw_all() {
     caret_on = 1;
     lr = total - start + 1;
     if lr >= 1 && lr <= tty_rows {
-      cc = @d_vis(live) + 1;
+      cc = vlen + 1;
       if cc > tty_cols { cc = tty_cols; }
     } else {
       lr = 0;
@@ -400,7 +407,7 @@ def @draw_all() {
     status_dirty = 0;
     @draw_status();
   }
-  @draw_scrollbar();
+  if web_on == 1 { @draw_scrollbar(); }
 }
 
 /* Visible columns in a line: {0}..{7} markers take no space. */
@@ -421,30 +428,38 @@ def @d_vis(p_s) {
   return n;
 }
 
-/* Last p_n visible characters of a line, markers kept. The prompt row uses it
-   so a command longer than the row scrolls instead of being clipped. */
-def @d_tail(p_s, p_n) {
+/* Last p_n visible characters of a line, markers kept. p_total is the line's
+   visible length when the caller already counted it, so the prompt row does
+   not scan the same string twice. Markers seen before the cut are carried in
+   front: they hold the colour state the tail is drawn in. The tail itself is
+   one substring, not one concat per character (which was quadratic on a long
+   command). */
+def @d_tail_n(p_s, p_n, p_total) {
   local s = "" ++ p_s;
-  local total = @d_vis(s);
+  local m = length(s);
   local skip = 0;
   local i = 1;
   local n = 0;
+  local pre = "";
   local c = "";
-  local out = "";
-  if total <= p_n { return s; }
-  skip = total - p_n;
-  until i > length(s) {
+  if p_n <= 0 { return ""; }
+  if p_total <= p_n { return s; }
+  skip = p_total - p_n;
+  until i > m || n >= skip {
     c = s.letter(i);
-    if c == "{" && i + 2 <= length(s) && s.letter(i + 2) == "}" {
-      out = out ++ @substr(s, i, i + 2);
+    if c == "{" && i + 2 <= m && s.letter(i + 2) == "}" {
+      pre = pre ++ @substr(s, i, i + 2);
       i += 3;
     } else {
-      n += 1;
-      if n > skip { out = out ++ c; }
       i += 1;
+      n += 1;
     }
   }
-  return out;
+  return pre ++ @substr(s, i, m);
+}
+
+def @d_tail(p_s, p_n) {
+  return @d_tail_n(p_s, p_n, @d_vis(p_s));
 }
 
 /* Character at visible column p_v of a line, skipping {n} markers. */
@@ -620,10 +635,28 @@ def @draw_status() {
   local c = 1;
   local j2 = 1;
   local bn = 0;
+  local sig = "";
+  local j = 1;
   if boot_osk == 1 {
+    /* The keyboard only changes when its buttons, scroll offset, grid or
+       colours do. Typing used to repaint all of it (about 40 glyphs) on every
+       keystroke, which was the most expensive thing the prompt did with
+       osk=1. */
+    sig = osk_off ++ "|" ++ tty_cols ++ "|" ++ t_x0 ++ "|" ++ t_status ++ "|" ++ t_line ++ "|" ++ t_adv ++ "|" ++ t_ink ++ "|" ++ t_bg ++ "|" ++ item(t_pal, 5) ++ "|" ++ item(t_pal, 6);
+    until j > osk_custom.length {
+      sig = sig ++ "|" ++ item(osk_custom, j);
+      j += 1;
+    }
+    if sig == osk_sig { return; }
+    osk_sig = sig;
     @draw_osk();
     return;
   }
+  /* Same idea for the status row: only repaint when the text, note, scroll
+     badge, colours or geometry it is drawn from actually changed. */
+  sig = status_line ++ "|" ++ bar_note ++ "|" ++ tty_scroll ++ "|" ++ t_ink ++ "|" ++ t_bg ++ "|" ++ item(t_pal, 5) ++ "|" ++ t_status ++ "|" ++ tty_cols;
+  if sig == status_sig { return; }
+  status_sig = sig;
   if length(note) == 0 && tty_scroll > 0 { note = "^" ++ tty_scroll; }
   if length(note) > 0 {
     if length(note) > tty_cols { note = @substr(note, 1, tty_cols); }
@@ -806,12 +839,19 @@ def @draw_text_row(p_text, p_r) {
         wt = 0;
         i += 3;
       } else {
-        @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
+        if ch != " " || ul == 1 || hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
+          @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
+        }
         i += 1;
         col += 1;
       }
     } else {
-      @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
+      /* A blank cell nothing is inverted or underlined in would draw no pixel
+         and change no colour, so skip the two nested calls for it. Spaces are
+         the most common cell in boot output. */
+      if ch != " " || ul == 1 || hi == 1 || (sel_on == 1 && sc1 > 0 && col >= sc1 && col <= sc2) {
+        @top_cell(ch, col, y, clr, sl, cs, wt, hi, sc1, sc2, ul);
+      }
       i += 1;
       col += 1;
     }
@@ -832,8 +872,11 @@ def @top_cell(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_wt, p_hi, p_sc1, p_sc2, p_u
 /* Glyph with style: p_sl shears the glyph for italic, p_cs maps the letter to
    upper (1) or lower (2) case, and p_wt is 0 normal, 1 bold, 2 thin. */
 def @draw_glyph2(p_ch, p_col, p_y, p_clr, p_sl, p_cs, p_wt) {
-  local i = indexOf(font_chars, p_ch);
+  local i = 0;
+  /* Blank cells need no glyph, and the glyph list is 95 entries long: test
+     them before searching it instead of after. */
   if length(p_ch) == 0 || contains(" ", p_ch) { return; }
+  i = indexOf(font_chars, p_ch);
   if i == 0 { return; }
   if p_cs == 1 && i >= 66 && i <= 91 { i -= 32; }
   if p_cs == 2 && i >= 34 && i <= 59 { i += 32; }
