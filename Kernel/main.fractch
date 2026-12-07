@@ -5320,6 +5320,7 @@ def @wm_box(p_name, p_h, p_app, p_focus) {
   local w = tty_cols;
   local col = "{6}";
   local title = " " ++ p_name ++ " ";
+  if p_focus == 1 { title = " " ++ p_name ++ " [x] "; }
   local fill = 0;
   local rows = p_h - 2;
   local i = 0;
