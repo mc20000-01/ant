@@ -13,8 +13,8 @@ use "roturStatus";
 use "roturSocial";
 use "roturShop";
 use "roturFiles";
-use "mistiumoriginchats" from "https://extensions.mistium.com/featured/OriginChats.js";
-use "roturCall" from "https://extensions.mistium.com/featured/roturVoice.js";
+use "mistiumoriginchats" from "extensions/OriginChats.js";
+use "roturCall" from "extensions/roturVoice.js";
 /* The shell's `js` command runs on EvalPlus, a gallery extension that MistWarp
    loads unsandboxed after one "Run with full access" prompt. It lives on a
    trusted gallery origin, so a project loaded from a raw URL does not need the
