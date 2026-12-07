@@ -1341,11 +1341,79 @@ def @env_get(p_k) {
 
 /* ------------------------------------------------------------------ shell */
 
+def @ansi_apply(p_s) {
+  /* Minimal ANSI SGR handling: map common ESC[...m codes to {n} markers.
+     ESC (char 27) cannot be written literally in fractch; detect it as a
+     control char that is not newline/tab and not printable. */
+  local s = "" ++ p_s;
+  local out = "";
+  local i = 1;
+  local ch = "";
+  local code = "";
+  local n = 0;
+  local j = 0;
+  until i > length(s) {
+    ch = s.letter(i);
+    /* ESC? control char: not space..~ and not newline/tab */
+    if length(ch) == 1 && ch < " " && ch != "\n" && ch != "\t" && ch != "\r" {
+      if i < length(s) && s.letter(i + 1) == "[" {
+        i += 2;
+        code = "";
+        until i > length(s) {
+          ch = s.letter(i);
+          if (ch >= "0" && ch <= "9") || ch == ";" || ch == "?" { code = code ++ ch; i += 1; }
+          else { i += 1; break; }
+        }
+        /* apply SGR only when the final char was 'm' (we already consumed it) */
+        if length(code) == 0 { out = out ++ "{1}"; }
+        else {
+          @split_ch(code, ";");
+          j = 1;
+          until j > acct_f.length {
+            n = 1 * item(acct_f, j);
+            if n == 0 { out = out ++ "{1}"; }
+            if n == 1 { out = out ++ "{B}"; }
+            if n == 22 { out = out ++ "{b}"; }
+            if n == 30 { out = out ++ "{0}"; }
+            if n == 31 { out = out ++ "{2}"; }
+            if n == 32 { out = out ++ "{3}"; }
+            if n == 33 { out = out ++ "{6}"; }
+            if n == 34 { out = out ++ "{4}"; }
+            if n == 35 { out = out ++ "{5}"; }
+            if n == 36 { out = out ++ "{7}"; }
+            if n == 37 { out = out ++ "{1}"; }
+            if n == 90 { out = out ++ "{8}"; }
+            if n == 91 { out = out ++ "{2}"; }
+            if n == 92 { out = out ++ "{3}"; }
+            if n == 93 { out = out ++ "{6}"; }
+            if n == 94 { out = out ++ "{4}"; }
+            if n == 95 { out = out ++ "{5}"; }
+            if n == 96 { out = out ++ "{7}"; }
+            if n == 97 { out = out ++ "{1}"; }
+            if n == 39 { out = out ++ "{1}"; }
+            j += 1;
+          }
+        }
+      } else {
+        i += 1;
+        if i <= length(s) {
+          ch = s.letter(i);
+          if ch == "(" || ch == ")" || ch == "[" { i += 1; }
+        }
+      }
+    } else {
+      out = out ++ ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
 def @emit(p_s) {
   if sh_capture == 1 {
     append(sh_out, p_s);
   } else {
-    @tty_write(p_s);
+    @tty_write(@ansi_apply(p_s));
   }
 }
 
@@ -1353,7 +1421,7 @@ def @emitln(p_s) {
   if sh_capture == 1 {
     append(sh_out, p_s);
   } else {
-    @tty_write(p_s);
+    @tty_write(@ansi_apply(p_s));
     @tty_newline();
   }
 }
@@ -5427,7 +5495,7 @@ def @wm_th() {
 }
 
 def @wm_term_add(p_s) {
-  local s = @wm_plain("" ++ p_s);
+  local s = @wm_plain(@ansi_apply("" ++ p_s));
   local w = tty_cols - 2;
   if w < 8 { w = 8; }
   if length(s) == 0 { append(wm_term, ""); wm_tfollow = 1; return; }
