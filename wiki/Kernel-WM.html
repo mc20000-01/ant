@@ -11,7 +11,8 @@
 <div class="container">
 <nav><a href="Home.html">Home</a> | <a href="Architecture.html">Architecture</a> | <a href="Rebuild.html">Rebuild</a> | <a href="Getting-Started.html">Getting-Started</a> | <a href="Boot-Flags.html">Boot-Flags</a> | <a href="Commands.html">Commands</a> | <a href="Window-Manager.html">Window-Manager</a> | <a href="Stage.html">Stage</a> | <a href="Kernel-Core.html">Kernel-Core</a> | <a href="Kernel-Shell.html">Kernel-Shell</a> | <a href="Kernel-System.html">Kernel-System</a> | <a href="Kernel-Rotur.html">Kernel-Rotur</a> | <a href="Kernel-WM.html">Kernel-WM</a> | <a href="Draw.html">Draw</a> | <a href="Terminal.html">Terminal</a> | <a href="Process.html">Process</a> | <a href="Extensions-Deep.html">Extensions-Deep</a> | <a href="Extensions.html">Extensions</a> | <a href="index.html">wiki home</a> | <a href="../index.html">project home</a></nav>
 <h1>Kernel WM</h1>
-<pre># Window manager, termenter and gfx blocks
+<pre>
+# Window manager, termenter and gfx blocks
 
 There are two related things:
 
@@ -77,14 +78,54 @@ Queued into `gfx_op`/`gfx_*` and executed by `@gfx_exec` in Draw.
 ## Renderer side (Draw)
 
 - `@draw_gfx_console_chrome()` — draws the console window: background, border,
-  title bar `antknl console`, minimize/close controls, and the bottom
-  app-launcher/pinned bar.
+  title bar `antknl console`, minimize/close controls. The app-launcher buttons
+  live in the desktop dock, not inside the terminal frame.
 - `@draw_gfx_wm()` — draws the desktop (backdrop + grid), the terminal window
   with shadow, border, title bar `terminal`, controls, resize grip, then the
   `wm_term` text and the input line.
-- `@gfx_rect(p_x1,p_y1,p_x2,p_y2,p_color)` — filled rectangle via horizontal pen lines.
+- `@gfx_rect(p_x1,p_y1,p_x2,p_y2,p_color)` — filled rectangle; large fills use 8px pen bands and thin rects a single stroke.
 - `@gfx_text_at(p_x,p_y,p_text,p_color)` — glyph text.
 - `@gfx_exec()` — pops one queued gfx op and runs it.
+
+## Desktop apps (dock and `d`)
+
+Window/gfx mode has a dock along the bottom edge and three detached GUI apps:
+
+| id | app | window buffer |
+|---|---|---|
+| 1 | browse | `ab_url`, `ab_title`, `ab_lines`, `ab_lhref`, `ab_links`, `ab_top`, `ab_hist`, `ab_fwd`; URL bar `ab_focus`, `ab_edit`, `ab_sel`, caret `ab_caret`, view `ab_view`/`ab_vis`; render `ab_render`, `ab_frame_ok`; shortcuts `br_keys_ok` |
+| 2 | rotur | reuses `rotur_rows`, `rotur_akind`, `rotur_aarg`, `rotur_body`, `rotur_sel`, `rotur_top`, `rotur_b_top` |
+| 3 | files | `af_ino`, `af_path`, `af_lines`, `af_ino_row`, `af_dir_row`, `af_view`, `af_vlines` |
+
+Window state is parallel lists in Stage: `app_on`, `app_x/y/w/h`, `app_min`,
+`app_mw/mh/my`, `app_z` (paint order, `app_top` highest), plus `app_ev` /
+`app_ev_row` for pointer events queued by Draw. `d browse [--render] [URL]`,
+`d rotur`, `d files` and `d term` open the app in its own window from the shell
+(turning window mode on first if needed) and return to the prompt. The dock
+sends the same open events.
+
+| Block | Purpose |
+|---|---|
+| `@app_open(p_id)` | mark a window open, raise it, request a repaint |
+| `@ab_load(p_url)` / `@ab_follow(p_href)` / `@ab_back()` / `@ab_forward()` | browse window page buffer and history |
+| `@ab_go(p_url)` | a new branch: clears forward history, then text or render load |
+| `@ab_render_load(p_url)` / `@ab_render_toggle()` | real page in keylog&#x27;s iframe, or back to text |
+| `@app_iframe_fit()` | place/hide the render iframe over the browse window content |
+| `@af_load(p_ino)` / `@af_row(p_row)` | file manager listing and viewer |
+| `@app_rotur_row(p_row)` | select and activate a rotur row |
+| `@apps_poll()` | drain `app_ev` from the shell input loop |
+| `@cmd_detach()` | `d` command |
+
+`@apps_poll()` only runs while the shell is waiting at the prompt, so pointer
+events are handled between commands and a detached app never blocks the tty.
+
+### Console reflow
+
+`@tty_reflow()` rewraps `tty_log` when `tty_cols` changes (window resize, font
+or stage change). It copies `{n}` markers and `[n]` link tokens whole, carries
+style markers onto continuation rows, drops inline-image anchors, and
+invalidates the row caches. Draw sets `tty_reflow` at the end of a resize drag;
+`@layout` calls it directly for command-driven width changes.
 
 ## Services
 

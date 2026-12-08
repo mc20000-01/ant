@@ -25,6 +25,17 @@ var t_ink = "#3fdd78";
 var t_pen = "";
 var t_dim = "#1f7a44";
 var t_bg = "#000000";
+/* The window frame only changes when the window does, so it is painted on a
+   forced repaint instead of on every console row update. */
+var chrome_dirty = 1;
+/* Per-clone tiling state: which horizontal band this clone owns, and the last
+   bg_gen it painted. */
+var bg_band = 0;
+var bg_seen = 0;
+/* Last mouse position used for a drag/resize, so a held button that is not
+   moving does not force a repaint on every VM frame. */
+var drag_px = 0;
+var drag_py = 0;
 
 when flag {
   hide;
@@ -41,6 +52,17 @@ when flag {
   gotoXY 0, 0;
   backdrop "bg";
   @wipe();
+  /* Painter clones tile the desktop. They are cheap at rest (one wait per
+     frame each) and every one of them skips the window's padded rectangle,
+     so they can never paint over the frame or its text. */
+  bg_gen = 0;
+  bg_band = 0;
+  broadcastWait bg_die;
+  until bg_band >= bg_clones {
+    clone;
+    bg_band += 1;
+  }
+  bg_band = 0;
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);
@@ -69,7 +91,24 @@ when flag {
     }
     if img_on == 0 && tty_dirty == 1 && gfx_full == 1 && wm_on == 0 {
       tty_dirty = 0;
-      if boot_tui == 0 { @draw_all(); @draw_gfx_console_chrome(); }
+      if boot_tui == 0 { @draw_all(); }
+    }
+    if img_on == 0 && chrome_dirty == 1 && gfx_full == 1 && wm_on == 0 {
+      chrome_dirty = 0;
+      if boot_tui == 0 { @draw_gfx_console_chrome(); }
+    }
+    if img_on == 0 && ab_chrome == 1 && gfx_full == 1 && wm_on == 0 {
+      ab_chrome = 0;
+      if boot_tui == 0 {
+        /* Typing only changes the address bar. When browse is the top
+           window, repaint just that bar and leave the toolbar buttons,
+           desktop, terminal, dock and other windows alone. */
+        if item(app_on, 1) == 1 && item(app_min, 1) == 0 && @app_istop(1) == 1 {
+          @gfx_browse_bar();
+        } else {
+          @draw_gfx_console_chrome();
+        }
+      }
     }
     if img_on == 0 && bar_dirty == 1 {
       bar_dirty = 0;
@@ -100,6 +139,25 @@ when flag {
       }
     }
   }
+}
+
+/* Painter clone: hide, remember the band index copied at creation, and poll
+   the repaint generation. One wait per clone per frame is the whole idle
+   cost. */
+when clone {
+  hide;
+  bg_seen = 0;
+  forever {
+    if gfx_full == 1 && img_on == 0 && bg_seen != bg_gen {
+      bg_seen = bg_gen;
+      if bg_band < bg_n { @bg_band_paint(bg_band); }
+    }
+    wait 0.01;
+  }
+}
+
+when broadcast bg_die {
+  deleteClone;
 }
 
 /* Paint the image cell grid. net.imageCells gives one #rrggbb per cell at
@@ -267,6 +325,12 @@ def @gfx_exec() {
   if gfx_op == "clear" {
     @wipe();
     if length(gfx_color) > 0 { @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, gfx_color); }
+    /* The wipe took the console window with it: repaint the whole frame. */
+    if gfx_full == 1 {
+      tty_force = 1;
+      tty_dirty = 1;
+      chrome_dirty = 1;
+    }
   }
   if gfx_op == "pixel" {
     penUp;
@@ -320,19 +384,13 @@ def @gfx_text_at(p_x, p_y, p_text, p_color) {
 
 def @draw_gfx_wm() {
   @wipe();
-  /* desktop backdrop */
-  @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b1220");
-  /* desktop grid */
-  local gx = 0 - stage_w / 2;
-  until gx > stage_w / 2 {
-    @gfx_rect(gx, 0 - stage_h / 2, gx, stage_h / 2, "#101a2e");
-    gx += 48;
-  }
+  @gfx_desktop();
+  @bg_patch_window();
   /* terminal window (moved/resized via win_*) */
   local ww = win_w;
   local wh = win_h;
-  if ww <= 0 { ww = stage_w - 32; }
-  if wh <= 0 { wh = stage_h - 32; }
+  if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+  if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
   local wx1 = win_x - ww / 2;
   local wy1 = win_y - wh / 2;
   local wx2 = win_x + ww / 2;
@@ -348,17 +406,20 @@ def @draw_gfx_wm() {
   @gfx_rect(wx2 - 2, wy1, wx2, wy2, "#3a5fa8");
   /* title bar */
   @gfx_rect(wx1 + 2, wy2 - 24, wx2 - 2, wy2 - 2, "#1f3b73");
-  @gfx_glyph_px(wx1 + 8, wy2 - 20, "terminal", "#ffffff");
+  /* @gfx_glyph_px treats p_y as the bottom pixel of the cell, so the title
+     and control glyphs are anchored near the bottom of their bars. */
+  @gfx_glyph_px(wx1 + 8, wy2 - 10, "terminal", "#ffffff");
   /* window controls */
   @gfx_rect(wx2 - 46, wy2 - 22, wx2 - 30, wy2 - 6, "#3a5fa8");
-  @gfx_glyph_px(wx2 - 43, wy2 - 20, "_", "#ffffff");
+  @gfx_glyph_px(wx2 - 43, wy2 - 10, "_", "#ffffff");
   @gfx_rect(wx2 - 28, wy2 - 22, wx2 - 12, wy2 - 6, "#c0392b");
-  @gfx_glyph_px(wx2 - 25, wy2 - 20, "x", "#ffffff");
+  @gfx_glyph_px(wx2 - 25, wy2 - 10, "x", "#ffffff");
   /* resize grip */
   @gfx_rect(wx2 - 12, wy1, wx2, wy1 + 12, "#3a5fa8");
-  @gfx_glyph_px(wx2 - 9, wy1 + 4, "+", "#ffffff");
-  /* content */
-  local tr = floor((wy2 - wy1 - 44) / t_line);
+  @gfx_glyph_px(wx2 - 9, wy1 + 9, "+", "#ffffff");
+  /* content: stop above the input row and never draw past the window edge */
+  local avail = (wy2 - 32) - (wy1 + 19);
+  local tr = floor(avail / t_line) + 1;
   if tr < 1 { tr = 1; }
   if wm_tfollow == 1 {
     wm_term_top = wm_term.length - tr + 1;
@@ -366,22 +427,27 @@ def @draw_gfx_wm() {
   }
   local i = 0;
   local idx = 0;
+  local s = "";
   until i >= tr {
     idx = wm_term_top + i;
     if idx >= 1 && idx <= wm_term.length {
-      @gfx_text_at(wx1 + 4, wy2 - 40 - i * t_line, item(wm_term, idx), t_ink);
+      s = item(wm_term, idx);
+      if length(s) > tty_cols - 2 { s = @substr(s, 1, tty_cols - 2); }
+      @gfx_text_at(wx1 + 4, wy2 - 32 - i * t_line, s, t_ink);
     }
     i += 1;
   }
-  /* input line */
-  @gfx_text_at(wx1 + 4, wy1 + 4, wm_cwd ++ " $ " ++ wm_term_in, t_ink);
+  /* input line: show the tail when the prompt is longer than the window */
+  local inp = wm_cwd ++ " $ " ++ wm_term_in;
+  if length(inp) > tty_cols - 2 { inp = @d_tail(inp, tty_cols - 2); }
+  @gfx_glyph_px(wx1 + 4, wy1 + 12, inp, t_ink);
 }
 
 def @draw_gfx_console_chrome() {
   local ww = win_w;
   local wh = win_h;
-  if ww <= 0 { ww = stage_w - 16; }
-  if wh <= 0 { wh = stage_h - 16; }
+  if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+  if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
   local wx1 = win_x - ww / 2;
   local wy1 = win_y - wh / 2;
   local wx2 = win_x + ww / 2;
@@ -395,20 +461,27 @@ def @draw_gfx_console_chrome() {
   @gfx_rect(wx2 - 2, wy1, wx2, wy2, "#3a5fa8");
   /* top bar / title */
   @gfx_rect(wx1 + 2, wy2 - 28, wx2 - 2, wy2 - 2, "#1f3b73");
-  @gfx_glyph_px(wx1 + 6, wy2 - 22, "antknl console", "#ffffff");
+  @gfx_glyph_px(wx1 + 6, wy2 - 12, "antknl console", "#ffffff");
   /* window controls */
   @gfx_rect(wx2 - 46, wy2 - 26, wx2 - 30, wy2 - 8, "#3a5fa8");
-  @gfx_glyph_px(wx2 - 43, wy2 - 22, "_", "#ffffff");
+  @gfx_glyph_px(wx2 - 43, wy2 - 14, "_", "#ffffff");
   @gfx_rect(wx2 - 28, wy2 - 26, wx2 - 12, wy2 - 8, "#c0392b");
-  @gfx_glyph_px(wx2 - 25, wy2 - 22, "x", "#ffffff");
+  @gfx_glyph_px(wx2 - 25, wy2 - 14, "x", "#ffffff");
   /* resize grip */
   @gfx_rect(wx2 - 12, wy1, wx2, wy1 + 12, "#3a5fa8");
-  @gfx_glyph_px(wx2 - 9, wy1 + 4, "+", "#ffffff");
-  /* bottom app-launcher bar with pinned apps */
-  @gfx_rect(wx1 + 2, wy1 + 2, wx2 - 2, wy1 + 28, "#1f3b73");
-  @gfx_glyph_px(wx1 + 6, wy1 + 8, "[Term] [Browse] [Rotur] [Files]  |  launcher: window termenter browse rotur", "#ffffff");
+  @gfx_glyph_px(wx2 - 9, wy1 + 9, "+", "#ffffff");
+  /* Launcher buttons live in the dock along the bottom edge of the stage, not
+     inside the terminal frame: the app windows and the dock are painted after
+     the terminal by @draw_all. */
+  if gfx_full == 1 && wm_on == 0 && boot_tui == 0 {
+    @gfx_apps_draw();
+    @gfx_dock();
+  }
 }
 
+/* Chrome text. It used to call @gfx_rect once per lit glyph pixel (hundreds
+   of strokes for one title bar); each glyph row is now drawn as runs, the
+   same way the main console grid already draws them. */
 def @gfx_glyph_px(p_x, p_y, p_text, p_color) {
   pen.setPenColorToColor(COLOR: p_color);
   t_pen = p_color;
@@ -419,8 +492,10 @@ def @gfx_glyph_px(p_x, p_y, p_text, p_color) {
   local gi = 0;
   local gy = 1;
   local gx = 1;
+  local run = 0;
   local bits = "";
   local px = 0;
+  local px2 = 0;
   local py = 0;
   until k > n {
     ch = p_text.letter(k);
@@ -430,12 +505,28 @@ def @gfx_glyph_px(p_x, p_y, p_text, p_color) {
         gy = 1;
         until gy > 7 {
           bits = item(font_rows, (gi - 1) * 7 + gy);
+          py = p_y - (gy - 1) * t_px - 1;
           gx = 1;
+          run = 0;
           until gx > 5 {
-            if bits.letter(gx) == "1" {
-              px = p_x + (k - 1) * t_adv + (gx - 1) * t_px;
-              py = p_y - (gy - 1) * t_px - 1;
-              @gfx_rect(px, py - t_px + 1, px + t_px - 1, py, p_color);
+            if bits.letter(gx) == "1" && run == 0 { run = gx; }
+            if run > 0 && (gx == 5 || bits.letter(gx + 1) != "1") {
+              px = p_x + (k - 1) * t_adv + (run - 1) * t_px;
+              px2 = p_x + (k - 1) * t_adv + (gx - 1) * t_px + t_px - 1;
+              if px2 > px {
+                penUp;
+                gotoXY px, py;
+                penDown;
+                gotoXY px2, py;
+                penUp;
+              } else {
+                /* A lone pixel has no length to stroke, so stamp one dot. */
+                gotoXY px + (t_px - 1) / 2, py - (t_px - 1) / 2;
+                penDown;
+                gotoXY px + (t_px - 1) / 2, py - (t_px - 1) / 2;
+                penUp;
+              }
+              run = 0;
             }
             gx += 1;
           }
@@ -445,6 +536,802 @@ def @gfx_glyph_px(p_x, p_y, p_text, p_color) {
     }
     k += 1;
   }
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* --------------------------------------------------------- app windows */
+
+/* A new app window starts at a modest size above the dock and is clamped to
+   whatever is left of the stage. Called by the painter, so a window the shell
+   opened (d browse, a dock press) gets its frame on the next frame. */
+def @app_place(p_id) {
+  local id = p_id;
+  local w = item(app_w, id);
+  local h = item(app_h, id);
+  local x = item(app_x, id);
+  local y = item(app_y, id);
+  local top = 0 - stage_h / 2 + dock_h;
+  local lim = 0;
+  local fresh = 0;
+  local wmin = item(app_min, id);
+  if w <= 0 || h <= 0 { fresh = 1; }
+  if w <= 0 { w = 360; }
+  if h <= 0 { h = 280; }
+  lim = stage_w - 24;
+  if w > lim { w = lim; }
+  if w < 200 { w = 200; }
+  lim = stage_h - dock_h - 24;
+  if h > lim { h = lim; }
+  if h < 140 && wmin == 0 { h = 140; }
+  if fresh == 1 {
+    x = (id - 2) * 24;
+    y = top + 8 + h / 2;
+  }
+  if x - w / 2 < 0 - stage_w / 2 + 4 { x = 0 - stage_w / 2 + 4 + w / 2; }
+  if x + w / 2 > stage_w / 2 - 4 { x = stage_w / 2 - 4 - w / 2; }
+  if y - h / 2 < top + 4 { y = top + 4 + h / 2; }
+  if y + h / 2 > stage_h / 2 - 4 { y = stage_h / 2 - 4 - h / 2; }
+  replace(app_w, id, w);
+  replace(app_h, id, h);
+  replace(app_x, id, x);
+  replace(app_y, id, y);
+}
+
+/* Keep a grabbed window on the stage and above the dock. */
+def @app_clamp(p_id) {
+  local id = p_id;
+  local w = item(app_w, id);
+  local h = item(app_h, id);
+  local x = item(app_x, id);
+  local y = item(app_y, id);
+  local top = 0 - stage_h / 2 + dock_h;
+  local wmin = item(app_min, id);
+  if w < 200 { w = 200; }
+  if h < 140 && wmin == 0 { h = 140; }
+  if w > stage_w - 8 { w = stage_w - 8; }
+  if h > stage_h - dock_h - 8 { h = stage_h - dock_h - 8; }
+  if x - w / 2 < 0 - stage_w / 2 + 4 { x = 0 - stage_w / 2 + 4 + w / 2; }
+  if x + w / 2 > stage_w / 2 - 4 { x = stage_w / 2 - 4 - w / 2; }
+  if y - h / 2 < top + 4 { y = top + 4 + h / 2; }
+  if y + h / 2 > stage_h / 2 - 4 { y = stage_h / 2 - 4 - h / 2; }
+  replace(app_w, id, w);
+  replace(app_h, id, h);
+  replace(app_x, id, x);
+  replace(app_y, id, y);
+}
+
+/* Padded union of every visible window. Painter clones skip this rectangle
+   and the main sprite fills it (desktop plus windows), so a late clone can
+   never paint over a frame. */
+def @win_union() {
+  local pad = 8;
+  local ww = win_w;
+  local wh = win_h;
+  local i = 1;
+  local x = 0;
+  local y = 0;
+  local w = 0;
+  local h = 0;
+  if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+  if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
+  bg_px1 = win_x - ww / 2 - pad;
+  bg_px2 = win_x + ww / 2 + pad;
+  bg_py1 = win_y - wh / 2 - pad;
+  bg_py2 = win_y + wh / 2 + pad;
+  if gfx_full == 1 && wm_on == 0 {
+    until i > 3 {
+      if item(app_on, i) == 1 {
+        @app_place(i);
+        w = item(app_w, i);
+        h = item(app_h, i);
+        x = item(app_x, i);
+        y = item(app_y, i);
+        if x - w / 2 - pad < bg_px1 { bg_px1 = x - w / 2 - pad; }
+        if x + w / 2 + pad > bg_px2 { bg_px2 = x + w / 2 + pad; }
+        if y - h / 2 - pad < bg_py1 { bg_py1 = y - h / 2 - pad; }
+        if y + h / 2 + pad > bg_py2 { bg_py2 = y + h / 2 + pad; }
+      }
+      i += 1;
+    }
+  }
+  if bg_px1 < 0 - stage_w / 2 { bg_px1 = 0 - stage_w / 2; }
+  if bg_px2 > stage_w / 2 { bg_px2 = stage_w / 2; }
+  if bg_py1 < 0 - stage_h / 2 { bg_py1 = 0 - stage_h / 2; }
+  if bg_py2 > stage_h / 2 { bg_py2 = stage_h / 2; }
+}
+
+/* Dock hit test: four 58px buttons with a 12px gap, centred on the stage. */
+def @dock_at(p_x) {
+  local w = 58;
+  local gap = 12;
+  local total = 4 * w + 3 * gap;
+  local start = 0 - total / 2;
+  local i = 1;
+  local bx = 0;
+  until i > 4 {
+    bx = start + (i - 1) * (w + gap);
+    if p_x >= bx && p_x <= bx + w { return i; }
+    i += 1;
+  }
+  return 0;
+}
+
+/* Which app id owns paint layer z (1 = back), or 0. */
+def @app_zid(p_z) {
+  local i = 1;
+  until i > 3 {
+    if item(app_z, i) == p_z { return i; }
+    i += 1;
+  }
+  return 0;
+}
+
+/* The dock. Every button is a real box with its icon fully inside it; the
+   label sits under the icon and a small underline marks an open app. */
+def @gfx_dock() {
+  if dock_on != 1 { return; }
+  local y1 = 0 - stage_h / 2;
+  local y2 = y1 + dock_h;
+  local w = 58;
+  local gap = 12;
+  local total = 4 * w + 3 * gap;
+  local start = 0 - total / 2;
+  local i = 1;
+  local bx = 0;
+  local by1 = 0;
+  local by2 = 0;
+  local bg = "";
+  local icon = "";
+  local lbl = "";
+  local ix = 0;
+  local lx = 0;
+  local opx = t_px;
+  local oadv = t_adv;
+  /* The dock uses one font size whatever the console font is: a bigger font
+     would push the label out of its button and the icon off the bottom. */
+  t_px = 1;
+  t_adv = 6;
+  @gfx_rect(0 - stage_w / 2, y1, stage_w / 2, y2, "#0e1728");
+  @gfx_rect(0 - stage_w / 2, y2 - 2, stage_w / 2, y2, "#3a5fa8");
+  until i > 4 {
+    bx = start + (i - 1) * (w + gap);
+    by1 = y1 + 7;
+    by2 = y2 - 7;
+    bg = "#152441";
+    if dock_sel == i { bg = "#2a4a86"; }
+    @gfx_rect(bx, by1, bx + w, by2, bg);
+    @gfx_rect(bx, by1, bx + w, by1 + 1, "#3a5fa8");
+    icon = ">_";
+    lbl = "term";
+    if i == 2 { icon = "www"; lbl = "browse"; }
+    if i == 3 { icon = "@"; lbl = "rotur"; }
+    if i == 4 { icon = "[]"; lbl = "files"; }
+    ix = bx + (w - length(icon) * t_adv) / 2 + (t_px - 1) / 2;
+    lx = bx + (w - length(lbl) * t_adv) / 2;
+    @gfx_glyph_px(ix, by1 + 22, icon, "#cfe3ff");
+    @gfx_glyph_px(lx, by1 + 10, lbl, "#9fb3d9");
+    if i > 1 && item(app_on, i) == 1 {
+      @gfx_rect(bx + 20, by1 + 2, bx + w - 20, by1 + 4, "#5fc8ff");
+    }
+    i += 1;
+  }
+  t_px = opx;
+  t_adv = oadv;
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* One toolbar button: box plus a centred glyph, all inside the button. */
+def @app_btn(p_x, p_y, p_label) {
+  @gfx_rect(p_x, p_y, p_x + 18, p_y + 14, "#2a4a86");
+  @gfx_glyph_px(p_x + 6, p_y + 11, p_label, "#ffffff");
+}
+
+/* Draw every open app window back to front. */
+def @gfx_apps_draw() {
+  local z = 1;
+  local id = 0;
+  until z > app_top {
+    id = @app_zid(z);
+    if id > 0 && item(app_on, id) == 1 { @gfx_app_win(id); }
+    z += 1;
+  }
+}
+
+/* Text line clipped to the window interior (plain app text, no markers). */
+def @app_fit(p_s, p_cols) {
+  local s = "" ++ p_s;
+  local n = p_cols;
+  if n < 1 { n = 1; }
+  if length(s) > n { s = @substr(s, 1, n); }
+  return s;
+}
+
+/* True when p_id is the highest open app. app_top can stay high after the top
+   window closes, so it cannot answer this on its own. */
+def @app_istop(p_id) {
+  local id = p_id;
+  local z = item(app_z, id);
+  local i = 1;
+  until i > 3 {
+    if i != id && item(app_on, i) == 1 && item(app_z, i) > z { return 0; }
+    i += 1;
+  }
+  return 1;
+}
+
+/* Address bar only: background, URL text and caret. Shared by the full
+   window paint and the typing fast path so both agree on the caret. */
+def @gfx_browse_addr(p_x1, p_x2, p_y2) {
+  local bar1 = p_x1 + 106;
+  local bar2 = p_x2 - 48;
+  local y2 = p_y2;
+  local bcols = 0;
+  local btxt = "";
+  local caret_x = 0;
+  local n = 0;
+  if ab_render == 1 { bar2 = p_x2 - 4; }
+  if bar2 < bar1 + 20 { bar2 = bar1 + 20; }
+  @gfx_rect(bar1, y2 - 38, bar2, y2 - 26, "#0b1220");
+  @gfx_rect(bar1, y2 - 38, bar2, y2 - 37, "#3a5fa8");
+  bcols = floor((bar2 - bar1 - 10) / t_adv);
+  if bcols < 1 { bcols = 1; }
+  ab_vis = bcols;
+  if ab_focus == 1 {
+    n = length(ab_edit);
+    if ab_caret < 1 { ab_caret = 1; }
+    if ab_caret > n + 1 { ab_caret = n + 1; }
+    if ab_view < 1 { ab_view = 1; }
+    if ab_caret < ab_view { ab_view = ab_caret; }
+    if ab_caret > ab_view + bcols - 1 { ab_view = ab_caret - bcols + 1; }
+    if n + 1 <= bcols { ab_view = 1; }
+    else if ab_view > n - bcols + 2 { ab_view = n - bcols + 2; }
+    if ab_view < 1 { ab_view = 1; }
+    btxt = @substr(ab_edit, ab_view, ab_view + bcols - 1);
+    if ab_sel == 1 { @gfx_rect(bar1 + 2, y2 - 36, bar2 - 2, y2 - 27, "#2a4a86"); }
+    @gfx_glyph_px(bar1 + 5, y2 - 29, btxt, "#ffffff");
+    caret_x = bar1 + 5 + (ab_caret - ab_view) * t_adv;
+    if caret_x > bar2 - 4 { caret_x = bar2 - 4; }
+    if caret_x < bar1 + 2 { caret_x = bar1 + 2; }
+    @gfx_rect(caret_x, y2 - 36, caret_x + 1, y2 - 28, "#ffffff");
+  } else {
+    btxt = ab_url;
+    if length(btxt) > bcols { btxt = @substr(btxt, 1, bcols); }
+    @gfx_glyph_px(bar1 + 5, y2 - 29, btxt, "#ffffff");
+  }
+}
+
+/* Full browse toolbar: navigation buttons, render toggle and address bar. */
+def @gfx_browse_tool(p_x1, p_x2, p_y2) {
+  local x1 = p_x1;
+  local x2 = p_x2;
+  local y2 = p_y2;
+  @gfx_rect(x1 + 2, y2 - 40, x2 - 2, y2 - 24, "#16294a");
+  @app_btn(x1 + 4, y2 - 39, "<");
+  @app_btn(x1 + 24, y2 - 39, ">");
+  @app_btn(x1 + 44, y2 - 39, "r");
+  @app_btn(x1 + 64, y2 - 39, "h");
+  if ab_render == 1 {
+    @gfx_rect(x1 + 84, y2 - 39, x1 + 102, y2 - 25, "#5fc8ff");
+    @gfx_glyph_px(x1 + 90, y2 - 27, "R", "#0b1220");
+  } else {
+    @app_btn(x1 + 84, y2 - 39, "R");
+  }
+  @gfx_browse_addr(x1, x2, y2);
+  if ab_render == 0 {
+    @app_btn(x2 - 46, y2 - 39, "^");
+    @app_btn(x2 - 26, y2 - 39, "v");
+  }
+}
+
+/* Address-bar fast path: browse is the top window, so only the bar text and
+   caret changed. The toolbar buttons, desktop tiles, terminal, dock and other
+   app windows stay untouched. */
+def @gfx_browse_bar() {
+  local w = 0;
+  local h = 0;
+  local x = 0;
+  local y = 0;
+  if item(app_on, 1) != 1 || item(app_min, 1) == 1 { return; }
+  w = item(app_w, 1);
+  h = item(app_h, 1);
+  x = item(app_x, 1);
+  y = item(app_y, 1);
+  /* Geometry was clamped by the last full paint; do not rewrite four lists
+     for every typed character. */
+  if w <= 0 || h <= 0 { @draw_gfx_console_chrome(); return; }
+  @gfx_browse_addr(x - w / 2, x + w / 2, y + h / 2);
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* One app window: title bar with min/close, a toolbar with back/reload and
+   scroll buttons, and the app's own rows. */
+def @gfx_app_win(p_id) {
+  local id = p_id;
+  @app_place(id);
+  local w = item(app_w, id);
+  local h = item(app_h, id);
+  local x = item(app_x, id);
+  local y = item(app_y, id);
+  local x1 = x - w / 2;
+  local x2 = x + w / 2;
+  local y1 = y - h / 2;
+  local y2 = y + h / 2;
+  local wmin = item(app_min, id);
+  local title = "app";
+  local head = "";
+  local rows = 0;
+  local cols = 0;
+  local top = 0;
+  local i = 0;
+  local idx = 0;
+  local s = "";
+  local clr = "";
+  local ry = 0;
+  if id == 1 {
+    title = "browse";
+    if length(ab_title) > 0 { title = "browse: " ++ ab_title; }
+    head = ab_url;
+  } else if id == 2 {
+    title = "rotur";
+    if length(rotur_title) > 0 { title = "rotur: " ++ rotur_title; }
+    head = rotur_page;
+  } else {
+    title = "files";
+    head = af_path;
+  }
+  @gfx_rect(x1 + 4, y1 - 4, x2 + 4, y2 - 4, "#000000");
+  @gfx_rect(x1, y1, x2, y2, "#141a2a");
+  @gfx_rect(x1, y2 - 2, x2, y2, "#3a5fa8");
+  @gfx_rect(x1, y1, x2, y1 + 2, "#3a5fa8");
+  @gfx_rect(x1, y1, x1 + 2, y2, "#3a5fa8");
+  @gfx_rect(x2 - 2, y1, x2, y2, "#3a5fa8");
+  @gfx_rect(x1 + 2, y2 - 24, x2 - 2, y2 - 2, "#1f3b73");
+  if length(title) > floor((w - 64) / t_adv) { title = @substr(title, 1, floor((w - 64) / t_adv)); }
+  @gfx_glyph_px(x1 + 8, y2 - 10, title, "#ffffff");
+  /* min + close, same hit zones as the terminal window */
+  @gfx_rect(x2 - 46, y2 - 22, x2 - 30, y2 - 6, "#3a5fa8");
+  @gfx_glyph_px(x2 - 43, y2 - 10, "_", "#ffffff");
+  @gfx_rect(x2 - 28, y2 - 22, x2 - 12, y2 - 6, "#c0392b");
+  @gfx_glyph_px(x2 - 25, y2 - 10, "x", "#ffffff");
+  /* The real page is a DOM iframe over the canvas, so it has to follow the
+     browse window. Only a changed rectangle or focus/minimize asks the kernel
+     to move it, not every repaint. */
+  if id == 1 && ab_render == 1 {
+    if wmin == 1 {
+      if ab_fmin != 1 { ab_fmin = 1; app_iframe_need = 1; }
+    } else {
+      if ab_fmin != 0 { ab_fmin = 0; app_iframe_need = 1; }
+      if ab_fx1 != x1 + 4 || ab_fx2 != x2 - 4 || ab_fy1 != y1 + 16 || ab_fy2 != y2 - 46 {
+        ab_fx1 = x1 + 4;
+        ab_fx2 = x2 - 4;
+        ab_fy1 = y1 + 16;
+        ab_fy2 = y2 - 46;
+        app_iframe_need = 1;
+      }
+      if ab_fz != app_top { ab_fz = app_top; app_iframe_need = 1; }
+    }
+  }
+  if wmin == 0 {
+    @gfx_rect(x2 - 12, y1, x2, y1 + 12, "#3a5fa8");
+    @gfx_glyph_px(x2 - 9, y1 + 9, "+", "#ffffff");
+    /* toolbar */
+    @gfx_rect(x1 + 2, y2 - 40, x2 - 2, y2 - 24, "#16294a");
+    if id == 1 {
+      @gfx_browse_tool(x1, x2, y2);
+    } else if id == 2 {
+      @app_btn(x1 + 4, y2 - 39, "b");
+      @app_btn(x1 + 48, y2 - 39, "^");
+      @app_btn(x1 + 70, y2 - 39, "v");
+    } else {
+      if af_view == 1 { @app_btn(x1 + 4, y2 - 39, "b"); }
+      else {
+        @app_btn(x1 + 4, y2 - 39, "u");
+        @app_btn(x1 + 26, y2 - 39, "h");
+      }
+      @app_btn(x1 + 48, y2 - 39, "^");
+      @app_btn(x1 + 70, y2 - 39, "v");
+    }
+    if id != 1 {
+      cols = floor((w - 100) / t_adv);
+      if length(head) > cols { head = @substr(head, 1, cols); }
+      @gfx_glyph_px(x1 + 94, y2 - 28, head, "#9fb3d9");
+    }
+    top = y2 - 46;
+    /* A framed page is painted by the browser itself; the content area is
+       only a backdrop under the iframe. */
+    if id == 1 && ab_render == 1 {
+      @gfx_rect(x1 + 4, y1 + 4, x2 - 4, top + 2, "#0b0f18");
+      @gfx_glyph_px(x1 + 10, top - 8, "page frame", "#5a6a8a");
+    }
+    cols = floor((w - 16) / t_adv);
+    rows = floor((top - (y1 + 10)) / t_line);
+    if rows < 1 { rows = 1; }
+    /* keep the rotur selection on screen when the scroll buttons move it */
+    if id == 2 && rotur_body.length == 0 {
+      if rotur_top < 1 { rotur_top = 1; }
+      if rotur_sel < rotur_top { rotur_top = rotur_sel; }
+      if rotur_sel > rotur_top + rows - 1 { rotur_top = rotur_sel - rows + 1; }
+      if rotur_top < 1 { rotur_top = 1; }
+    }
+    if id != 1 || ab_render == 0 {
+    i = 1;
+    until i > rows {
+      ry = top - (i - 1) * t_line;
+      s = "";
+      clr = "#b7c4eb";
+      /* selected-row underlay first, so a highlighted row reads as one band */
+      if id == 2 && rotur_body.length == 0 {
+        idx = rotur_top + i - 1;
+        if idx == rotur_sel && idx >= 1 && idx <= rotur_rows.length {
+          @gfx_rect(x1 + 4, ry - t_line + 2, x2 - 4, ry + 2, "#1f3b73");
+        }
+      }
+      if id == 3 && af_view == 0 {
+        idx = af_top + i - 1;
+        if idx == af_sel && idx >= 1 && idx <= af_lines.length {
+          @gfx_rect(x1 + 4, ry - t_line + 2, x2 - 4, ry + 2, "#1f3b73");
+        }
+      }
+      if id == 1 {
+        idx = ab_top + i - 1;
+        if idx >= 1 && idx <= ab_lines.length {
+          s = @app_fit(item(ab_lines, idx), cols);
+          if item(ab_lhref, idx) > 0 { clr = "#5fc8ff"; }
+        }
+      } else if id == 2 {
+        if rotur_body.length > 0 {
+          idx = rotur_b_top + i - 1;
+          if idx >= 1 && idx <= rotur_body.length { s = @app_fit(item(rotur_body, idx), cols); }
+        } else {
+          idx = rotur_top + i - 1;
+          if idx >= 1 && idx <= rotur_rows.length {
+            s = item(rotur_rows, idx);
+            if item(rotur_akind, idx) == "" { s = "    " ++ s; }
+            else { s = "[" ++ idx ++ "] " ++ s; }
+            s = @app_fit(s, cols);
+          }
+        }
+      } else {
+        if af_view == 1 {
+          idx = af_vtop + i - 1;
+          if idx >= 1 && idx <= af_vlines.length { s = @app_fit(item(af_vlines, idx), cols); }
+        } else {
+          idx = af_top + i - 1;
+          if idx >= 1 && idx <= af_lines.length {
+            s = @app_fit(item(af_lines, idx), cols);
+            if item(af_dir_row, idx) == 1 { clr = "#5fc8ff"; }
+          }
+        }
+      }
+      if length(s) > 0 { @gfx_glyph_px(x1 + 8, ry, s, clr); }
+      i += 1;
+    }
+    }
+  }
+  pen.setPenColorToColor(COLOR: t_ink);
+  t_pen = "";
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* Toolbar click: turn a button slot into a kernel event. */
+def @app_tool(p_id, p_btn) {
+  local id = p_id;
+  local b = p_btn;
+  if b < 1 { return; }
+  if id != 1 && b > 4 { return; }
+  app_ev = 0;
+  app_ev_row = 0;
+  if id == 1 {
+    if b == 1 { app_ev = 12; }
+    else if b == 2 { app_ev = 17; }
+    else if b == 3 { app_ev = 13; }
+    else if b == 4 { app_ev = 18; }
+    else if b == 5 { app_ev = 19; }
+    else if b == 6 { app_ev = 14; }
+    else if b == 7 { app_ev = 15; }
+  } else if id == 2 {
+    if b == 1 { app_ev = 22; }
+    else if b == 3 { app_ev = 23; }
+    else if b == 4 { app_ev = 24; }
+  } else {
+    if af_view == 1 {
+      if b == 1 { app_ev = 36; }
+      else if b == 3 { app_ev = 33; }
+      else if b == 4 { app_ev = 34; }
+    } else {
+      if b == 1 { app_ev = 32; }
+      else if b == 2 { app_ev = 35; }
+      else if b == 3 { app_ev = 33; }
+      else if b == 4 { app_ev = 34; }
+    }
+  }
+}
+
+/* Row click: only rows with an action queue anything. */
+def @app_row_ev(p_id, p_row) {
+  local id = p_id;
+  local idx = 0;
+  if id == 1 {
+    idx = ab_top + p_row - 1;
+    if idx >= 1 && idx <= ab_lhref.length && item(ab_lhref, idx) > 0 {
+      app_ev = 11;
+      app_ev_row = item(ab_lhref, idx);
+    }
+  } else if id == 2 {
+    if rotur_body.length > 0 { return; }
+    idx = rotur_top + p_row - 1;
+    if idx >= 1 && idx <= rotur_rows.length && item(rotur_akind, idx) != "" {
+      app_ev = 21;
+      app_ev_row = idx;
+    }
+  } else {
+    if af_view == 1 { return; }
+    idx = af_top + p_row - 1;
+    if idx >= 1 && idx <= af_ino_row.length {
+      app_ev = 31;
+      app_ev_row = idx;
+    }
+  }
+}
+
+/* Press inside one app window. Returns 1 when the pointer was in the frame so
+   the terminal window handling is skipped. */
+def @app_press(p_id) {
+  local id = p_id;
+  @app_place(id);
+  local w = item(app_w, id);
+  local h = item(app_h, id);
+  local x = item(app_x, id);
+  local y = item(app_y, id);
+  local x1 = x - w / 2;
+  local x2 = x + w / 2;
+  local y1 = y - h / 2;
+  local y2 = y + h / 2;
+  local top = y2 - 46;
+  local row = 0;
+  local btn = 0;
+    local owned = 0;
+  local acol = 0;
+  local was = 0;
+  if mouse_x < x1 || mouse_x > x2 || mouse_y < y1 || mouse_y > y2 { return 0; }
+
+  /* Any press in any window takes the keyboard away from the address bar; the
+     URL-bar branch below focuses it again when that is where the click landed.
+     Remember whether it already had focus so a second click keeps the edited
+     text and maps the caret against what is on screen. */
+  was = ab_focus;
+  ab_focus = 0;
+  ab_sel = 0;
+  /* clicking anywhere in a frame raises it */
+  app_top += 1;
+  replace(app_z, id, app_top);
+  app_grab_id = id;
+  if mouse_y >= y2 - 24 {
+    if mouse_x >= x2 - 30 && mouse_x <= x2 - 12 {
+      if id == 1 {
+        owned = ab_frame_ok;
+        ab_focus = 0;
+        ab_sel = 0;
+        ab_render = 0;
+        ab_frame_ok = 0;
+        app_iframe_need = 0;
+        if owned == 1 && kbd_ext == 1 { keylog.frameOff(); }
+      }
+      replace(app_on, id, 0);
+      replace(app_min, id, 0);
+      app_iframe_need = 1;
+    } else if mouse_x >= x2 - 48 && mouse_x < x2 - 30 {
+      ab_focus = 0;
+      ab_sel = 0;
+      if item(app_min, id) == 1 {
+        replace(app_min, id, 0);
+        replace(app_w, id, item(app_mw, id));
+        replace(app_h, id, item(app_mh, id));
+        replace(app_y, id, item(app_my, id));
+        if item(app_w, id) <= 0 { replace(app_w, id, 360); }
+        if item(app_h, id) <= 0 { replace(app_h, id, 280); }
+      } else {
+        replace(app_min, id, 1);
+        replace(app_mw, id, w);
+        replace(app_mh, id, h);
+        replace(app_my, id, y);
+        replace(app_h, id, 32);
+        replace(app_y, id, 0 - stage_h / 2 + dock_h + 20);
+      }
+      @app_clamp(id);
+    } else {
+      app_grab = 2;
+      app_ox = mouse_x - x;
+      app_oy = mouse_y - y;
+      app_drag_px = mouse_x;
+      app_drag_py = mouse_y;
+    }
+    app_dirty = 1;
+    tty_force = 1;
+    tty_dirty = 1;
+    return 1;
+  }
+  if item(app_min, id) == 1 { return 1; }
+  if mouse_x >= x2 - 14 && mouse_y <= y1 + 14 {
+    app_grab = 3;
+    app_ow = w;
+    app_oh = h;
+    app_ox = mouse_x;
+    app_oy = mouse_y;
+    app_drag_px = mouse_x;
+    app_drag_py = mouse_y;
+    return 1;
+  }
+  if mouse_y >= y2 - 40 && mouse_y <= y2 - 24 {
+    ab_focus = 0;
+    ab_sel = 0;
+    if id == 1 {
+      if mouse_x >= x1 + 4 && mouse_x < x1 + 102 {
+        btn = floor((mouse_x - (x1 + 4)) / 20) + 1;
+        @app_tool(id, btn);
+      } else if ab_render == 0 && mouse_x >= x2 - 48 && mouse_x <= x2 - 6 {
+        if mouse_x < x2 - 26 { @app_tool(id, 6); } else { @app_tool(id, 7); }
+      } else if mouse_x >= x1 + 106 && mouse_y >= y2 - 38 && mouse_y <= y2 - 26 {
+        /* Clicking places the caret under the pointer, like a browser
+           address bar. The keyboard shortcut still selects the whole URL. */
+        acol = floor((mouse_x - (x1 + 111)) / t_adv);
+        if acol < 0 { acol = 0; }
+        if was == 0 {
+          ab_edit = ab_url;
+          ab_view = 1;
+          ab_caret = 1 + acol;
+        } else {
+          ab_caret = ab_view + acol;
+        }
+        ab_focus = 1;
+        ab_sel = 0;
+        if ab_caret < 1 { ab_caret = 1; }
+        if ab_caret > length(ab_edit) + 1 { ab_caret = length(ab_edit) + 1; }
+      }
+    } else if mouse_x >= x1 + 4 {
+      btn = floor((mouse_x - (x1 + 4)) / 22) + 1;
+      @app_tool(id, btn);
+    }
+    app_dirty = 1;
+    tty_force = 1;
+    tty_dirty = 1;
+    return 1;
+  }
+  ab_focus = 0;
+  ab_sel = 0;
+  row = floor((top - mouse_y) / t_line) + 1;
+  if row >= 1 { @app_row_ev(id, row); }
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+  return 1;
+}
+
+/* Dock press: restore/focus the terminal, or open/restore/focus an app. An
+   unopened app gets an empty frame right away and the kernel fills it when
+   the shell loop drains app_ev. */
+def @dock_press(p_id) {
+  local id = p_id;
+  if ab_focus == 1 { ab_focus = 0; ab_sel = 0; }
+  if id == 1 {
+    if win_min == 1 {
+      win_min = 0;
+      win_w = win_mw;
+      win_h = win_mh;
+      win_y = win_my;
+      if win_w <= 0 { win_w = 400; }
+      if win_h <= 0 { win_h = 380; }
+      if win_w > stage_w - 24 { win_w = stage_w - 24; }
+      if win_h > stage_h - dock_h - 24 { win_h = stage_h - dock_h - 24; }
+      if gfx_full == 1 && wm_on == 0 { @layout_draw(); }
+      if tty_cols != tty_w_last { tty_reflow = 1; }
+    }
+    tty_force = 1;
+    tty_dirty = 1;
+    return;
+  }
+  if item(app_on, id) == 0 {
+    replace(app_on, id, 1);
+    replace(app_min, id, 0);
+    replace(app_w, id, 0);
+    replace(app_h, id, 0);
+    replace(app_x, id, 0);
+    replace(app_y, id, 0);
+    app_top += 1;
+    replace(app_z, id, app_top);
+    app_ev = id;
+    app_ev_row = 0;
+  } else if item(app_min, id) == 1 {
+    replace(app_min, id, 0);
+    replace(app_w, id, item(app_mw, id));
+    replace(app_h, id, item(app_mh, id));
+    replace(app_y, id, item(app_my, id));
+    @app_clamp(id);
+  } else {
+    app_top += 1;
+    replace(app_z, id, app_top);
+  }
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+/* Desktop pointer pass: dock, then the topmost app window. Returns 1 when the
+   press belongs here, so @win_mouse does not also drag the terminal. */
+def @desk_mouse() {
+  local id = 0;
+  local z = 0;
+  if gfx_full != 1 || wm_on == 1 { return 0; }
+  if mouse_down == 0 {
+    if dock_on == 1 && mouse_y < 0 - stage_h / 2 + dock_h && mouse_y >= 0 - stage_h / 2 {
+      id = @dock_at(mouse_x);
+      if id != dock_sel { dock_sel = id; @gfx_dock(); }
+    } else if dock_sel != 0 {
+      dock_sel = 0;
+      @gfx_dock();
+    }
+    if app_down == 1 {
+      app_down = 0;
+      app_grab = 0;
+      return 1;
+    }
+    return 0;
+  }
+  if app_down == 0 {
+    if dock_on == 1 && mouse_y < 0 - stage_h / 2 + dock_h && mouse_y >= 0 - stage_h / 2 {
+      app_down = 1;
+      app_grab = 0;
+      id = @dock_at(mouse_x);
+      dock_sel = id;
+      if id > 0 { @dock_press(id); }
+      @gfx_dock();
+      return 1;
+    }
+    z = app_top;
+    until z < 1 {
+      id = @app_zid(z);
+      if id > 0 && item(app_on, id) == 1 {
+        if @app_press(id) == 1 {
+          app_down = 1;
+          return 1;
+        }
+      }
+      z -= 1;
+    }
+    return 0;
+  }
+  id = app_grab_id;
+  if app_grab == 2 {
+    if mouse_x != app_drag_px || mouse_y != app_drag_py {
+      app_drag_px = mouse_x;
+      app_drag_py = mouse_y;
+      replace(app_x, id, mouse_x - app_ox);
+      replace(app_y, id, mouse_y - app_oy);
+      @app_clamp(id);
+      app_dirty = 1;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+    return 1;
+  }
+  if app_grab == 3 {
+    if mouse_x != app_drag_px || mouse_y != app_drag_py {
+      app_drag_px = mouse_x;
+      app_drag_py = mouse_y;
+      replace(app_w, id, app_ow + (mouse_x - app_ox) * 2);
+      replace(app_h, id, app_oh + (mouse_y - app_oy) * 2);
+      @app_clamp(id);
+      app_dirty = 1;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+    return 1;
+  }
+  return 1;
 }
 
 /* Draw-local copy of the kernel's layout maths: custom blocks are per-sprite
@@ -476,38 +1363,41 @@ def @layout_draw() {
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;
   if gfx_full == 1 {
-    t_x0 = t_x0 + win_x;
-    t_top = t_top + win_y;
-    t_status = t_status + win_y;
-    t_bar_y = t_bar_y + win_y;
-    if wm_on == 0 {
-      local ww = win_w;
-      local wh = win_h;
-      if ww <= 0 { ww = stage_w - 16; }
-      if wh <= 0 { wh = stage_h - 16; }
-      t_x0 = win_x - (tty_cols * t_adv) / 2;
-      t_top = win_y + wh / 2 - 40;
-      t_status = win_y - wh / 2 + 40;
-      tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
-      if tty_rows < 4 { tty_rows = 4; }
-    }
+    /* The gfx window is a real window: measure the grid from its interior so
+       text never spills onto the desktop and the chrome never covers it. */
+    local ww = win_w;
+    local wh = win_h;
+    if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+    if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
+    tty_cols = floor((ww - 24) / t_adv);
+    if tty_cols < 1 { tty_cols = 1; }
+    t_x0 = win_x - (tty_cols * t_adv) / 2;
+    t_top = win_y + wh / 2 - 34;
+    t_status = win_y - wh / 2 + 40;
+    t_bar_y = win_y + wh / 2 - 6;
+    tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
+    if tty_rows < 1 { tty_rows = 1; }
   }
 }
 
 def @win_mouse() {
+  if (@desk_mouse() == 1) { return; }
   local ww = win_w;
   local wh = win_h;
-  if ww <= 0 { ww = stage_w - 16; }
-  if wh <= 0 { wh = stage_h - 16; }
+  if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+  if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
   local wx1 = win_x - ww / 2;
   local wx2 = win_x + ww / 2;
   local wy1 = win_y - wh / 2;
   local wy2 = win_y + wh / 2;
   if mouse_down == 1 {
     if win_down == 0 {
+      if ab_focus == 1 { ab_focus = 0; ab_sel = 0; tty_force = 1; tty_dirty = 1; }
       win_down = 1;
       win_click = 0;
       win_drag = 0;
+      drag_px = mouse_x;
+      drag_py = mouse_y;
       /* resize grip, bottom-right corner */
       if mouse_x >= wx2 - 14 && mouse_x <= wx2 && mouse_y >= wy1 && mouse_y <= wy1 + 14 {
         win_drag = 2;
@@ -528,30 +1418,68 @@ def @win_mouse() {
       }
     }
     if win_drag == 1 {
-      win_x = mouse_x - drag_ox;
-      win_y = mouse_y - drag_oy;
-      @layout_draw();
-      tty_dirty = 1;
+      if mouse_x != drag_px || mouse_y != drag_py {
+        drag_px = mouse_x;
+        drag_py = mouse_y;
+        win_x = mouse_x - drag_ox;
+        win_y = mouse_y - drag_oy;
+        if win_x - win_w / 2 < 0 - stage_w / 2 + 4 { win_x = 0 - stage_w / 2 + 4 + win_w / 2; }
+        if win_x + win_w / 2 > stage_w / 2 - 4 { win_x = stage_w / 2 - 4 - win_w / 2; }
+        if win_y - win_h / 2 < 0 - stage_h / 2 + dock_h + 4 { win_y = 0 - stage_h / 2 + dock_h + 4 + win_h / 2; }
+        if win_y + win_h / 2 > stage_h / 2 - 4 { win_y = stage_h / 2 - 4 - win_h / 2; }
+        @layout_draw();
+        /* A move shifts every row, so wipe the old frame instead of leaving
+           stale text on the desktop. */
+        tty_force = 1;
+        tty_dirty = 1;
+      }
     }
     if win_drag == 2 {
-      win_w = win_ow + (mouse_x - drag_ox) * 2;
-      win_h = win_oh + (mouse_y - drag_oy) * 2;
-      if win_w < 200 { win_w = 200; }
-      if win_h < 150 { win_h = 150; }
-      if win_w > stage_w - 8 { win_w = stage_w - 8; }
-      if win_h > stage_h - 8 { win_h = stage_h - 8; }
-      @layout_draw();
-      tty_dirty = 1;
+      if mouse_x != drag_px || mouse_y != drag_py {
+        drag_px = mouse_x;
+        drag_py = mouse_y;
+        win_w = win_ow + (mouse_x - drag_ox) * 2;
+        win_h = win_oh + (mouse_y - drag_oy) * 2;
+        if win_w < 200 { win_w = 200; }
+        if win_h < 150 { win_h = 150; }
+        if win_w > stage_w - 8 { win_w = stage_w - 8; }
+        if win_h > stage_h - dock_h - 8 { win_h = stage_h - dock_h - 8; }
+        if win_y - win_h / 2 < 0 - stage_h / 2 + dock_h + 4 { win_y = 0 - stage_h / 2 + dock_h + 4 + win_h / 2; }
+        @layout_draw();
+        tty_force = 1;
+        tty_dirty = 1;
+      }
     }
   } else {
     if win_down == 1 {
       if win_click == 1 {
-        win_h = 60;
-        win_y = 0 - stage_h / 2 + 60;
+        /* Minimize toggles: a second press on the same button restores the
+           frame saved when the window was collapsed. */
+        if win_min == 1 {
+          win_min = 0;
+          win_w = win_mw;
+          win_h = win_mh;
+          win_y = win_my;
+          if win_w <= 0 { win_w = 400; }
+          if win_h <= 0 { win_h = 380; }
+          if win_w > stage_w - 24 { win_w = stage_w - 24; }
+          if win_h > stage_h - dock_h - 24 { win_h = stage_h - dock_h - 24; }
+          if win_y - win_h / 2 < 0 - stage_h / 2 + dock_h + 4 { win_y = 0 - stage_h / 2 + dock_h + 4 + win_h / 2; }
+        } else {
+          win_min = 1;
+          win_mw = win_w;
+          win_mh = win_h;
+          win_my = win_y;
+          win_h = 90;
+          win_y = 0 - stage_h / 2 + dock_h + 52;
+        }
         if gfx_full == 1 && wm_on == 0 { @layout_draw(); }
+        if tty_cols != tty_w_last { tty_reflow = 1; }
+        tty_force = 1;
         tty_dirty = 1;
       }
       if win_click == 2 {
+        win_min = 0;
         gfx_full = 0;
         gfx_pixel = 0;
         font_px = 1.5;
@@ -563,36 +1491,242 @@ def @win_mouse() {
         tty_force = 1;
       }
     }
+    if win_down == 1 { if tty_cols != tty_w_last { tty_reflow = 1; } }
     win_down = 0;
     win_drag = 0;
     win_click = 0;
   }
 }
 
+/* Filled rectangle. Filling one pixel row at a time cost a pen stroke per
+   row and dominated every repaint, so big rects are painted as 8px bands
+   (round caps inset by half a band so they land on the edges) plus two side
+   strips, and thin rects become a single stroke. Small rects keep the exact
+   row-by-row fill. */
 def @gfx_rect(p_x1, p_y1, p_x2, p_y2, p_color) {
-  local y = p_y1;
+  local w = p_x2 - p_x1;
+  local h = p_y2 - p_y1;
+  local b = 8;
+  local r = 4;
+  local y = 0;
   penUp;
   pen.setPenColorToColor(COLOR: p_color);
-  pen.setPenSizeTo(SIZE: 1);
-  until y > p_y2 {
-    gotoXY p_x1, y;
+  if w <= 0 {
+    /* 1px vertical line (desktop grid) */
+    if h <= 0 { return; }
+    pen.setPenSizeTo(SIZE: 1);
+    gotoXY p_x1, p_y1;
     penDown;
-    gotoXY p_x2, y;
+    gotoXY p_x1, p_y2;
     penUp;
-    y += 1;
+    return;
   }
+  if h <= 0 {
+    pen.setPenSizeTo(SIZE: 1);
+    gotoXY p_x1, p_y1;
+    penDown;
+    gotoXY p_x2, p_y1;
+    penUp;
+    return;
+  }
+  if w < 24 && h < 24 {
+    pen.setPenSizeTo(SIZE: 1);
+    y = p_y1;
+    until y > p_y2 {
+      gotoXY p_x1, y;
+      penDown;
+      gotoXY p_x2, y;
+      penUp;
+      y += 1;
+    }
+    return;
+  }
+  if h < b {
+    /* wide and short: one thick horizontal stroke */
+    r = h / 2;
+    pen.setPenSizeTo(SIZE: h);
+    gotoXY p_x1 + r, p_y1 + r;
+    penDown;
+    gotoXY p_x2 - r, p_y1 + r;
+    penUp;
+    pen.setPenSizeTo(SIZE: 1);
+    return;
+  }
+  if w < b {
+    /* tall and thin: one thick vertical stroke */
+    r = w / 2;
+    pen.setPenSizeTo(SIZE: w);
+    gotoXY p_x1 + r, p_y1 + r;
+    penDown;
+    gotoXY p_x1 + r, p_y2 - r;
+    penUp;
+    pen.setPenSizeTo(SIZE: 1);
+    return;
+  }
+  pen.setPenSizeTo(SIZE: b);
+  y = p_y1 + r;
+  /* Step one pixel less than the band so the anti-aliased edges overlap
+     instead of leaving a faint seam every 8 rows. */
+  until y > p_y2 - r {
+    gotoXY p_x1 + r, y;
+    penDown;
+    gotoXY p_x2 - r, y;
+    penUp;
+    y += b - 1;
+  }
+  /* Close the gap when the height is not a whole number of bands. */
+  gotoXY p_x1 + r, p_y2 - r;
+  penDown;
+  gotoXY p_x2 - r, p_y2 - r;
+  penUp;
+  /* Square off the left and right edges between the band caps. */
+  gotoXY p_x1 + r, p_y1 + r;
+  penDown;
+  gotoXY p_x1 + r, p_y2 - r;
+  penUp;
+  gotoXY p_x2 - r, p_y1 + r;
+  penDown;
+  gotoXY p_x2 - r, p_y2 - r;
+  penUp;
+  pen.setPenSizeTo(SIZE: 1);
+}
+
+/* The desktop behind every gfx window: base colour plus a grid. Shared by
+   the console window and the wm view so both desktops look the same.
+
+   Rather than filling the whole stage in this thread, a repaint bumps bg_gen
+   and each painter clone fills its own horizontal band. The clones skip a
+   padded rectangle around the window, so the window and its text are painted
+   by this sprite immediately and can never be covered by a late clone. */
+def @gfx_desktop() {
+  @win_union();
+  if bg_clones < 1 {
+    /* no clones available: paint the whole desktop here */
+    bg_n = 1;
+    @bg_band_paint(0);
+    return;
+  }
+  bg_n = ceiling(stage_h / 96);
+  if bg_n < 1 { bg_n = 1; }
+  if bg_n > bg_clones { bg_n = bg_clones; }
+  bg_gen += 1;
+}
+
+/* Grid spacing: 48px normally, but capped at 16 columns on very wide stages
+   so tiling the grid across bands cannot explode into thousands of strokes. */
+def @bg_step() {
+  local s = 48;
+  if stage_w > 768 { s = round(stage_w / 16); }
+  return s;
+}
+
+/* Paint one horizontal desktop band, leaving the padded window rectangle
+   untouched. Also draws that band's slice of the grid. */
+def @bg_band_paint(p_i) {
+  local n = bg_n;
+  if n < 1 { n = 1; }
+  local half_w = stage_w / 2;
+  local half_h = stage_h / 2;
+  local bh = stage_h / n;
+  local ytop = half_h - p_i * bh;
+  local ybot = ytop - bh;
+  if ybot < 0 - half_h { ybot = 0 - half_h; }
+  if ytop > half_h { ytop = half_h; }
+  /* The dock paints its own strip; clones must not cover it on a late band. */
+  if dock_on == 1 && gfx_full == 1 && wm_on == 0 && ytop > 0 - half_h + dock_h { ytop = 0 - half_h + dock_h; }
+  if ytop <= ybot { return; }
+  local px1 = bg_px1;
+  local px2 = bg_px2;
+  local py1 = bg_py1;
+  local py2 = bg_py2;
+  /* Fill the band in up to four pieces: full width above/below the window
+     union, left and right of it otherwise. */
+  /* The 1px overlaps into the padded rect hide the anti-aliased seam where a
+     clone's band meets the patch painted by the main sprite. */
+  if ytop <= py1 || ybot >= py2 {
+    @gfx_rect(0 - half_w, ybot, half_w, ytop, "#0b1220");
+  } else {
+    if ytop > py2 { @gfx_rect(0 - half_w, py2 - 1, half_w, ytop, "#0b1220"); }
+    if ybot < py1 { @gfx_rect(0 - half_w, ybot, half_w, py1 + 1, "#0b1220"); }
+    if px1 > 0 - half_w { @gfx_rect(0 - half_w, ybot, px1 + 1, ytop, "#0b1220"); }
+    if px2 < half_w { @gfx_rect(px2 - 1, ybot, half_w, ytop, "#0b1220"); }
+  }
+  @bg_band_grid(ybot, ytop, px1, px2, py1, py2);
+}
+
+/* One band's grid: vertical lines clipped to the band and to the area outside
+   the padded window rectangle. */
+def @bg_band_grid(p_y1, p_y2, p_px1, p_px2, p_py1, p_py2) {
+  local half_w = stage_w / 2;
+  local step = @bg_step();
+  local gx = 0 - half_w;
+  pen.setPenColorToColor(COLOR: "#101a2e");
+  t_pen = "#101a2e";
+  pen.setPenSizeTo(SIZE: 1);
+  until gx > half_w {
+    if gx >= p_px1 && gx <= p_px2 && p_y1 < p_py2 && p_y2 > p_py1 {
+      if p_y1 < p_py1 {
+        penUp;
+        gotoXY gx, p_y1;
+        penDown;
+        gotoXY gx, p_py1;
+        penUp;
+      }
+      if p_y2 > p_py2 {
+        penUp;
+        gotoXY gx, p_py2;
+        penDown;
+        gotoXY gx, p_y2;
+        penUp;
+      }
+    } else {
+      penUp;
+      gotoXY gx, p_y1;
+      penDown;
+      gotoXY gx, p_y2;
+      penUp;
+    }
+    gx += step;
+  }
+  pen.setPenSizeTo(SIZE: t_px);
+}
+
+/* The backdrop under and around the window. The clones skip this padded
+   rectangle, so it is safe for this sprite to repaint it at any time. */
+def @bg_patch_window() {
+  @win_union();
+  local pad = 8;
+  local x1 = bg_px1;
+  local x2 = bg_px2;
+  local y1 = bg_py1;
+  local y2 = bg_py2;
+  @gfx_rect(x1, y1, x2, y2, "#0b1220");
+  local step = @bg_step();
+  local half_w = stage_w / 2;
+  local k = 0;
+  local gx = 0 - half_w;
+  /* Start on the global grid phase, not on x1, so the patch lines up with the
+     lines the painter clones draw outside it. */
+  if x1 > 0 - half_w {
+    k = ceiling((x1 + half_w) / step);
+    gx = 0 - half_w + k * step;
+  }
+  pen.setPenColorToColor(COLOR: "#101a2e");
+  t_pen = "#101a2e";
+  pen.setPenSizeTo(SIZE: 1);
+  until gx > x2 {
+    penUp;
+    gotoXY gx, y1;
+    penDown;
+    gotoXY gx, y2;
+    penUp;
+    gx += step;
+  }
+  pen.setPenSizeTo(SIZE: t_px);
 }
 
 def @draw_all() {
   @page_colors();
-  if gfx_full == 1 {
-    local ww = win_w;
-    local wh = win_h;
-    if ww <= 0 { ww = stage_w - 16; }
-    if wh <= 0 { wh = stage_h - 16; }
-    @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, stage_h / 2, "#0b0f1a");
-    @gfx_rect(win_x - ww / 2 + 3, win_y - wh / 2 + 3, win_x + ww / 2 - 3, win_y + wh / 2 - 3, "#141a2a");
-  }
   local r = 0;
   local total = tty_log.length + 1;
   local start = total - tty_rows + 1 - tty_scroll;
@@ -632,6 +1766,19 @@ def @draw_all() {
     status_sig = "";
     osk_sig = "";
     @wipe();
+    /* The desktop and the window fill only need repainting when the frame was
+       wiped; incremental row updates erase with the window fill themselves.
+       Painting them here (rather than on every call) keeps typing cheap. */
+    if gfx_full == 1 {
+      local ww = win_w;
+      local wh = win_h;
+      if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+      if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
+      @gfx_desktop();
+      @bg_patch_window();
+      @gfx_rect(win_x - ww / 2 + 3, win_y - wh / 2 + 3, win_x + ww / 2 - 3, win_y + wh / 2 - 3, "#141a2a");
+      chrome_dirty = 1;
+    }
   }
   if web_dirty == 1 {
     web_dirty = 0;
@@ -670,7 +1817,7 @@ def @draw_all() {
   /* Work out the caret cell before the row pass. The old cell has to be
      cleared even when the text did not change: moving left and right only
      moves the cursor, and a caret left behind is a stray block on the line. */
-  if kb_want == 1 || live_pend == 1 {
+  if (kb_want == 1 || live_pend == 1) && ab_focus == 0 {
     caret_on = 1;
     lr = total - start + 1;
     if lr >= 1 && lr <= tty_rows {
@@ -750,6 +1897,12 @@ def @draw_all() {
     @draw_status();
   }
   if (web_on == 1 || sb_on == 1) && sys_scrollbar == 1 { @draw_scrollbar(); }
+  /* App windows and the dock sit above the terminal, so they are painted last
+     on every console repaint. */
+  if gfx_full == 1 && wm_on == 0 && boot_tui == 0 {
+    @gfx_apps_draw();
+    @gfx_dock();
+  }
 }
 
 /* Visible columns in a line: {0}..{7} markers take no space. */
@@ -855,18 +2008,31 @@ def @erase_row(p_r) {
   local top = t_top - (p_r - 1) * t_line;
   local h = t_line + t_px / 2 + 0.5;
   local y = top + t_px / 2 + 0.5 - h / 2;
+  /* In gfx mode the console lives inside the window: erase only the window's
+     interior width, and erase to the window fill instead of the stage black,
+     so a repaint cannot draw a band across the desktop. */
+  local x1 = 0 - stage_w / 2;
+  local x2 = stage_w / 2;
+  local bg = t_bg;
+  if gfx_full == 1 {
+    local ww = win_w;
+    if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+    x1 = win_x - ww / 2 + 3;
+    x2 = win_x + ww / 2 - 3;
+    bg = "#141a2a";
+  }
   /* The band covers the row plus the half pixel a thick stroke overshoots
      upwards. It ends just inside its own row, a full pitch above the next
      one, so the over-reach can never clip a neighbour. The old t_line-1 band
      left the top pixel row of a glyph (and of the caret) behind, which is
      what showed up as stray little lines after a partial repaint. */
   penUp;
-  pen.setPenColorToColor(COLOR: t_bg);
+  pen.setPenColorToColor(COLOR: bg);
   t_pen = "";
   pen.setPenSizeTo(SIZE: h);
-  gotoXY 0 - stage_w / 2, y;
+  gotoXY x1, y;
   penDown;
-  gotoXY stage_w / 2, y;
+  gotoXY x2, y;
   penUp;
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
@@ -878,13 +2044,23 @@ def @erase_row(p_r) {
 def @erase_at(p_y) {
   local h = t_line + t_px / 2 + 0.5;
   local y = p_y + t_px / 2 + 0.5 - h / 2;
+  local x1 = 0 - stage_w / 2;
+  local x2 = stage_w / 2;
+  local bg = t_bg;
+  if gfx_full == 1 {
+    local ww = win_w;
+    if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+    x1 = win_x - ww / 2 + 3;
+    x2 = win_x + ww / 2 - 3;
+    bg = "#141a2a";
+  }
   penUp;
-  pen.setPenColorToColor(COLOR: t_bg);
+  pen.setPenColorToColor(COLOR: bg);
   t_pen = "";
   pen.setPenSizeTo(SIZE: h);
-  gotoXY 0 - stage_w / 2, y;
+  gotoXY x1, y;
   penDown;
-  gotoXY stage_w / 2, y;
+  gotoXY x2, y;
   penUp;
   pen.setPenColorToColor(COLOR: t_dim);
   t_pen = "";
@@ -963,10 +2139,8 @@ def @draw_osk() {
     c += 1;
   }
   @osk_buttons();
-  if gfx_full == 1 {
-    @gfx_rect(0 - stage_w / 2, stage_h / 2 - 24, stage_w / 2, stage_h / 2, "#1f3b73");
-    @gfx_rect(0 - stage_w / 2, 0 - stage_h / 2, stage_w / 2, 0 - stage_h / 2 + 24, "#1f3b73");
-  }
+  /* The stage-edge bars belong to text mode; inside a window they would paint
+     over the desktop, so the window chrome supplies the frame instead. */
   pen.setPenColorToColor(COLOR: t_ink);
   t_pen = "";
   pen.setPenSizeTo(SIZE: t_px);

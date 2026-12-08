@@ -90,6 +90,8 @@ extensions are embedded as data URLs, so they work offline with no hosting:
 |---|---|
 | Search Params | `https://extensions.turbowarp.org/ZXMushroom63/searchApi.js` |
 | Drives | `https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download` |
+| Assets | `https://marketplace.sdisk.us/api/v1/@sandisk/assets/versions/0.1.0/download` (load/replace sprites, costumes, sounds and projects from URLs) |
+| Fetch | `https://marketplace.sdisk.us/api/v1/@sandisk/fetch/versions/0.1.0/download` (raw HTTP requests, headers, status and URL helpers; `services` probes the proxy with it) |
 | Key History | `https://extensions.mistium.com/featured/KeyHistory.js` |
 | Terminal (host shell) | `…/@sandisk/terminal/versions/0.2.0/download` |
 | Advanced Timers | `…/@sandisk/advancedtimers/versions/0.1.1/download` |
@@ -690,11 +692,12 @@ Each tool is a command over the same filesystem:
 | `term CMD...` | a real shell command on **your** machine, through the Terminal extension's local bridge (`http://127.0.0.1:3050` by default). Prints stdout, then the exit code and stderr on failure. When the bridge is down it says so and prints nothing else. |
 | `services` | probes the framed-page proxy (`127.0.0.1:8787`) and the terminal bridge (`127.0.0.1:3050`) and prints `up`/`down` with the URL or commands to use next. |
 | `termenter` | a two-pane window manager: a real host shell on top, browse or Claw below. F2 terminal, F3 browse, F4 Claw, F7 split, F8 quit. |
+| `d browse [--render] [URL]` / `d rotur` / `d files` / `d term` | open one of the detached GUI apps in its own desktop window and return to the prompt. `--render` keeps the real page in the browse window's iframe; without it the window shows the readable text. The window-mode dock buttons do the same; the browse and rotur windows survive after the command exits. |
 | `python FILE.py` | the file's source is executed in the embedded Python (Pyodide). Its stdout is captured into `__antknl_out` and printed, so plain `print()` works; the first call pays the Pyodide download. |
 | `js EXPRESSION` | EvalPlus `reporterBlock`: evaluates in the page, prints everything the code logged (or its value), and awaits async code. Accept MistWarp's **Run with full access** prompt for EvalPlus. Everything after `js ` is passed through exactly as typed (quotes, `=>`, `<`), so top-level `await`, `(async()=>{...})()`, and multi-statement snippets all work. To inject a `<script>`, set the tag's text before appending it; `innerHTML` scripts do not run. After load, `document.write` appends its HTML (scripts run, stylesheets apply) instead of replacing the editor page. |
 | `git get USER REPO PATH [BRANCH]` | reads one file through the GitHub API, e.g. `git get mc20000-01 ant README.md`. Branch defaults to `main`. |
-| `browse URL` | text-mode web page: `net` fetches it, runs its CSS and JavaScript in an offscreen sandboxed frame, then prints the rendered title, text, inline links and image previews. A site that blocks CORS is handed to the render frame automatically. |
-| `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. |
+| `browse URL` | in a text console, a text-mode web page: `net` fetches it, runs its CSS and JavaScript in an offscreen sandboxed frame, then prints the rendered title, text, inline links and image previews. A site that blocks CORS is handed to the render frame automatically. In window mode the same command opens the dock browser instead. |
+| `render URL` / `render off` | the same URL in a **real** iframe (Iframe Plus) sized to the console grid, for sites that block CORS or need to be seen rather than read. In window mode, `browse --render URL` keeps that frame inside the browse window instead. |
 | `inputs` | Input Manager's DOM input state: all inputs, current id, cursor position and line. |
 | `time CMD` | runs the command and prints `real N ms` from Advanced Timers (µs resolution available). Nested `time` is refused. |
 
@@ -873,7 +876,9 @@ registration and lose its blocks. The token commands above keep using
 
 ## Text browser
 
-`browse URL` opens a page **in the console**, not in a frame:
+`browse URL` from a text console opens a page **in the console**, not in a
+frame (in window mode `browse` opens the dock browser instead, with its own URL
+bar and optional framed page):
 
 - the readable text is appended to the scrollback - nothing is cleared, so a
   page you left is still above you;
@@ -1025,6 +1030,40 @@ The browser reserves many Ctrl shortcuts (Ctrl+R reloads the page, Ctrl+Q
 quits the browser), so the window manager uses function keys instead. Browse
 retries a blocked fetch through the local proxy; start the proxy and the
 terminal bridge first if either pane reports that it is offline.
+
+## Window mode, dock and detached apps
+
+`window` turns the console into a graphical desktop: the terminal becomes a
+real frame above a launcher dock with **term**, **browse**, **rotur** and
+**files** buttons. Every button has its icon and label inside the button, and
+the terminal frame plus every app window is clamped above the dock. Windows can
+be dragged by their title bars, resized from the bottom-right grip, minimized
+to a title strip (the same button restores them) and closed. The title bar of
+each app shows its name, with `_` and `x` controls.
+
+`d browse [--render] [URL]`, `d rotur`, `d files` and `d term` open the same
+apps from the shell and return immediately, so the prompt stays usable. Clicks
+in the app windows are queued to the shell's input loop: browse link rows
+follow a page, rotur rows activate a page or action, and the file manager
+descends into directories and opens a text viewer. The terminal keeps its
+window frame; the console rewraps its stored scrollback when the window width
+changes instead of letting old lines run past the right edge.
+
+**The browse window is a real browser.** Its toolbar has back, forward, reload
+and home buttons plus a URL bar; clicking the bar places the caret where you
+clicked, typing edits there, Left/Right/Home/End move the caret,
+Backspace/Delete edit around it, Enter navigates and Escape leaves the field.
+Typing repaints only the address bar, not the whole desktop. While browse is the
+front window, Ctrl+L (or Ctrl+Shift+L) or Alt+D focuses the URL bar with the
+whole URL selected, Ctrl+R reloads, and Alt+Left/Right (or Ctrl+[ / Ctrl+]) go
+back and forward. The **R** button toggles render mode. In render mode the sandboxed
+page iframe stays over the window's content area instead of the whole stage:
+it is repositioned while the window is dragged or resized, hidden when the
+window is minimized, covered by another app or closed, and shown again when
+the browse window comes back to the front. `browse --render URL` and
+`d browse --render URL` open straight into that mode. With render mode off,
+the window shows the readable page text with numbered links and scroll buttons;
+the links inside a framed page navigate inside that iframe.
 
 ## Image viewer
 

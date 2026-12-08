@@ -296,6 +296,92 @@ def @tty_clear_soft() {
   tty_dirty = 1;
 }
 
+/* Rewrap the stored scrollback at the current tty_cols. Called when the
+   console window is resized: rows were wrapped for the old width, so without
+   this they would be clipped at the new edge instead of moving onto the next
+   line. Markers and [n] link tokens are copied as whole tokens and their
+   style markers are carried onto the continuation, image anchors are dropped
+   (their geometry no longer matches), and the row caches are invalidated. */
+def @tty_reflow() {
+  local i = 1;
+  local j = 1;
+  local m = 0;
+  local s = "";
+  local out = "";
+  local carry = "";
+  local col = 0;
+  local ch = "";
+  local tok = 0;
+  local w = tty_cols;
+  if w < 1 { return; }
+  clear(reflow_lines);
+  until i > tty_log.length {
+    s = item(tty_log, i);
+    out = "";
+    carry = "";
+    col = 0;
+    j = 1;
+    m = length(s);
+    until j > m {
+      ch = s.letter(j);
+      if ch == "{" && j + 2 <= m && s.letter(j + 2) == "}" && @is_mark(s.letter(j + 1)) == true {
+        out = out ++ @substr(s, j, j + 2);
+        carry = carry ++ @substr(s, j, j + 2);
+        j += 3;
+      } else {
+        tok = 0;
+        if ch == "[" { tok = @mark_run(s, j, m); }
+        if tok > 0 {
+          if col > 0 && col + tok > w {
+            append(reflow_lines, out);
+            out = carry;
+            col = 0;
+          }
+          out = out ++ @substr(s, j, j + tok - 1);
+          col += tok;
+          j += tok;
+        } else {
+          if col >= w {
+            append(reflow_lines, out);
+            out = carry;
+            col = 0;
+          }
+          out = out ++ ch;
+          col += 1;
+          j += 1;
+        }
+      }
+    }
+    append(reflow_lines, out);
+    i += 1;
+  }
+  clear(tty_log);
+  i = 1;
+  until i > reflow_lines.length {
+    append(tty_log, item(reflow_lines, i));
+    i += 1;
+  }
+  tty_w_last = tty_cols;
+  tty_reflow = 0;
+  kbd_cap = tty_cols * 4;
+  if kbd_cap < 160 { kbd_cap = 160; }
+  clear(tty_shown);
+  clear(pv_shown);
+  clear(pv_s_shown);
+  clear(web_rows);
+  clear(tty_img_row);
+  clear(tty_img_start);
+  clear(tty_img_cols);
+  clear(tty_img_cells);
+  web_row = 0;
+  tty_scroll = 0;
+  sel_on = 0;
+  sel_drag = 0;
+  tty_force = 1;
+  tty_dirty = 1;
+  status_dirty = 1;
+}
+
 def @term_add(p_s) {
   append(term_hist, p_s);
   if term_hist.length > 4000 { delete(term_hist, 1); }
@@ -1651,9 +1737,20 @@ def @sh_prompt() {
   return p;
 }
 
+/* Browser shortcuts that keylog cannot queue (it only forwards unmodified
+   keys) are captured once in the page and appended to the same kbd_dom queue
+   as markers. The terminal ignores them unless browse is the top window. */
+def @browser_keys_init() {
+  MistiumEval.cmdBlock(CODE: "(function(){if(window.__akBrowserKeys)return;window.__akBrowserKeys=1;var push=function(k){try{var vm=window.vm||(window.Scratch&&Scratch.vm);var st=vm&&vm.runtime.getTargetForStage();var on=st&&st.lookupVariableByNameAndType('app_on','list');var mn=st&&st.lookupVariableByNameAndType('app_min','list');if(!on||!on.value||String(on.value[0])!=='1')return false;if(mn&&mn.value&&String(mn.value[0])==='1')return false;var l=st&&st.lookupVariableByNameAndType('kbd_dom','list');if(!l||!l.value)return false;l.value.push(k);while(l.value.length>64)l.value.shift();var ok=st.lookupVariableByNameAndType('kbd_dom_ok','');if(ok)ok.value=1;return true;}catch(e){return false;}};window.addEventListener('keydown',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;var key=String(e.key||'').toLowerCase();var k='';if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.shiftKey&&key==='l')k='BRFOCUS';else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&key==='l')k='BRFOCUS';else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&key==='r')k='BRRELOAD';else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&key==='arrowleft')k='BRBACK';else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&key==='arrowright')k='BRFWD';else if(e.altKey&&!e.ctrlKey&&!e.metaKey&&key==='d')k='BRFOCUS';else if((e.ctrlKey||e.metaKey)&&!e.altKey&&key==='[')k='BRBACK';else if((e.ctrlKey||e.metaKey)&&!e.altKey&&key===']')k='BRFWD';if(!k)return;if(push(k)){e.preventDefault();e.stopPropagation();}},true);})()");
+}
+
 def @shell_loop() {
   local line = "";
   net.configure(PROXY: proxy_url, BRIDGE: bridge_url);
+  if br_keys_ok == 0 && boot_tui == 0 {
+    br_keys_ok = 1;
+    @browser_keys_init();
+  }
   if boot_window == 1 && boot_tui == 0 {
     @cmd_window();
   }
@@ -1670,28 +1767,11 @@ def @shell_loop() {
       kb_want = 1;
       bar_dirty = 1;
       until kbd_lines.length > 0 || shell_running == 0 || sig_int == 1 {
-        if gfx_full == 1 {
-          if mouse_down == 1 {
-            if win_down == 0 {
-              win_down = 1;
-              if mouse_y > tty_rows * 0 + 0 {
-                /* title bar: top row region */
-              }
-              drag_ox = mouse_x - win_x;
-              drag_oy = mouse_y - win_y;
-              win_drag = 1;
-            }
-            if win_drag == 1 {
-              win_x = mouse_x - drag_ox;
-              win_y = mouse_y - drag_oy;
-              @layout();
-              tty_force = 1;
-              tty_dirty = 1;
-            }
-          } else {
-            if win_down == 1 { win_down = 0; win_drag = 0; }
-          }
-        }
+        /* Console reflow, detached-app pointer events and the framed page's
+           position are drained here, off the renderer's pointer path. */
+        if tty_reflow == 1 { @tty_reflow(); }
+        if app_ev != 0 { @apps_poll(); }
+        if app_iframe_need == 1 { @app_iframe_fit(); }
         wait 0.02;
       }
       kb_want = 0;
@@ -1841,6 +1921,8 @@ def @sh_dispatch() {
     case "js" { @cmd_js(); }
     case "git" { @cmd_git(); }
     case "browse" { @cmd_browse(); }
+    case "d" { @cmd_detach(); }
+    case "detach" { @cmd_detach(); }
     case "rotur" { @cmd_rotur(); }
     case "termenter" { @cmd_termenter(); }
     case "wm" { @cmd_termenter(); }
@@ -3774,12 +3856,13 @@ def @help_reset() {
   @help_add("python", "run a .py file in the embedded Python");
   @help_add("js", "evaluate JavaScript");
   @help_add("git", "git get USER REPO PATH [BRANCH] - read a file from GitHub");
-  @help_add("browse", "text-mode web page: browse URL (v draws the page as an image)");
+  @help_add("browse", "web browser: browse URL (window mode opens the dock browser; --render keeps the page)");
+  @help_add("d", "detached app window: d browse [--render] [URL] | d rotur | d files | d term");
   @help_add("rotur", "Rotur hub: docs, Claw, Sable, profile, apps and native MistWarp blocks");
   @help_add("termenter", "window manager: host terminal, browse and Claw panes (F8 quits)");
   @help_add("img", "draw an SVG/PNG/JPEG with the pen: img URL (any key returns); img --line URL puts it inline");
   @help_add("button", "add a custom on-screen-keyboard button: button LABEL [TOKEN] | button clear");
-  @help_add("render", "real page in an iframe: render URL, render off");
+  @help_add("render", "real page in an iframe: render URL, render off (window mode keeps it in the browser)");
   @help_add("inputs", "state of DOM inputs (Input Manager)");
   @help_add("time", "time a command in milliseconds");
   @help_add("dbout", "full-screen debug report + clipboard copy");
@@ -3987,6 +4070,9 @@ def @boot_parse() {
   q = @size_q();
   if length(q) > 0 { @boot_size(q); }
   else if boot_window == 1 { @boot_size("4000x3000"); }
+  /* gfxmode=1 can enter the window without boot_window, so size the window
+     before @boot lays the console out. */
+  if gfx_full == 1 && (win_w <= 0 || win_h <= 0) { @win_default(); }
 }
 
 /* URL query value through the Search Params extension, "" when absent. */
@@ -5310,6 +5396,531 @@ def @cmd_rotur() {
   @errln("rotur: unknown command '" ++ sub ++ "' (rotur, docs, claw, originchats, call, sable, notebook, reminders, profile, apps, native, login)");
 }
 
+/* ------------------------------------------------------- desktop app windows */
+
+/* The dock and `d` open real windows that outlive the command that started
+   them. Draw owns the frames and the pointer; the kernel owns the content and
+   drains app_ev from the shell input loop, so a detached app keeps working
+   while the prompt is idle. */
+
+def @app_open(p_id) {
+  if p_id < 1 || p_id > 3 { return; }
+  replace(app_on, p_id, 1);
+  /* Focus on an app that was minimized restores its saved frame, and a first
+     open gets the same default geometry Draw's @app_place would pick. Keeping
+     them in sync means the render iframe can be placed before the first
+     paint. */
+  if item(app_min, p_id) == 1 {
+    replace(app_w, p_id, item(app_mw, p_id));
+    replace(app_h, p_id, item(app_mh, p_id));
+    replace(app_y, p_id, item(app_my, p_id));
+  }
+  if item(app_w, p_id) <= 0 || item(app_h, p_id) <= 0 {
+    replace(app_w, p_id, 360);
+    replace(app_h, p_id, 280);
+    replace(app_x, p_id, (p_id - 2) * 24);
+    replace(app_y, p_id, 0 - stage_h / 2 + dock_h + 8 + 140);
+  }
+  replace(app_min, p_id, 0);
+  app_top += 1;
+  replace(app_z, p_id, app_top);
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+/* Browse window: wrap one source line to the window interior and append it,
+   remembering the link on the first wrapped row. */
+def @ab_wrap_add(p_s, p_href) {
+  local s = "" ++ p_s;
+  local first = 1;
+  local w = 56;
+  local n = length(s);
+  local p = 1;
+  if n == 0 {
+    append(ab_lines, "");
+    append(ab_lhref, 0);
+    return;
+  }
+  /* Walk the source by index. Re-slicing the remainder each row copies the
+     whole tail every time, which is quadratic on long lines. */
+  until p > n {
+    append(ab_lines, @substr(s, p, p + w - 1));
+    if first == 1 { append(ab_lhref, p_href); first = 0; }
+    else { append(ab_lhref, 0); }
+    p += w;
+  }
+}
+
+def @ab_load(p_url) {
+  local url = @trim("" ++ p_url);
+  local body = "";
+  local title = "";
+  local links = "";
+  local cut = 0;
+  local i = 1;
+  local ln = "";
+  if length(url) == 0 { url = ab_url; }
+  if length(url) == 0 { url = "https://example.com"; }
+  if !@starts(url, "http") { url = "https://" ++ url; }
+  ab_focus = 0;
+  ab_sel = 0;
+  ab_url = url;
+  ab_title = url;
+  ab_note = "";
+  clear(ab_lines);
+  clear(ab_lhref);
+  clear(ab_links);
+  @ab_wrap_add("loading " ++ url, 0);
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+  body = net.page(URL: url);
+  ab_url = url;
+  clear(ab_lines);
+  clear(ab_lhref);
+  clear(ab_links);
+  if @starts(body, "net:") {
+    ab_note = body;
+    ab_title = url;
+    @ab_wrap_add(body, 0);
+    return;
+  }
+  cut = @idx(body, "[[ANTKNL]]");
+  if cut == 0 { ab_note = "short page payload"; @ab_wrap_add(ab_note, 0); return; }
+  title = @substr(body, 1, cut - 1);
+  body = @substr(body, cut + 10, length(body));
+  cut = @idx(body, "[[ANTKNL]]");
+  if cut == 0 { ab_note = "short page payload"; @ab_wrap_add(ab_note, 0); return; }
+  links = @substr(body, cut + 10, length(body));
+  body = @substr(body, 1, cut - 1);
+  cut = @idx(links, "[[ANTKNL]]");
+  if cut > 0 { links = @substr(links, 1, cut - 1); }
+  ab_title = title;
+  @ab_wrap_add("== " ++ title ++ " ==", 0);
+  @ab_wrap_add(url, 0);
+  @ab_wrap_add("", 0);
+  @split_lines(body, "tmp_list");
+  i = 1;
+  until i > tmp_list.length {
+    @ab_wrap_add(item(tmp_list, i), 0);
+    i += 1;
+  }
+  if length(@trim(body)) == 0 { @ab_wrap_add("(no text - d browse URL only shows text)", 0); }
+  @split_lines(links, "tmp_list");
+  i = 1;
+  until i > tmp_list.length {
+    ln = item(tmp_list, i);
+    if length(ln) > 0 {
+      append(ab_links, ln);
+      @ab_wrap_add("[" ++ ab_links.length ++ "] " ++ ln, ab_links.length);
+    }
+    i += 1;
+  }
+  ab_top = 1;
+  if ab_hist.length == 0 || item(ab_hist, ab_hist.length) != url { append(ab_hist, url); }
+}
+
+def @ab_follow(p_href) {
+  local h = p_href;
+  if h < 1 || h > ab_links.length { return; }
+  @ab_go(item(ab_links, h));
+}
+
+/* A fresh navigation branch clears the forward list; back/forward load
+   without clearing it. */
+def @ab_go(p_url) {
+  local url = "" ++ p_url;
+  clear(ab_fwd);
+  if ab_render == 1 { @ab_render_load(url); return; }
+  @ab_load(url);
+}
+
+def @ab_back() {
+  local url = "";
+  if ab_hist.length < 2 { return; }
+  url = item(ab_hist, ab_hist.length);
+  delete(ab_hist, ab_hist.length);
+  append(ab_fwd, url);
+  url = item(ab_hist, ab_hist.length);
+  if ab_render == 1 { @ab_render_load(url); } else { @ab_load(url); }
+}
+
+def @ab_forward() {
+  local url = "";
+  if ab_fwd.length < 1 { return; }
+  url = item(ab_fwd, ab_fwd.length);
+  delete(ab_fwd, ab_fwd.length);
+  append(ab_hist, url);
+  if ab_render == 1 { @ab_render_load(url); } else { @ab_load(url); }
+}
+
+/* Render mode: the real page keeps its JavaScript in keylog's sandboxed
+   iframe, while the window supplies the URL bar and navigation. */
+def @ab_render_load(p_url) {
+  local url = @trim("" ++ p_url);
+  if length(url) == 0 { url = ab_url; }
+  if length(url) == 0 { url = "https://example.com"; }
+  if !@starts(url, "http") { url = "https://" ++ url; }
+  ab_url = url;
+  ab_title = url;
+  ab_note = "";
+  ab_top = 1;
+  ab_focus = 0;
+  ab_sel = 0;
+  clear(ab_lines);
+  clear(ab_lhref);
+  clear(ab_links);
+  @ab_wrap_add("rendered page: " ++ url, 0);
+  if ab_hist.length == 0 || item(ab_hist, ab_hist.length) != url { append(ab_hist, url); }
+  if kbd_ext == 0 && kbd_dom_ok == 0 {
+    ab_render = 0;
+    ab_title = "render unavailable";
+    @ab_wrap_add("keylog extension is not loaded", 0);
+    return;
+  }
+  /* A stage-wide `render` frame is the same DOM element; the window takes it
+     over, so drop the stage render state and put the shell bar back. */
+  if render_on == 1 {
+    render_on = 0;
+    @top_shell();
+  }
+  ab_render = 1;
+  keylog.frame(URL: url);
+  ab_frame_ok = 1;
+  app_iframe_need = 1;
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+def @ab_render_toggle() {
+  if ab_render == 1 {
+    ab_render = 0;
+    ab_focus = 0;
+    ab_sel = 0;
+    if ab_frame_ok == 1 && kbd_ext == 1 { keylog.frameOff(); }
+    ab_frame_ok = 0;
+    app_iframe_need = 0;
+    @ab_load(ab_url);
+    return;
+  }
+  @ab_render_load(ab_url);
+}
+
+/* Move the real page's iframe over the browse window content, or hide it when
+   the window is minimized, closed or behind another app. Draw sets
+   app_iframe_need when the rectangle or focus changed. */
+def @app_iframe_fit() {
+  local w = 0;
+  local h = 0;
+  local x = 0;
+  local y = 0;
+  local fx1 = 0;
+  local fx2 = 0;
+  local fy1 = 0;
+  local fy2 = 0;
+  local ztop = 0;
+  local zi = 1;
+  local code = "";
+  app_iframe_need = 0;
+  if kbd_ext == 0 && kbd_dom_ok == 0 { return; }
+  /* app_top is the highest z ever assigned; a closed top window leaves it
+     high, so compare against the highest z that is still open. */
+  until zi > 3 {
+    if item(app_on, zi) == 1 && item(app_z, zi) > ztop { ztop = item(app_z, zi); }
+    zi += 1;
+  }
+  if ab_render != 1 || gfx_full != 1 || wm_on == 1 || item(app_on, 1) != 1 || item(app_min, 1) == 1 || item(app_z, 1) != ztop {
+    if ab_frame_ok == 1 {
+      MistiumEval.cmdBlock(CODE: "(function(){var f=document.getElementById('antknl-web');if(f)f.style.display='none';if(window.__akr)window.__akr.on=0;if(window.__akp)window.__akp();})()");
+    }
+    return;
+  }
+  if ab_frame_ok == 0 {
+    keylog.frame(URL: ab_url);
+    ab_frame_ok = 1;
+  }
+  w = item(app_w, 1);
+  if w <= 0 { w = 360; }
+  h = item(app_h, 1);
+  if h <= 0 { h = 280; }
+  x = item(app_x, 1);
+  y = item(app_y, 1);
+  fx1 = x - w / 2 + 4;
+  fx2 = x + w / 2 - 4;
+  fy2 = y + h / 2 - 46;
+  fy1 = y - h / 2 + 16;
+  if fx2 <= fx1 || fy2 <= fy1 { return; }
+  code = "(function(){var f=document.getElementById('antknl-web');if(!f)return;window.__akr={x:" ++ fx1 ++ ",y:" ++ fy2 ++ ",w:" ++ (fx2 - fx1) ++ ",h:" ++ (fy2 - fy1) ++ ",on:1};if(!window.__akp){window.__akp=function(){var g=document.getElementById('antknl-web');var q=window.__akr;var c=document.querySelector('canvas');if(!g||!q||!c)return;var r=c.getBoundingClientRect();var W=" ++ stage_w ++ ",H=" ++ stage_h ++ ";var s=Math.min(r.width/W,r.height/H);var ox=r.left+(r.width-W*s)/2;var oy=r.top+(r.height-H*s)/2;g.style.left=Math.round(ox+(q.x+W/2)*s)+'px';g.style.top=Math.round(oy+(H/2-q.y)*s)+'px';g.style.width=Math.round(q.w*s)+'px';g.style.height=Math.round(q.h*s)+'px';g.style.display=q.on?'block':'none';};window.addEventListener('resize',window.__akp);window.addEventListener('scroll',window.__akp,true);}window.__akp();})()";
+  MistiumEval.cmdBlock(CODE: code);
+  ab_fx1 = fx1;
+  ab_fx2 = fx2;
+  ab_fy1 = fy1;
+  ab_fy2 = fy2;
+  ab_fz = app_top;
+  ab_fmin = 0;
+}
+
+/* Files window: list one directory, then either descend or show a file. */
+def @af_wrap(p_s) {
+  local s = "" ++ p_s;
+  local w = 56;
+  local n = length(s);
+  local p = 1;
+  if n == 0 { append(af_vlines, ""); return; }
+  until p > n {
+    append(af_vlines, @substr(s, p, p + w - 1));
+    p += w;
+  }
+}
+
+def @af_load(p_ino) {
+  local ino = p_ino;
+  local par = 0;
+  local i = 1;
+  local n = 0;
+  local child = 0;
+  local nm = "";
+  if ino < 1 { ino = 1; }
+  if @fs_kindof(ino) != "dir" { return; }
+  af_ino = ino;
+  af_path = @fs_path(ino);
+  af_view = 0;
+  af_top = 1;
+  af_sel = 1;
+  clear(af_lines);
+  clear(af_ino_row);
+  clear(af_dir_row);
+  par = item(fs_parent, ino);
+  if par > 0 {
+    append(af_lines, "..");
+    append(af_ino_row, par);
+    append(af_dir_row, 1);
+  }
+  clear(tmp_list);
+  n = fs_name.length;
+  until i > n {
+    if item(fs_parent, i) == ino && item(fs_kind, i) != "gone" { append(tmp_list, item(fs_name, i)); }
+    i += 1;
+  }
+  @sort_tmp();
+  i = 1;
+  until i > tmp_list.length {
+    nm = item(tmp_list, i);
+    child = @fs_child(ino, nm);
+    if child > 0 {
+      if @fs_kindof(child) == "dir" {
+        append(af_lines, nm ++ "/");
+        append(af_dir_row, 1);
+      } else {
+        append(af_lines, nm);
+        append(af_dir_row, 0);
+      }
+      append(af_ino_row, child);
+    }
+    i += 1;
+  }
+  if af_lines.length == 0 {
+    append(af_lines, "(empty)");
+    append(af_ino_row, 0);
+    append(af_dir_row, 0);
+  }
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+def @af_row(p_row) {
+  local row = p_row;
+  local ino = 0;
+  local text = "";
+  local i = 1;
+  if row < 1 || row > af_ino_row.length { return; }
+  af_sel = row;
+  ino = item(af_ino_row, row);
+  if ino < 1 { return; }
+  if @fs_kindof(ino) == "dir" {
+    @af_load(ino);
+    return;
+  }
+  af_view = 1;
+  af_vname = @fs_nameof(ino);
+  af_vtop = 1;
+  clear(af_vlines);
+  text = @fs_read(ino);
+  if length(text) == 0 {
+    append(af_vlines, "(empty file)");
+    return;
+  }
+  @split_lines(text, "tmp_list");
+  until i > tmp_list.length {
+    @af_wrap(item(tmp_list, i));
+    i += 1;
+  }
+}
+
+/* Rotur window clicks: select a link row and activate it. A body page has no
+   rows to click; the scroll buttons move it. */
+def @app_rotur_row(p_row) {
+  local row = p_row;
+  if rotur_body.length > 0 { return; }
+  if row < 1 || row > rotur_akind.length { return; }
+  rotur_sel = row;
+  if item(rotur_akind, row) != "" { @rotur_activate(); }
+}
+
+/* Drain one pointer event queued by Draw's desktop windows. */
+def @apps_poll() {
+  local ev = app_ev;
+  local row = app_ev_row;
+  local lim = 0;
+  if ev == 0 { return; }
+  app_ev = 0;
+  app_ev_row = 0;
+  if ev == 1 {
+    @app_open(1);
+    if length(ab_url) == 0 { @ab_load(""); }
+    else if ab_render == 0 && (ab_lines.length == 0 || (ab_lines.length == 1 && @starts(item(ab_lines, 1), "rendered page:"))) { @ab_load(ab_url); }
+  } else if ev == 16 {
+    @ab_go(ab_edit);
+  } else if ev == 17 {
+    @ab_forward();
+  } else if ev == 18 {
+    @ab_go("https://example.com");
+  } else if ev == 19 {
+    @ab_render_toggle();
+  } else if ev == 2 {
+    @app_open(2);
+    @rotur_conf_read();
+    if rotur_page == "" { @rotur_build("home", ""); }
+  } else if ev == 3 {
+    @app_open(3);
+    @af_load(1);
+  } else if ev == 11 {
+    @ab_follow(row);
+  } else if ev == 12 {
+    @ab_back();
+  } else if ev == 13 {
+    if ab_render == 1 { @ab_render_load(ab_url); } else { @ab_load(ab_url); }
+  } else if ev == 14 {
+    ab_top -= 1;
+    if ab_top < 1 { ab_top = 1; }
+  } else if ev == 15 {
+    lim = ab_lines.length - 4;
+    if lim < 1 { lim = 1; }
+    if ab_top < lim { ab_top += 1; }
+  } else if ev == 21 {
+    @app_rotur_row(row);
+  } else if ev == 22 {
+    @rotur_backpage();
+  } else if ev == 23 {
+    if rotur_body.length > 0 {
+      rotur_b_top -= 1;
+      if rotur_b_top < 1 { rotur_b_top = 1; }
+    } else { @rotur_move(0 - 1); }
+  } else if ev == 24 {
+    if rotur_body.length > 0 {
+      rotur_b_top += 1;
+      if rotur_b_top > rotur_body.length { rotur_b_top = rotur_body.length; }
+    } else { @rotur_move(1); }
+  } else if ev == 31 {
+    @af_row(row);
+  } else if ev == 32 {
+    if af_ino > 1 { @af_load(item(fs_parent, af_ino)); }
+  } else if ev == 33 {
+    if af_view == 1 {
+      af_vtop -= 1;
+      if af_vtop < 1 { af_vtop = 1; }
+    } else {
+      af_top -= 1;
+      if af_top < 1 { af_top = 1; }
+    }
+  } else if ev == 34 {
+    if af_view == 1 {
+      if af_vtop < af_vlines.length { af_vtop += 1; }
+    } else if af_top < af_lines.length - 4 {
+      af_top += 1;
+    }
+  } else if ev == 35 {
+    @af_load(1);
+  } else if ev == 36 {
+    af_view = 0;
+  }
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+/* d browse [URL] | d rotur | d files | d term: open (or restore) the app in
+   its own window. From text mode the desktop is turned on first. */
+def @cmd_detach() {
+  local sub = @lc(@sh_arg(1));
+  local app_arg = @sh_arg(2);
+  local want_render = 0;
+  if boot_tui == 1 { @errln("d: needs the graphical console"); return; }
+  if length(sub) == 0 || sub == "help" {
+    @emitln("usage: d browse [--render] [URL] | d rotur | d files | d term");
+    @emitln("opens the app in its own window and returns to this prompt");
+    @emitln("d browse --render URL keeps the real page in the browser window");
+    return;
+  }
+  if gfx_full != 1 && boot_tui == 0 {
+    gfx_full = 1;
+    gfx_pixel = 1;
+    font_px = 1;
+    if win_w <= 0 || win_h <= 0 { @win_default(); }
+    @layout();
+    tty_force = 1;
+    tty_dirty = 1;
+  }
+  /* a window manager frame would hide the detached app */
+  if wm_on == 1 { wm_on = 0; tty_force = 1; tty_dirty = 1; }
+  if sub == "browse" || sub == "browser" || sub == "web" {
+    if app_arg == "--render" || app_arg == "-r" {
+      want_render = 1;
+      app_arg = @sh_arg(3);
+    }
+    @app_open(1);
+    if want_render == 1 {
+      clear(ab_fwd);
+      @ab_render_load(app_arg);
+      @emitln("browse: rendered page in its window");
+    } else if length(app_arg) > 0 {
+      @ab_go(app_arg);
+      @emitln("browse: opened in a window");
+    } else {
+      if ab_lines.length == 0 && length(ab_url) == 0 { @ab_load(""); }
+      else if ab_render == 0 && ab_lines.length == 1 && @starts(item(ab_lines, 1), "rendered page:") { @ab_load(ab_url); }
+      @emitln("browse: opened in a window");
+    }
+    return;
+  }
+  if sub == "rotur" {
+    @app_open(2);
+    @rotur_conf_read();
+    if rotur_page == "" { @rotur_build("home", ""); }
+    @emitln("rotur: opened in a window");
+    return;
+  }
+  if sub == "files" || sub == "file" || sub == "fm" {
+    @app_open(3);
+    if af_lines.length == 0 { @af_load(1); } else { @af_load(af_ino); }
+    @emitln("files: opened in a window");
+    return;
+  }
+  if sub == "term" || sub == "terminal" || sub == "console" {
+    win_min = 0;
+    if win_w <= 0 || win_h <= 0 { @win_default(); }
+    @layout();
+    tty_force = 1;
+    tty_dirty = 1;
+    @emitln("term: window restored");
+    return;
+  }
+  @errln("d: unknown app '" ++ sub ++ "' (browse, rotur, files, term)");
+}
+
 /* ---------------------------------------------------------------- termenter */
 
 /* A tiny tiling window manager on the console grid: one framed row per line in
@@ -5948,6 +6559,9 @@ def @wm_init(p_mode) {
   local body = "";
   local line = "";
   wm_on = 1;
+  ab_focus = 0;
+  ab_sel = 0;
+  if ab_render == 1 { @app_iframe_fit(); }
   wm_split = 0;
   wm_focus = 0;
   wm_launcher = 0;
@@ -6057,15 +6671,42 @@ def @cmd_termenter() {
   if boot_tui == 1 { @errln("termenter: needs the graphical console"); return; }
   @wm_init(0);
   @wm_loop();
+  if ab_render == 1 { @app_iframe_fit(); }
+}
+
+/* A new gfx window starts near the old 4:3 stage size rather than filling
+   the whole desktop, so the frame and the surrounding desktop stay usable.
+   Small canvases are clamped so the window never lands off-stage. */
+def @win_default() {
+  win_x = 0;
+  win_min = 0;
+  /* The dock owns the bottom strip of a gfx desktop, so the terminal frame
+     starts above it instead of running off the stage. */
+  if win_w <= 0 { win_w = 400; }
+  if win_h <= 0 { win_h = stage_h - 24 - dock_h; }
+  if win_w > stage_w - 24 { win_w = stage_w - 24; }
+  if win_h > stage_h - dock_h - 24 { win_h = stage_h - dock_h - 24; }
+  if win_w < 160 { win_w = 160; }
+  if win_h < 120 { win_h = 120; }
+  win_y = 0 - stage_h / 2 + dock_h + 8 + win_h / 2;
 }
 
 def @cmd_window() {
   if boot_tui == 1 { @errln("window: needs the graphical console"); return; }
+  /* Entering window mode from a TUI start still gets the page shortcuts. */
+  if br_keys_ok == 0 {
+    br_keys_ok = 1;
+    @browser_keys_init();
+  }
   if gfx_full == 1 {
     gfx_full = 0;
     gfx_pixel = 0;
     font_px = 1.5;
+    win_min = 0;
+    ab_focus = 0;
+    ab_sel = 0;
     @layout();
+    if ab_render == 1 { @app_iframe_fit(); }
     tty_force = 1;
     tty_dirty = 1;
     status_dirty = 1;
@@ -6076,7 +6717,9 @@ def @cmd_window() {
   gfx_full = 1;
   gfx_pixel = 1;
   font_px = 1;
+  if win_w <= 0 || win_h <= 0 { @win_default(); }
   @layout();
+  if ab_render == 1 { @app_iframe_fit(); }
   tty_force = 1;
   tty_dirty = 1;
   status_dirty = 1;
@@ -6093,7 +6736,7 @@ def @cmd_gfx() {
 }
 
 def @cmd_gfxmode() {
-  if gfx_full == 1 { gfx_full = 0; @emitln("gfxmode: text"); }
+  if gfx_full == 1 { gfx_full = 0; ab_focus = 0; ab_sel = 0; @emitln("gfxmode: text"); }
   else {
     gfx_full = 1;
     @emitln("gfxmode: gfx");
@@ -6101,7 +6744,9 @@ def @cmd_gfxmode() {
     gfx_color = "#0b0f1a";
     gfx_dirty = 1;
   }
+  if ab_render == 1 { @app_iframe_fit(); }
   win_x = 0; win_y = 0;
+  if gfx_full == 1 && (win_w <= 0 || win_h <= 0) { @win_default(); }
   @layout();
   tty_force = 1;
   tty_dirty = 1;
@@ -6176,7 +6821,7 @@ def @cmd_gfxdev() {
 def @cmd_services() {
   if proxy_on == 1 && length(proxy_url) > 0 { net.configure(PROXY: proxy_url, BRIDGE: bridge_url); }
   local p = "";
-  if proxy_on == 1 && length(proxy_url) > 0 { p = net.fetchText(URL: proxy_url); }
+  if proxy_on == 1 && length(proxy_url) > 0 { p = fetch.fetchText(URL: proxy_url, FORMAT: "text"); }
   local b = net.bridgeHealth();
   local pu = 0;
   local bu = 0;
@@ -6394,6 +7039,7 @@ def @cmd_topbar() {
 
 def @cmd_browse() {
   local url = @sh_arg(1);
+  local want_render = 0;
   local k = "";
   if length(url) == 0 {
     @errln("usage: browse [--mono] URL | browse --render URL");
@@ -6401,17 +7047,14 @@ def @cmd_browse() {
     @emitln("hover picks a link, click or Enter/Space follows it, digits jump+open");
     @emitln("b back, r reload, v draws the URL as an image, q quits, x closes");
     @emitln("--mono ignores the page's colours; --render runs it in a frame");
+    @emitln("window mode: browse opens the dock browser; d browse --render URL keeps the page in its window");
     return;
   }
   if url == "--render" || url == "-r" {
+    want_render = 1;
     url = @sh_arg(2);
     if length(url) == 0 { @errln("usage: browse --render URL"); return; }
-    if @starts(url, "http") == false { url = "https://" ++ url; }
-    @render_frame(url);
-    @emitln("browse: " ++ url ++ " rendered in a sandboxed frame (x closes)");
-    return;
-  }
-  if url == "--mono" || url == "--nocolor" || url == "-m" {
+  } else if url == "--mono" || url == "--nocolor" || url == "-m" {
     web_css = 0;
     url = @sh_arg(2);
   } else if url == "--color" || url == "--css" {
@@ -6424,6 +7067,21 @@ def @cmd_browse() {
   }
   if @starts(url, "http") == false {
     url = "https://" ++ url;
+  }
+  /* The dock browser is the real browser in window mode: URL bar, history and
+     an optional framed page, instead of taking over the terminal scrollback. */
+  if gfx_full == 1 && wm_on == 0 && boot_tui == 0 {
+    @app_open(1);
+    if want_render == 1 { clear(ab_fwd); @ab_render_load(url); }
+    else { @ab_go(url); }
+    if want_render == 1 { @emitln("browse: " ++ url ++ " rendered in its window (R toggles)"); }
+    else { @emitln("browse: " ++ url ++ " in a window"); }
+    return;
+  }
+  if want_render == 1 {
+    @render_frame(url);
+    @emitln("browse: " ++ url ++ " rendered in a sandboxed frame (x closes)");
+    return;
   }
   clear(web_hist);
   web_on = 1;
@@ -6932,14 +7590,33 @@ def @render_frame(p_url) {
     @errln("render: keylog extension is not loaded");
     return;
   }
+  /* The browse window and `render` share keylog's one page frame; a
+     stage-wide frame takes it over. */
+  if ab_frame_ok == 1 {
+    ab_render = 0;
+    ab_frame_ok = 0;
+    app_iframe_need = 0;
+  }
   @top_set("render", p_url);
   render_on = 1;
+  /* Recreate the frame so it cannot inherit a hidden state or the window's
+     size when it was last used by the browse app. */
+  keylog.frameOff();
   keylog.frame(URL: p_url);
 }
 
 def @render_off() {
   keylog.frameOff();
   render_on = 0;
+  /* The browse window uses the same page frame; closing the frame from here
+     must not leave the window believing it still owns one. */
+  if ab_frame_ok == 1 {
+    ab_render = 0;
+    ab_frame_ok = 0;
+    app_iframe_need = 0;
+    tty_force = 1;
+    tty_dirty = 1;
+  }
   @top_shell();
 }
 
@@ -7550,24 +8227,29 @@ def @layout() {
   if tty_rows < 4 { tty_rows = 4; }
   t_x0 = 0 - (tty_cols * t_adv) / 2;
   if gfx_full == 1 {
-    t_x0 = t_x0 + win_x;
-    t_top = t_top + win_y;
-    t_status = t_status + win_y;
-    t_bar_y = t_bar_y + win_y;
-    if wm_on == 0 {
-      /* gfx console chrome reserves a title bar (top) and an app bar (bottom);
-         inset the text grid inside the window so neither bar covers it. */
-      local ww = win_w;
-      local wh = win_h;
-      if ww <= 0 { ww = stage_w - 16; }
-      if wh <= 0 { wh = stage_h - 16; }
-      t_x0 = win_x - (tty_cols * t_adv) / 2;
-      t_top = win_y + wh / 2 - 40;
-      t_status = win_y - wh / 2 + 40;
-      tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
-      if tty_rows < 4 { tty_rows = 4; }
-    }
+    /* Both the console chrome and the wm window are real windows now: measure
+       the text grid from the window interior so lines wrap and scroll inside
+       it instead of running across the desktop. */
+    local ww = win_w;
+    local wh = win_h;
+    if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+    if wh <= 0 || wh > stage_h - 8 { wh = stage_h - 32; }
+    tty_cols = floor((ww - 24) / t_adv);
+    if tty_cols < 1 { tty_cols = 1; }
+    t_x0 = win_x - (tty_cols * t_adv) / 2;
+    t_top = win_y + wh / 2 - 34;
+    t_status = win_y - wh / 2 + 40;
+    t_bar_y = win_y + wh / 2 - 6;
+    tty_rows = floor((t_top - (t_status + os + 7 * t_px)) / t_line) + 1;
+    if tty_rows < 1 { tty_rows = 1; }
   }
+  /* A width change reflows the scrollback instead of letting old rows run
+     past the window and get clipped: the console is a terminal, so resizing
+     it rewraps what is already on screen. Draw sets tty_reflow after a drag
+     (the shell loop drains it) because reflowing on every mouse move would
+     cost a pass over the whole log per pixel. */
+  if tty_w_last > 0 && tty_cols != tty_w_last && tty_log.length > 0 { @tty_reflow(); }
+  tty_w_last = tty_cols;
 }
 
 def @num_from(p_s) {

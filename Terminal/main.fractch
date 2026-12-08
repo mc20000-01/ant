@@ -57,6 +57,10 @@ def @kbd_scan() {
         @kbd_scroll(4);
       } else if tok == "PGDN" {
         @kbd_scroll(-4);
+      } else if kb_want == 1 && ab_focus == 1 {
+        if tok == "ENTER" { @ab_key("Enter"); }
+        else if tok == "BACK" { @ab_key("Backspace"); }
+        else if length(ch) > 0 { @ab_key(ch); }
       } else if kb_want == 1 {
         if tok == "ENTER" {
           @kbd_enter();
@@ -103,6 +107,46 @@ def @kbd_dom_scan() {
 
 def @kbd_dom_key(p_k) {
   local k = p_k;
+  /* Page-level browser shortcuts installed by the kernel arrive as markers
+     because keylog only queues unmodified keys. They act only while browse is
+     the top window, so they never shadow a normal shell prompt. */
+  if k == "BRFOCUS" {
+    if @browse_active() == 1 { @ab_focus_url(); }
+    return;
+  }
+  if k == "BRRELOAD" {
+    if @browse_active() == 1 {
+      ab_focus = 0;
+      ab_sel = 0;
+      app_ev = 13;
+      app_dirty = 1;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+    return;
+  }
+  if k == "BRBACK" {
+    if @browse_active() == 1 {
+      ab_focus = 0;
+      ab_sel = 0;
+      app_ev = 12;
+      app_dirty = 1;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+    return;
+  }
+  if k == "BRFWD" {
+    if @browse_active() == 1 {
+      ab_focus = 0;
+      ab_sel = 0;
+      app_ev = 17;
+      app_dirty = 1;
+      tty_force = 1;
+      tty_dirty = 1;
+    }
+    return;
+  }
   /* Ctrl+C and Ctrl+K are queued by keylog as markers, and they work whatever
      the shell is doing: copy, and interrupt. */
   if k == "^C" { clip_want = 1; return; }
@@ -112,6 +156,8 @@ def @kbd_dom_key(p_k) {
     bar_dirty = 1;
     return;
   }
+  /* The browse address bar owns the keyboard while it is focused. */
+  if ab_focus == 1 { @ab_key(k); return; }
   if k == "PageUp" { @kbd_scroll(4); return; }
   if k == "PageDown" { @kbd_scroll(-4); return; }
   if kb_want == 0 { return; }
@@ -122,6 +168,151 @@ def @kbd_dom_key(p_k) {
   if k == "ArrowUp" { @kbd_hist(1); return; }
   if k == "ArrowDown" { @kbd_hist(-1); return; }
   if length(k) == 1 { @kbd_type(k); }
+}
+
+/* True when the browser is open, not minimized, and not covered by another
+   app. Shortcuts use it so they cannot steal keys from the shell. */
+def @browse_active() {
+  local i = 1;
+  local z = item(app_z, 1);
+  if item(app_on, 1) != 1 || item(app_min, 1) == 1 { return 0; }
+  until i > 3 {
+    if i != 1 && item(app_on, i) == 1 && item(app_z, i) > z { return 0; }
+    i += 1;
+  }
+  return 1;
+}
+
+/* Keep the caret inside the address bar's visible window. Draw sets ab_vis
+   from the bar width, so both sides use the same column count. */
+def @ab_edit_fix() {
+  local n = length(ab_edit);
+  local v = ab_vis;
+  local maxv = 1;
+  if v < 1 { v = 30; }
+  if ab_caret < 1 { ab_caret = 1; }
+  if ab_caret > n + 1 { ab_caret = n + 1; }
+  if ab_view < 1 { ab_view = 1; }
+  if ab_caret < ab_view { ab_view = ab_caret; }
+  if ab_caret > ab_view + v - 1 { ab_view = ab_caret - v + 1; }
+  /* Do not scroll past the end: a short URL after a long one would otherwise
+     leave the bar blank. */
+  if n + 1 <= v { ab_view = 1; }
+  else {
+    maxv = n - v + 2;
+    if ab_view > maxv { ab_view = maxv; }
+  }
+  if ab_view < 1 { ab_view = 1; }
+  ab_chrome = 1;
+  app_dirty = 1;
+}
+
+/* Focus the address bar and select the whole URL, ready to be replaced. */
+def @ab_focus_url() {
+  ab_focus = 1;
+  ab_edit = ab_url;
+  ab_sel = 1;
+  ab_caret = length(ab_edit) + 1;
+  ab_view = 1;
+  app_dirty = 1;
+  tty_force = 1;
+  tty_dirty = 1;
+}
+
+/* Browse address-bar editing. The caret is a 1-based insertion point, so
+   Left/Right/Home/End/Backspace/Delete edit the URL instead of only its tail.
+   Enter hands the line to the kernel through app_ev; Escape leaves without
+   navigating. */
+def @ab_key(p_k) {
+  local k = p_k;
+  local n = length(ab_edit);
+  local left = "";
+  local right = "";
+  if k == "Enter" {
+    app_ev = 16;
+    ab_focus = 0;
+    ab_sel = 0;
+    app_dirty = 1;
+    tty_force = 1;
+    tty_dirty = 1;
+    return;
+  }
+  if k == "Escape" {
+    ab_focus = 0;
+    ab_sel = 0;
+    app_dirty = 1;
+    tty_force = 1;
+    tty_dirty = 1;
+    return;
+  }
+  if k == "Backspace" {
+    if ab_sel == 1 {
+      ab_edit = "";
+      ab_caret = 1;
+      ab_sel = 0;
+      ab_view = 1;
+    } else if ab_caret > 1 && n > 0 {
+      left = @substr(ab_edit, 1, ab_caret - 2);
+      right = @substr(ab_edit, ab_caret, n);
+      ab_edit = left ++ right;
+      ab_caret -= 1;
+    }
+    @ab_edit_fix();
+    return;
+  }
+  if k == "Delete" {
+    if ab_sel == 1 {
+      ab_edit = "";
+      ab_caret = 1;
+      ab_sel = 0;
+      ab_view = 1;
+    } else if ab_caret <= n {
+      left = @substr(ab_edit, 1, ab_caret - 1);
+      right = @substr(ab_edit, ab_caret + 1, n);
+      ab_edit = left ++ right;
+    }
+    @ab_edit_fix();
+    return;
+  }
+  if k == "ArrowLeft" {
+    if ab_sel == 1 { ab_sel = 0; ab_caret = 1; }
+    else if ab_caret > 1 { ab_caret -= 1; }
+    @ab_edit_fix();
+    return;
+  }
+  if k == "ArrowRight" {
+    if ab_sel == 1 { ab_sel = 0; ab_caret = n + 1; }
+    else if ab_caret <= n { ab_caret += 1; }
+    @ab_edit_fix();
+    return;
+  }
+  if k == "Home" {
+    ab_sel = 0;
+    ab_caret = 1;
+    ab_view = 1;
+    @ab_edit_fix();
+    return;
+  }
+  if k == "End" {
+    ab_sel = 0;
+    ab_caret = n + 1;
+    @ab_edit_fix();
+    return;
+  }
+  if length(k) == 1 {
+    if ab_sel == 1 {
+      ab_edit = "";
+      ab_caret = 1;
+      ab_sel = 0;
+    }
+    n = length(ab_edit);
+    if n >= 512 { @ab_edit_fix(); return; }
+    left = @substr(ab_edit, 1, ab_caret - 1);
+    right = @substr(ab_edit, ab_caret, n);
+    ab_edit = left ++ k ++ right;
+    ab_caret += 1;
+    @ab_edit_fix();
+  }
 }
 
 def @kbd_type(p_ch) {

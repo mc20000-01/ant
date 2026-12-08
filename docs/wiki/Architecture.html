@@ -96,7 +96,10 @@ In gfx mode `win_x/win_y` offset the whole grid so the window can move.
 
 `gfx_full` switches the renderer from the tty grid to a graphical path
 (`@draw_gfx_wm`, `@draw_gfx_console_chrome`) that draws real rectangles, a
-desktop, window borders, title bars, and text via `@gfx_text_at`. The output
+desktop, window borders, title bars, and text via `@gfx_text_at`. The desktop
+is split into horizontal bands painted by up to 40 hidden Draw clones, each one
+skipping a padded rectangle around the window so paint order cannot corrupt it.
+The output
 device (`gfxdev`) queues `gfx_op` commands that `@gfx_exec` runs. Text mode and
 gfx mode are mutually exclusive renderers selected by `gfx_full`.
 

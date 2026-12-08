@@ -101,6 +101,7 @@ costume "bg" file "assets/bg.svg";
 - `web_on`, `web_sel`, `web_url`, `web_ok`, `web_links`, `web_hist`, `web_rows`, `web_row`, `web_dirty`, `web_painted`, `web_saved_theme`, `web_css`, `web_fg`, `web_bg`
 - `web_mx`, `web_my`, `web_click`, `web_hover`, `web_down`, `web_sb_down`
 - `render_on`, `pv_shown`, `pv_s_shown`, `fav_host`, `fav_cols`, `fav_cells`
+- Browse window browser: `ab_fwd`, `ab_focus`, `ab_edit`, `ab_sel`, `ab_caret`, `ab_view`, `ab_vis`, `ab_render`, `ab_frame_ok`, `app_iframe_need`, `ab_fx1/fx2/fy1/fy2`, `ab_fz`, `ab_fmin`; page-shortcut flag `br_keys_ok`
 
 ### Images
 - `img_on`, `img_want`, `img_done`, `img_cols`, `img_dens`, `img_cells`

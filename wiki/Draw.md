@@ -11,7 +11,8 @@ mouse tracking (gfx_pixel/gfx_full)
 img_want → @img_paint
 tty_dirty (text)        → @draw_all
 tty_dirty (gfx wm)      → @draw_gfx_wm
-tty_dirty (gfx console) → @draw_all + @draw_gfx_console_chrome
+tty_dirty (gfx console) → @draw_all (+ @gfx_apps_draw, @gfx_dock)
+chrome_dirty (gfx console) → @draw_gfx_console_chrome (+ apps, dock)
 bar_dirty              → @draw_status (input bar only)
 top_dirty              → @draw_top
 status_dirty           → @draw_status
@@ -37,8 +38,20 @@ osk                    → @osk_click
 | `@gfx_exec()` | run the queued `gfx_op` |
 | `@gfx_text_at(p_x,p_y,p_text,p_color)` | glyph text at a point |
 | `@gfx_rect(p_x1,p_y1,p_x2,p_y2,p_color)` | filled rectangle |
+| `@gfx_desktop()` | bump `bg_gen`; painter clones repaint their bands |
+| `@bg_band_paint(p_i)` / `@bg_band_grid(...)` | one clone's band fill and grid slice |
+| `@bg_patch_window()` | backdrop patch under and around the window union |
+| `@win_union()` | padded union of the terminal and open app windows; clones skip it |
 | `@draw_gfx_wm()` | desktop + terminal window chrome/text |
-| `@draw_gfx_console_chrome()` | console window border/title/controls + bottom bar |
+| `@draw_gfx_console_chrome()` | console window border/title/controls |
+| `@gfx_dock()` | bottom launcher dock (term/browse/rotur/files) |
+| `@gfx_apps_draw()` / `@gfx_app_win(p_id)` | app windows back-to-front; browse draws back/forward/reload/home/R, the address bar and render backdrop |
+| `@gfx_browse_addr(x1, x2, y2)` / `@gfx_browse_tool(x1, x2, y2)` / `@gfx_browse_bar()` | caret-aware address bar, the full toolbar, and the bar-only fast path used while typing |
+| `@app_istop(p_id)` | true when that open app has the highest z (unlike stale `app_top`) |
+| `@app_place(p_id)` / `@app_clamp(p_id)` | app window geometry |
+| `@desk_mouse()` / `@app_press(p_id)` / `@dock_press(p_id)` | dock and app pointer handling |
+| `@app_tool` / `@app_row_ev` | turn toolbar/row clicks into `app_ev` (browse 1..7) |
+| `@app_press` | raise/drag/resize/minimize/close, address-bar focus and toolbar hits |
 
 ### Main console
 | Block | Purpose |
@@ -76,12 +89,23 @@ printable text. `cfg syntax` adds keyword highlighting for shell input.
 ## Gfx window layout
 
 `@draw_gfx_wm` draws:
-- desktop backdrop `#0b1220` and a 48px vertical grid
+- `@gfx_desktop`: backdrop `#0b1220` and a 48px vertical grid (capped at 16
+  columns on wide stages), painted in horizontal bands by up to 40 hidden
+  painter clones; both the console window and the wm view use it. Clones skip
+  a padded window rectangle, so a late band can never cover the window or text
 - shadow, window background `#141a2a`
 - 2px border `#3a5fa8`
 - title bar `#1f3b73` with `terminal`, `_`, `x`
 - resize grip bottom-right
 - `wm_term` lines and the `cwd $ input` line
 
-`@draw_gfx_console_chrome` draws the same chrome around the normal console and
-a bottom bar with pinned apps `[Term] [Browse] [Rotur] [Files]`.
+`@draw_gfx_console_chrome` draws the same chrome around the normal console.
+The launcher is a separate dock bar painted along the bottom edge of the stage
+by `@gfx_dock`: four boxes with the icon fully inside the button and the label
+under it. The terminal frame and every app window are clamped above the dock;
+clones skip the dock strip so a late band cannot cover it. Open app windows
+(`@gfx_apps_draw`) are painted after the terminal on every console repaint, so
+the terminal's incremental row updates never draw over them. Address-bar typing
+sets `ab_chrome` instead of `tty_dirty`; when browse is the top window,
+`@gfx_browse_bar` repaints only its address bar and skips the toolbar buttons,
+desktop tiles, terminal, dock and other app windows.

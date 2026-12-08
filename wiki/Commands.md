@@ -17,15 +17,17 @@
 
 ## Network / host
 - `term CMD...` — run host command via terminal bridge
-- `browse URL` — fetch/render a page
-- `render` — render helpers
+- `browse URL` — fetch/render a page; in window mode opens the dock browser with a URL bar
+- `render` — render a real page in a sandboxed iframe (`browse --render` keeps it in the window in window mode)
 
 ## Window / gfx
 - `window` — toggle window/gfx mode (graphical ant terminal)
+- `d browse [--render] [URL]` / `d rotur` / `d files` / `d term` — open a detached GUI app window from the dock's apps and return to the prompt; `--render` keeps the real page in the browse iframe
 - `gfx` — toggle gfx boot flag and enter window mode
 - `gfxmode` / `fullgfx` — toggle full gfx rendering
 - `gfxdev clear|pixel|rect|line|text ...` — gfx output device
 - `termenter` / `wm` — host terminal window manager (SSH-like)
+- The window-mode dock has Term, Browse, Rotur and Files buttons; app windows can be dragged, resized, minimised and closed independently of the terminal.
 
 ## Rotur
 - `rotur` — hub

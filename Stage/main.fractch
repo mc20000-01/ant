@@ -29,6 +29,12 @@ use "keylog" from "https://sandisk.rotur.page/extensions/keylog.js";
    is only for page widgets now: the `js` command uses EvalPlus above. */
 use "zxmushroom63searchparams" from "https://extensions.turbowarp.org/ZXMushroom63/searchApi.js";
 use "drives" from "https://marketplace.sdisk.us/api/v1/@sandisk/drives/versions/0.1.0/download";
+/* Marketplace packages for antknl itself: Assets loads and replaces sprites,
+   costumes, sounds and whole projects from a URL; Fetch is the raw HTTP client
+   used for text requests (the local net extension keeps page rendering, image
+   rasterising and the terminal bridge). */
+use "assets" from "https://marketplace.sdisk.us/api/v1/@sandisk/assets/versions/0.1.0/download";
+use "fetch" from "https://marketplace.sdisk.us/api/v1/@sandisk/fetch/versions/0.1.0/download";
 use "MistKeyHistoryExtension" from "https://extensions.mistium.com/featured/KeyHistory.js";
 use "terminal" from "https://marketplace.sdisk.us/api/v1/@sandisk/terminal/versions/0.2.0/download";
 use "advancedtimers" from "https://marketplace.sdisk.us/api/v1/@sandisk/advancedtimers/versions/0.1.1/download";
@@ -232,7 +238,7 @@ var kernel_version = "1.0.0";
 /* Which build this is. Bump it in the same commit as each published antknl.sb3
    (append -2, -3, ... for a second build on the same day) so the boot banner
    makes a stale cached artifact obvious. */
-var build_id = "2026-12-06-2";
+var build_id = "2026-12-07-3";
 var kernel_release = "1.0.0-antknl";
 var kernel_banner = "antknl kernel 1.0.0 (root@antknl) #1 SMP PREEMPT";
 
@@ -281,6 +287,113 @@ var win_oh = 0;
 var win_drag = 0;
 var win_down = 0;
 var win_click = 0;
+/* Minimize toggle: remembers the window frame so the same button can put the
+   window back exactly where it was. */
+var win_min = 0;
+var win_mw = 0;
+var win_mh = 0;
+var win_my = 0;
+/* Desktop app windows. Index 1 is browse, 2 is rotur and 3 is the file
+   manager; the terminal keeps the win_* frame and sits under them. Each app
+   has one window, so the state is parallel lists rather than a linked list. */
+var app_on = [0, 0, 0];
+var app_x = [0, 0, 0];
+var app_y = [0, 0, 0];
+var app_w = [0, 0, 0];
+var app_h = [0, 0, 0];
+var app_min = [0, 0, 0];
+var app_mw = [0, 0, 0];
+var app_mh = [0, 0, 0];
+var app_my = [0, 0, 0];
+/* Paint/focus order: the window with the highest app_z is in front. */
+var app_z = [1, 2, 3];
+var app_top = 3;
+var app_dirty = 0;
+/* Pointer event queued for the kernel. The shell input loop drains it, so
+   clicking a link or a file does not need a kernel round trip from Draw. */
+var app_ev = 0;
+var app_ev_row = 0;
+var app_grab = 0;
+var app_grab_id = 0;
+var app_down = 0;
+var app_drag_px = 0;
+var app_drag_py = 0;
+var app_ox = 0;
+var app_oy = 0;
+var app_ow = 0;
+var app_oh = 0;
+/* The launcher dock along the bottom edge of a gfx desktop. */
+var dock_on = 1;
+var dock_h = 52;
+var dock_sel = 0;
+/* Padded rectangle the painter clones must leave alone: the union of the
+   terminal and every open app window for the current frame. */
+var bg_px1 = 0;
+var bg_py1 = 0;
+var bg_px2 = 0;
+var bg_py2 = 0;
+/* Browse window buffer. One plain row per display line, and the link that row
+   stands for (an index into ab_links) or 0 for body text. */
+var ab_url = "";
+var ab_title = "";
+var ab_note = "";
+var ab_lines = [];
+var ab_lhref = [];
+var ab_links = [];
+var ab_top = 1;
+var ab_hist = [];
+var ab_fwd = [];
+/* Browser chrome: the address bar takes the keyboard while ab_focus is set,
+   ab_edit is the text being typed and ab_sel selects it all for replacement.
+   ab_render keeps the real page in an iframe over the window content. */
+var ab_focus = 0;
+var ab_edit = "";
+var ab_sel = 0;
+/* Address-bar caret is a 1-based insertion point; ab_view is the first
+   character shown and ab_vis the usable columns Draw last fitted. */
+var ab_caret = 0;
+var ab_view = 1;
+var ab_vis = 30;
+var ab_render = 0;
+/* Address-bar edits only need the window chrome redrawn, not the whole
+   desktop; Terminal sets this and Draw's loop clears it. */
+var ab_chrome = 0;
+var ab_frame_ok = 0;
+/* The page-wide shortcut listener is installed once by the kernel. */
+var br_keys_ok = 0;
+/* Draw watches the browse content rectangle and asks the kernel to move the
+   iframe when it changes (drag, resize, focus, minimize). */
+var app_iframe_need = 0;
+var ab_fx1 = 0;
+var ab_fx2 = 0;
+var ab_fy1 = 0;
+var ab_fy2 = 0;
+var ab_fz = 0;
+var ab_fmin = 0;
+/* File manager: the directory being listed, its rows, and the text viewer. */
+var af_ino = 1;
+var af_path = "/";
+var af_sel = 1;
+var af_top = 1;
+var af_lines = [];
+var af_ino_row = [];
+var af_dir_row = [];
+var af_view = 0;
+var af_vlines = [];
+var af_vtop = 1;
+var af_vname = "";
+/* Window-width console reflow. Draw sets tty_reflow after a resize and the
+   shell input loop rebuilds the log at the new tty_cols; tty_w_last is the
+   width the stored rows were wrapped for. */
+var tty_w_last = 0;
+var tty_reflow = 0;
+var reflow_lines = [];
+/* Renderer tiling: Draw creates this many hidden painter clones, each one
+   owning a horizontal band of the desktop. bg_gen is bumped on every full
+   frame repaint; bg_n is how many bands that repaint uses. */
+var bg_gen = 0;
+var bg_n = 1;
+var bg_clones = 40;
 var gfx_dirty = 0;
 var gfx_op = "";
 var gfx_x = 0;
