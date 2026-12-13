@@ -199,6 +199,28 @@
       }
     }
 
+    /* Fetch one picture as a blob. Direct first, then the local proxy for a
+       CORS/network failure (an HTTP 4xx/5xx is not retried: the proxy would
+       get the same answer). decodeImage used to fetch directly, so a
+       hosted-only picture that needed the proxy could never render. */
+    async getBlob (url) {
+      const target = String(url || '').trim();
+      if (!target) throw new Error('no URL');
+      const okRes = res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.blob();
+      };
+      try {
+        const res = await fetch(target, { mode: 'cors', redirect: 'follow' });
+        return await okRes(res);
+      } catch (direct) {
+        if (/^HTTP /.test(direct && direct.message ? direct.message : '')) throw direct;
+        if (!/^https?:\/\//i.test(target) || (PROXY && target.indexOf(PROXY) === 0)) throw direct;
+        const res = await fetch((PROXY || '') + target, { mode: 'cors', redirect: 'follow' });
+        return await okRes(res);
+      }
+    }
+
     async pageText (args) {
       try {
         const { res, body } = await this.get(args && args.URL);
@@ -227,9 +249,7 @@
       const hit = imageCache.get(target);
       if (hit) return hit;
       const job = (async () => {
-        const res = await fetch(target, { mode: 'cors', redirect: 'follow' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const blob = await res.blob();
+        const blob = await this.getBlob(target);
         let img = null;
         try {
           img = await loadImage(blob);

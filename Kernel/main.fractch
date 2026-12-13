@@ -7867,7 +7867,17 @@ def @img_show(p_url) {
   img_on = 1;
   img_done = 0;
   img_want = 1;
-  until img_done == 1 || powered_off == 1 { wait 0.02; }
+  /* Do not block the shell forever if the renderer never answers (for
+     example Draw was stopped or a resize left it busy). */
+  local img_t0 = timer();
+  until img_done == 1 || powered_off == 1 || timer() - img_t0 > 10 { wait 0.02; }
+  if img_done != 1 {
+    img_on = 0;
+    img_want = 0;
+    kbd_raw = raw;
+    @errln("img: renderer did not respond");
+    return;
+  }
   /* @walk_key debounces the polling table through walk_held; size it even if
      the editor has never been opened. */
   clear(walk_held);

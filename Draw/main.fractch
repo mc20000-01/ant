@@ -733,14 +733,32 @@ def @app_btn(p_x, p_y, p_label) {
   @gfx_glyph_px(p_x + 6, p_y + 11, p_label, "#ffffff");
 }
 
-/* Draw every open app window back to front. */
+/* Draw every open app window back to front. There are only three app slots,
+   so paint them by z rank instead of walking 1..app_top: app_top only grows
+   as windows are raised, and the old loop got slower after every click. */
 def @gfx_apps_draw() {
-  local z = 1;
-  local id = 0;
-  until z > app_top {
-    id = @app_zid(z);
-    if id > 0 && item(app_on, id) == 1 { @gfx_app_win(id); }
-    z += 1;
+  local rank = 1;
+  local lastz = -1;
+  local i = 1;
+  local best = 0;
+  local bz = 0;
+  until rank > 3 {
+    best = 0;
+    bz = 0;
+    i = 1;
+    until i > 3 {
+      if item(app_on, i) == 1 && item(app_z, i) > lastz {
+        if best == 0 || item(app_z, i) < bz {
+          best = i;
+          bz = item(app_z, i);
+        }
+      }
+      i += 1;
+    }
+    if best == 0 { return; }
+    @gfx_app_win(best);
+    lastz = bz;
+    rank += 1;
   }
 }
 
@@ -1269,7 +1287,11 @@ def @dock_press(p_id) {
    press belongs here, so @win_mouse does not also drag the terminal. */
 def @desk_mouse() {
   local id = 0;
-  local z = 0;
+  local rank = 1;
+  local lastz = 0;
+  local best = 0;
+  local bz = 0;
+  local i = 1;
   if gfx_full != 1 || wm_on == 1 { return 0; }
   if mouse_down == 0 {
     if dock_on == 1 && mouse_y < 0 - stage_h / 2 + dock_h && mouse_y >= 0 - stage_h / 2 {
@@ -1296,16 +1318,29 @@ def @desk_mouse() {
       @gfx_dock();
       return 1;
     }
-    z = app_top;
-    until z < 1 {
-      id = @app_zid(z);
-      if id > 0 && item(app_on, id) == 1 {
-        if @app_press(id) == 1 {
-          app_down = 1;
-          return 1;
+    /* Walk the open apps from front to back, exactly three slots, so the hit
+       test does not scale with app_top. */
+    lastz = 999999999;
+    until rank > 3 {
+      best = 0;
+      bz = 0;
+      i = 1;
+      until i > 3 {
+        if item(app_on, i) == 1 && item(app_z, i) < lastz {
+          if best == 0 || item(app_z, i) > bz {
+            best = i;
+            bz = item(app_z, i);
+          }
         }
+        i += 1;
       }
-      z -= 1;
+      if best == 0 { return 0; }
+      if @app_press(best) == 1 {
+        app_down = 1;
+        return 1;
+      }
+      lastz = bz;
+      rank += 1;
     }
     return 0;
   }
