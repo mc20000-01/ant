@@ -4569,8 +4569,13 @@ def @disk_boot() {
   disk_saved = keylog.loadStore(KEY: "antknl.drives");
   if length(disk_saved) > 0 {
     drives.importDrives(DATA: disk_saved);
+    disk_state = drives.exportDrives();
+  } else {
+    /* Nothing on the drive yet: skip the export and let the two makes below
+       run. disk_state must be cleared or a warm reboot would keep the old
+       snapshot and skip creating the root files. */
+    disk_state = "";
   }
-  disk_state = drives.exportDrives();
   if !@disk_exists("!/antknl/vfs") { drives.make(TYPE: "file", PATH: "!/antknl/vfs", NAME: ""); }
   if !@disk_exists("!/home") { drives.make(TYPE: "folder", PATH: "!/home", NAME: ""); }
   disk_state = drives.exportDrives();
@@ -4586,7 +4591,6 @@ def @disk_boot() {
   } else {
     @vault_login("root");
   }
-  disk_state = drives.exportDrives();
   @disk_sync();
 }
 
@@ -8446,7 +8450,8 @@ def @cfg_show() {
 def @cfg_restyle() {
   @layout();
   @tty_clear();
-  @font_build();
+  /* font_rows is built from the static glyph table, not from font_px, so it
+     is built once at boot and never rebuilt when the config changes. */
   tty_force = 1;
   tty_dirty = 1;
   status_dirty = 1;
