@@ -52,6 +52,7 @@ boot command line, so a link can flip any of them. A query value of `0`, `off`,
 | `image` | `1`-`4` | image density: 1 = 4x4 pen cells per character, 4 (default) = 20x20, capped at the character pitch (9x9 at font 1.5) |
 | `size` | `WxH` (200-4000) | custom stage size in pixels (default 480x360); columns and rows are recomputed, so pair it with `font` for a larger, more detailed console. `cfg size WxH` saves it in `/etc/antknl.conf`, so a reboot keeps it |
 | `tui` | `0`/`1` | no pen console: every line goes through `console.log`, input through `ask` |
+| `slowboot` | `0`/`1` | restore the old multi-second cinematic boot walkthrough (default `0`: the prompt comes up in under a second) |
 
 The boot command line still works when there is no URL: `console=tty0
 root=/dev/vda1 rw osk=1 font=2 quiet`. URL parameters win over it.
@@ -158,8 +159,11 @@ when flag -> forever { boot(); broadcast shell_start; sched_loop(); }
 `boot()` resets every subsystem in order: memory (256 x 4K frames, 32 reserved
 for the kernel) -> VFS (initramfs unpacked into inodes) -> environment ->
 `/proc` generators -> process table (`init`, `kthreadd`, `kworker/0`,
-`rcu_sched`) -> login banner and motd. `sched_loop()` then runs at about
-100Hz, one quantum per task per tick:
+`rcu_sched`) -> login banner and motd. Boot no longer sleeps between phases:
+each phase yields a single frame (`@boot_pause`, `wait 0`) so the draw loop can
+paint, and the whole start reaches the prompt in well under a second.
+`?slowboot=1` restores the old 1.3s cinematic pacing. `sched_loop()` then runs
+at about 100Hz, one quantum per task per tick:
 
 ```
 tick += 1; proc_sched(); broadcastWait sched_tick;

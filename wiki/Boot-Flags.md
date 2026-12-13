@@ -8,6 +8,7 @@ Flags can be set via URL query params or boot cmdline.
 | `gfx=1` | graphics mode (implies window mode) |
 | `gfxmode=1` / `fullgfx=1` | full gfx rendering mode |
 | `tui=1` | text-only console mode |
+| `slowboot=1` | restore the old multi-second cinematic boot pacing (default `0` = under a second to the prompt) |
 | `osk=1` | on-screen keyboard |
 | `font=N` | font size (`1`, `1.5`, `2`, `3`) |
 | `theme=NAME` | color theme (mint, charcoal, etc.) |

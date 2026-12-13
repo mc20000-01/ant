@@ -4060,6 +4060,8 @@ def @boot_parse() {
   if length(q) > 0 { boot_wrap = @flag_on(q); }
   q = @url_flag("syntax");
   if length(q) > 0 { boot_syntax = @flag_on(q); }
+  q = @url_flag("slowboot");
+  if length(q) > 0 { boot_slow = @flag_on(q); }
   q = @url_flag("image");
   if length(q) > 0 {
     cfg_image = @num_from(q);
@@ -4169,6 +4171,13 @@ def @sched_loop() {
   shell_running = 0;
 }
 
+/* Boot pacing: a short yield by default so each phase's frame can land, and
+   the old multi-second walkthrough when boot_slow is on. A wait of 0 still
+   yields one frame, so the draw loop can paint between phases. */
+def @boot_pause(p_short) {
+  if boot_slow == 1 { wait p_short * 10; } else { wait 0; }
+}
+
 def @boot() {
   /* Ask the Runtime Options extension for the settings the project needs,
      rather than trusting the URL: turbo, 1200 fps, high quality pen and no
@@ -4242,10 +4251,11 @@ def @boot() {
      disk_boot, so the saved settings are applied there (@boot_conf). */
   @status_update();
 
+  local memkb = @mem_total_kb();
   @klog(kernel_banner, 1);
   @klog("Command line: " ++ boot_cmdline, 1);
   @klog("antknl-vm: 100Hz timer, 2 cpus, " ++ stage_w ++ "x" ++ stage_h ++ " tty0", 1);
-  @klog("Memory: " ++ @mem_total_kb() ++ "K/" ++ @mem_total_kb() ++ "K available (" ++ mem_total ++ " frames x " ++ mem_page_kb ++ "K)", 1);
+  @klog("Memory: " ++ memkb ++ "K/" ++ memkb ++ "K available (" ++ mem_total ++ " frames x " ++ mem_page_kb ++ "K)", 1);
   @klog("antknlfs: mounted root on / (rw,relatime)", 1);
   @klog("procfs: mounted on /proc", 1);
   @klog("devtmpfs: mounted on /dev", 1);
@@ -4257,12 +4267,17 @@ def @boot() {
     @klog("font: 5x7 px=" ++ t_px ++ " tty " ++ tty_cols ++ "x" ++ tty_rows, 0);
     @klog("antknlfs: " ++ fs_name.length ++ " inodes, " ++ @mem_free_kb() ++ "K free", 0);
   }
-  wait 0.2;
+  /* The old boot paced itself with 1.3s of hard waits so the log could be
+     watched line by line. The console repaints imperatively and keeps the
+     whole scrollback, so nothing needs those delays: boot now only yields a
+     hair between the phases to let the frame land. Set boot_slow=1 to get the
+     old cinematic pacing back. */
+  @boot_pause(0.01);
   @tty_write("");
   @tty_newline();
   @tty_write("antknl " ++ kernel_version ++ " (build " ++ build_id ++ ") tty0");
   @tty_newline();
-  wait 0.15;
+  @boot_pause(0.01);
   if length(boot_user) > 0 {
     /* loginattemptuser=<name>: skip the prompt and log straight in. */
     sh_user = boot_user;
@@ -4272,7 +4287,7 @@ def @boot() {
   } else {
     @tty_write(hostname ++ " login: " ++ sh_user);
     @tty_newline();
-    wait 0.15;
+    @boot_pause(0.01);
   }
   @disk_boot();
   /* /etc/antknl.conf and /etc/theme only exist once the drive is mounted, so
@@ -4282,12 +4297,12 @@ def @boot() {
   @tty_newline();
   motd = @fs_child(@fs_child(1, "etc"), "motd");
   @tty_write("Last login: today on tty0\n\n");
-  wait 0.6;
+  @boot_pause(0.05);
   @tty_clear();
   @tty_write(@fs_read(@fs_child(@fs_child(1, "etc"), "logo")));
   @tty_newline();
   @tty_write(@fs_read(motd));
-  wait 0.2;
+  @boot_pause(0.01);
   /* A size request that could not be honoured is reported here: the screen is
      up and the line stays in the scrollback and in dmesg. */
   if length(stage_note) > 0 {

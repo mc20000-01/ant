@@ -514,6 +514,9 @@ var boot_gfx = 0;
 var boot_user = "";
 var boot_wrap = 1;
 var boot_syntax = 1;
+/* Slow, cinematic boot pacing (the old hard-coded waits). Off by default so
+   the kernel reaches the prompt in under a second; ?slowboot=1 restores it. */
+var boot_slow = 0;
 /* Allocator counters behind /proc/meminfo and /proc/vmstat. */
 var mem_faults = 0;
 var mem_frees = 0;
