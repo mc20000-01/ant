@@ -229,6 +229,12 @@ exits and freeing the dead process's frames happen in `proc_sched()`.
   app buttons) and repaint only when it changes. Typing with `osk=1` used to
   redraw all 39 keys plus the button row on every keystroke; now it redraws the
   live console row and nothing else. A full wipe clears both signatures.
+- In dock mode the app windows and the dock are only repainted when their own
+  state changed (`app_dirty`) or a repainted console row actually crosses a
+  window rectangle (`@app_over_row`). Typing at the prompt therefore no longer
+  redraws an entire browse or file window. Window z-order is walked over the
+  fixed three app slots by rank, so raising windows can no longer make every
+  later repaint slower.
 - Blank cells draw no pixel unless a highlight, selection or underline covers
   them, so they skip the glyph path (`@top_cell` and two nested calls) entirely.
   Blank cells are also tested before the 95-entry glyph list is searched, and

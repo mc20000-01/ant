@@ -481,6 +481,7 @@ def @draw_gfx_console_chrome() {
   if gfx_full == 1 && wm_on == 0 && boot_tui == 0 {
     @gfx_apps_draw();
     @gfx_dock();
+    app_dirty = 0;
   }
 }
 
@@ -1785,8 +1786,13 @@ def @draw_all() {
   local pv_s = 0;
   local pv_old = 0;
   local j = 1;
+  /* Set when an app window or the dock has to be repainted. A console row
+     change only needs that when the row's band crosses an app, so typing at
+     the prompt no longer repaints whole browse/file windows. */
+  local apps_need = 0;
   if tty_force == 1 {
     tty_force = 0;
+    apps_need = 1;
     /* A forced repaint wipes the whole stage with the pen, chrome included,
        so both bars have to come back or the screen looks broken. */
     status_dirty = 1;
@@ -1906,6 +1912,9 @@ def @draw_all() {
       replace(pv_shown, r, pv);
       replace(pv_s_shown, r, pv_s);
       if ln == total { live_drawn = 1; }
+      /* This row was erased across the window, so any app over it has to be
+         redrawn. Rows that no app covers leave the windows alone. */
+      if apps_need == 0 && @app_over_row(r) == 1 { apps_need = 1; }
     }
     r += 1;
   }
@@ -1937,12 +1946,47 @@ def @draw_all() {
     @draw_status();
   }
   if (web_on == 1 || sb_on == 1) && sys_scrollbar == 1 { @draw_scrollbar(); }
-  /* App windows and the dock sit above the terminal, so they are painted last
-     on every console repaint. */
+  /* App windows and the dock sit above the terminal, so they are painted last.
+     Skip them when nothing they own changed (app_dirty) and no repainted row
+     crossed one: a keystroke at the prompt then costs a row, not every window. */
   if gfx_full == 1 && wm_on == 0 && boot_tui == 0 {
-    @gfx_apps_draw();
-    @gfx_dock();
+    if app_dirty == 1 || apps_need == 1 {
+      app_dirty = 0;
+      @gfx_apps_draw();
+      @gfx_dock();
+    }
   }
+}
+
+/* True when the screen band for console row p_r crosses any open app window.
+   Used to decide whether a row repaint also needs the app windows redrawn. */
+def @app_over_row(p_r) {
+  local y = t_top - (p_r - 1) * t_line;
+  local yb = y - t_line;
+  local wx1 = 0 - stage_w / 2;
+  local wx2 = stage_w / 2;
+  local i = 1;
+  local ww = win_w;
+  local ax1 = 0;
+  local ax2 = 0;
+  local ay1 = 0;
+  local ay2 = 0;
+  if gfx_full == 1 {
+    if ww <= 0 || ww > stage_w - 8 { ww = stage_w - 32; }
+    wx1 = win_x - ww / 2 + 3;
+    wx2 = win_x + ww / 2 - 3;
+  }
+  until i > 3 {
+    if item(app_on, i) == 1 {
+      ax1 = item(app_x, i) - item(app_w, i) / 2;
+      ax2 = item(app_x, i) + item(app_w, i) / 2;
+      ay1 = item(app_y, i) - item(app_h, i) / 2;
+      ay2 = item(app_y, i) + item(app_h, i) / 2;
+      if ax2 >= wx1 && ax1 <= wx2 && ay2 >= yb && ay1 <= y { return 1; }
+    }
+    i += 1;
+  }
+  return 0;
 }
 
 /* Visible columns in a line: {0}..{7} markers take no space. */
